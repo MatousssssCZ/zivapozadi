@@ -85,12 +85,15 @@ export function stepOwners(h: StreetHost, st: StreetState, jobs: OwnerJob[], t: 
         a.status = 'Prohlíží zasněžené auto'; face(at(0, 0));
         if (el > 2.2) {
           // čisté auto: rovnou k dveřím; jinak smeták a stanoviště podle toho, kde je sníh
-          if (!Object.values(c.snow).some((arr: number[]) => arr.some((v) => v > 0.12))) { go('toDoor'); h.walk(a, roundPath(cam, c, k, a, doorPt, L, W), 0.8); }
-          else { h.equip(a, 'broom'); j.stops = ORDER.filter((i) => STOPS[i].reach.some((key) => reachLeft(c.snow, key, STOPS[i].part) > 0.12)); j.si = 0; go('toStop'); h.walk(a, roundPath(cam, c, k, a, stopPt(j.stops[0]), L, W), 1.05); }
+          // ometá se jen to, na co smeták dosáhne (střecha, kapota, kufr, skla); břečka na spodních bocích zůstává
+          const stops = ORDER.filter((i) => STOPS[i].reach.some((key) => reachLeft(c.snow, key, STOPS[i].part) > 0.12));
+          if (!stops.length) { go('toDoor'); h.walk(a, roundPath(cam, c, k, a, doorPt, L, W), 0.8); }
+          else { h.equip(a, 'broom'); j.stops = stops; j.si = 0; go('toStop'); h.walk(a, roundPath(cam, c, k, a, stopPt(j.stops[0]), L, W), 1.05); }
         }
         break;
       }
       case 'toStop': {
+        if (j.stops[j.si] === undefined) { go('toDoor'); h.walk(a, roundPath(cam, c, k, a, doorPt, L, W), 0.8); break; }
         a.status = 'Obchází auto se smetákem';
         // na stranu silnice jen do mezery v provozu: na rohu auta počká, až blížící se auto projede
         const road = STOPS[j.stops[j.si]].z === ROAD;
@@ -106,6 +109,7 @@ export function stepOwners(h: StreetHost, st: StreetState, jobs: OwnerJob[], t: 
         break;
       }
       case 'brush': {
+        if (j.stops[j.si] === undefined) { go('toDoor'); h.walk(a, roundPath(cam, c, k, a, doorPt, L, W), 0.8); break; }
         const S = STOPS[j.stops[j.si]];
         // nejzasněženější dosažitelná buňka; kartáč v tazích (vpřed s kontaktem, zpět nad povrchem)
         // střecha je přes celou šířku: ze strany chodníku jen bližší polovina (zbytek ze silnice)
