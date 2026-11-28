@@ -7,7 +7,8 @@
  */
 import type { Camera, World } from '../scene/camera';
 import type { Vec2 } from '../math/vec';
-import { place, wheel, drawFaces, type Face, type V3 } from './lowpoly3d';
+import { place, box, drawFaces, shadeColor as shade, type Face, type V3 } from './lowpoly3d';
+import { roundCorners } from '../math/smooth';
 
 type Ctx = CanvasRenderingContext2D;
 export type CarBody = 'sedan' | 'hatch' | 'wagon' | 'truck';
@@ -35,149 +36,321 @@ export interface CarDraw {
   /** po karoserii (nastupující postava s ořezem) */ after?: () => void;
   /** kreslení postavy uvnitř (mezi vzdálenými a bližšími plochami) */ inside?: () => void;
 }
-const SNOW = '#f1ecf2', GLASS = '#41506a', DARKG = '#1c1c22', CHROME = '#b9bcc4', TIRE = '#202024';
+const SNOW = '#f3eff6', SNOW_SH = '#dcd5e6', FROST = '#dfe6f2', SLUSH = '#cdc7d0', GLASS = '#3c4a63', DARKG = '#1c1c22', RIM = '#a7abb4', TIRE = '#1f1f23';
 
 /** bod na lomené čáře profilu (a → b) v podílu f */
 const lerp2 = (a: P2, b: P2, f: number): P2 => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 
-export function carFaces(g: CarGeo, look: CarLook, d: CarDraw): Face[] {
-  const F: Face[] = [], col = look.color, o: V3 = [0, 0, 0.7];
-  const { zB, zG } = g;
-  const rot = -d.dist / g.r;
-  // podběhy (tmavé vložky za koly) a kola
-  for (const xw of [g.xf, g.xr]) for (const s of [1, -1]) {
-    const arc: V3[] = []; for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI; arc.push([xw + Math.cos(a) * 0.42, s * (zB - 0.3), g.r + Math.sin(a) * 0.42]); }
-    F.push({ pts: [...arc, [xw - 0.42, s * (zB - 0.3), 0.05], [xw + 0.42, s * (zB - 0.3), 0.05]], color: DARKG, noCull: true, bias: 0.2, stroke: false });
-    F.push(...wheel(xw, s * (zB - 0.12), g.r, 0.22, rot, TIRE, '#2b2a2e'));
-  }
-  // bok s vybráním podběhů (z = ±zB)
-  const side = (s: number): V3[] => {
-    const z = s * zB, pts: V3[] = [];
-    pts.push([g.nose[0], z, g.nose[1]], [g.nose[0] - 0.04, z, 0.3]);
-    for (const xw of [g.xf, g.xr]) for (let i = 0; i <= 12; i++) { const a = (i / 12) * Math.PI; pts.push([xw + Math.cos(a) * 0.44, z, Math.max(0.26, g.r + Math.sin(a) * 0.44)]); }
-    pts.push([g.tail[0] + 0.04, z, 0.3], [g.tail[0], z, g.tail[1]], [g.trunkEnd[0], z, g.trunkEnd[1]], [g.rwBase[0], z, g.rwBase[1]], [g.wsBase[0], z, g.wsBase[1]], [g.hoodF[0], z, g.hoodF[1]]);
-    return pts;
+// ------------------------------------------------------------------ tvar karoserie (průřezy podél délky)
+/**
+ * Odvozený tvar: vyhlazený horní obrys (osa vozu), linie oken (pás), šířka v půdorysu se zaoblenými
+ * rohy a průřez v každé stanici – zaoblené rameno, kabina zúžená nahoru (sklon bočních skel), vypouklá
+ * střecha a kapota. Z průřezů se skládají plochy (loft), sníh kopíruje stejný povrch.
+ */
+interface Shape {
+  g: CarGeo; rc: number; cxF: number; cxR: number; stations: number[];
+  top(x: number): number; belt(x: number): number; w(x: number): number;
+  /** průřez: 6 bodů (z, h) od kraje ke středu */ sec(x: number): [number, number][];
+  /** je x v prosklené části (mezi patou čelního a zadního skla) */ gh(x: number): boolean;
+}
+const shapeCache = new Map<CarBody, Shape>();
+function interpX(pts: { x: number; y: number }[], x: number): number {
+  // pts seřazené podle x vzestupně
+  if (x <= pts[0].x) return pts[0].y;
+  for (let i = 1; i < pts.length; i++) if (x <= pts[i].x) { const a = pts[i - 1], b = pts[i], f = (x - a.x) / Math.max(1e-9, b.x - a.x); return a.y + (b.y - a.y) * f; }
+  return pts[pts.length - 1].y;
+}
+export function carShape(body: CarBody): Shape {
+  let S = shapeCache.get(body); if (S) return S;
+  const g = carGeo(body), mid = (a: P2, b: P2, dh: number) => ({ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 + dh }), P = (p: P2) => ({ x: p[0], y: p[1] });
+  // horní obrys: nos → kapota (mírně vypouklá) → čelní sklo → střecha (vypouklá) → zadní sklo → kufr → záď
+  const key = [P(g.nose), P(g.hoodF), mid(g.hoodF, g.wsBase, 0.035), P(g.wsBase), P(g.wsTop), mid(g.wsTop, g.roofBack, 0.025), P(g.roofBack), P(g.rwBase), ...(g.trunkEnd[0] < g.rwBase[0] - 0.25 ? [mid(g.rwBase, g.trunkEnd, 0.015)] : []), P(g.trunkEnd), P(g.tail)];
+  const prof = roundCorners(key, 0.16, 0.04).slice().sort((a, b) => a.x - b.x);
+  const rc = Math.min(0.32, g.zB * 0.4), cxF = g.nose[0] - rc, cxR = g.tail[0] + rc;
+  const top = (x: number) => interpX(prof, x);
+  const belt = (x: number) => g.rwBase[1] + ((g.wsBase[1] - g.rwBase[1]) * (x - g.rwBase[0])) / (g.wsBase[0] - g.rwBase[0]);
+  const w = (x: number) => x > cxF ? g.zB - rc + Math.sqrt(Math.max(0, rc * rc - (x - cxF) ** 2)) : x < cxR ? g.zB - rc + Math.sqrt(Math.max(0, rc * rc - (x - cxR) ** 2)) : g.zB;
+  const gh = (x: number) => x > g.rwBase[0] + 1e-6 && x < g.wsBase[0] - 1e-6;
+  const sec = (x: number): [number, number][] => {
+    const W = w(x), t = top(x);
+    if (gh(x)) {
+      const b = belt(x), h = Math.max(0, t - b), zt = g.zG - 0.26 * Math.min(h, 0.6), k = Math.min(1, h / 0.3);
+      return [[W, b - 0.09], [W - 0.05, b - 0.02], [g.zG, b], [zt, b + h * 0.93], [zt - 0.1 * k, b + h * 0.99], [0, t]];
+    }
+    const z2 = Math.min(g.zG, W - 0.1);
+    return [[W, t - 0.09], [W - 0.05, t - 0.025], [z2, t - 0.012], [z2 * 0.66, t - 0.005], [z2 * 0.33, t - 0.0015], [0, t]];
   };
-  for (const s of [1, -1]) {
-    F.push({ pts: side(s), color: col, o, post: (P) => doorLines(P, g, s, d) });
-    // prosklená kabina (užší) se sloupky
-    F.push({ pts: [[g.wsBase[0], s * zG, g.wsBase[1]], [g.wsTop[0], s * zG, g.wsTop[1]], [g.roofBack[0], s * zG, g.roofBack[1]], [g.rwBase[0], s * zG, g.rwBase[1]]], color: GLASS, alpha: d.inside ? 0.62 : undefined, o, post: (P) => windowFrame(P, g, s, col) });
-    // rameno mezi bokem a kabinou (podél linie oken)
-    F.push({ pts: [[g.rwBase[0], s * zB, g.rwBase[1]], [g.wsBase[0], s * zB, g.wsBase[1]], [g.wsBase[0], s * zG, g.wsBase[1] + 0.02], [g.rwBase[0], s * zG, g.rwBase[1] + 0.02]], color: col, o, stroke: false });
+  // stanice: rohy v půdorysu, klíčové body obrysu, hrany oken a pravidelně po 0,2 m
+  const xs: number[] = [];
+  for (let i = 0; i <= 4; i++) { const a = (i / 4) * Math.PI / 2; xs.push(cxF + rc * Math.cos(a), cxR - rc * Math.cos(a)); }
+  for (const p of key) xs.push(p.x);
+  for (let x = g.tail[0]; x < g.nose[0]; x += 0.2) xs.push(x);
+  const xbB = doorX(g).xb - 0.05;
+  xs.push(g.nose[0], g.tail[0], g.wsBase[0] - 0.002, g.rwBase[0] + 0.002, xbB - 0.05, xbB + 0.05, g.wsTop[0] - 0.06, g.rwBase[0] + 0.12);
+  const stations = [...new Set(xs.filter((x) => x >= g.tail[0] - 1e-6 && x <= g.nose[0] + 1e-6).map((x) => Math.round(x * 1000) / 1000))].sort((a, b) => a - b)
+    .filter((x, i, arr) => i === 0 || x - arr[i - 1] > 0.025);
+  S = { g, rc, cxF, cxR, stations, top, belt, w, sec, gh };
+  shapeCache.set(body, S); return S;
+}
+/** výška povrchu karoserie v bodě (x, |z|) podle průřezu */
+function surfAt(S: Shape, x: number, z: number): number {
+  const q = S.sec(x), az = Math.abs(z);
+  for (let j = q.length - 1; j > 0; j--) { const a = q[j], b = q[j - 1]; if (az <= b[0]) { const f = (az - a[0]) / Math.max(1e-6, b[0] - a[0]); return a[1] + (b[1] - a[1]) * f; } }
+  return q[0][1];
+}
+const archH = (g: CarGeo, x: number) => { let h = 0.28; for (const xw of [g.xf, g.xr]) { const d = Math.abs(x - xw); if (d < 0.45) h = Math.max(h, g.r + Math.sqrt(0.45 * 0.45 - d * d)); } return h; };
+
+export function carFaces(g: CarGeo, look: CarLook, d: CarDraw): Face[] {
+  const S = carShape(look.body), F: Face[] = [], col = look.color, o: V3 = [0, 0, 0.62];
+  const { zB } = g, rot = -d.dist / g.r, st = S.stations;
+  // podběhy (tmavé vložky) a kola s disky
+  for (const xw of [g.xf, g.xr]) for (const s of [1, -1]) {
+    const arc: V3[] = []; for (let i = 0; i <= 12; i++) { const a = (i / 12) * Math.PI; arc.push([xw + Math.cos(a) * 0.43, s * (zB - 0.28), g.r + Math.sin(a) * 0.43]); }
+    F.push({ pts: [...arc, [xw - 0.43, s * (zB - 0.28), 0.05], [xw + 0.43, s * (zB - 0.28), 0.05]], color: DARKG, noCull: true, bias: 0.25, stroke: false });
+    F.push(...carWheel(xw, s, zB - 0.13, g.r, 0.21, rot));
   }
-  const q = (a: P2, b: P2, z0: number, z1: number, color: string, extra: Partial<Face> = {}): Face => ({ pts: [[a[0], -z0, a[1]], [b[0], -z1, b[1]], [b[0], z1, b[1]], [a[0], z0, a[1]]], color, o, ...extra });
-  F.push(q(g.hoodF, g.wsBase, zB, zB, col)); // kapota
-  F.push(q(g.wsBase, g.wsTop, zG, zG, GLASS, { post: (P) => glassShine(P, g.wsBase, g.wsTop, zG) })); // čelní sklo
-  F.push(q(g.wsTop, g.roofBack, zG * 0.97, zG * 0.97, col)); // střecha
-  F.push(q(g.roofBack, g.rwBase, zG, zG, GLASS)); // zadní sklo
-  F.push(q(g.rwBase, g.trunkEnd, zB, zB, col)); // kufr
-  F.push(q(g.trunkEnd, g.tail, zB, zB, col)); // záď (svah)
-  F.push(q(g.nose, g.hoodF, zB, zB, col)); // čelo nad nárazníkem
-  // přední a zadní stěna s maskou, světly a nárazníky
-  F.push({ pts: [[g.nose[0], -zB, 0.3], [g.nose[0], zB, 0.3], [g.nose[0], zB, g.nose[1]], [g.nose[0], -zB, g.nose[1]]], color: col, o, post: (P) => frontDetail(P, g, d) });
-  F.push({ pts: [[g.tail[0], -zB, 0.3], [g.tail[0], -zB, g.tail[1]], [g.tail[0], zB, g.tail[1]], [g.tail[0], zB, 0.3]], color: col, o, post: (P) => rearDetail(P, g, d) });
-  // nárazníky (chromované lišty)
-  F.push({ pts: [[g.nose[0] + 0.04, -zB, 0.3], [g.nose[0] + 0.04, zB, 0.3], [g.nose[0] + 0.04, zB, 0.4], [g.nose[0] + 0.04, -zB, 0.4]], color: CHROME, o });
-  F.push({ pts: [[g.tail[0] - 0.04, -zB, 0.3], [g.tail[0] - 0.04, -zB, 0.4], [g.tail[0] - 0.04, zB, 0.4], [g.tail[0] - 0.04, zB, 0.3]], color: CHROME, o });
-  if (d.door && d.door > 0.01) F.push(...doorFaces(g, col, d.door));
-  if (d.snow) F.push(...snowFaces(g, d.snow));
-  if (d.inside) F.push({ pts: [[(g.wsBase[0] + g.roofBack[0]) / 2, 0.25, 0.9], [(g.wsBase[0] + g.roofBack[0]) / 2, 0.25, 0.9], [(g.wsBase[0] + g.roofBack[0]) / 2, 0.25, 0.9]], color: DARKG, noCull: true, post: () => d.inside!() });
+  const glassAt = (x: number, j: number) => {
+    if (!S.gh(x)) return false;
+    if (j === 2) return x < g.wsTop[0] - 0.06 && x > g.rwBase[0] + 0.12 && Math.abs(x - (doorX(g).xb - 0.05)) > 0.05; // boční skla (sloupky A, B a C plechové)
+    return x > g.wsTop[0] || x < g.roofBack[0]; // čelní a zadní sklo, jinak střecha
+  };
+  // horní plášť (rameno, kabina, střecha, kapota, kufr) – pásy mezi průřezy
+  for (let k = 0; k < st.length - 1; k++) {
+    const x0 = st[k], x1 = st[k + 1], A = S.sec(x0), B = S.sec(x1), xm = (x0 + x1) / 2;
+    for (let j = 0; j < 5; j++) {
+      const gl = glassAt(xm, j), c = gl ? GLASS : col;
+      for (const s of [1, -1]) {
+        F.push({ pts: [[x0, s * A[j][0], A[j][1]], [x1, s * B[j][0], B[j][1]], [x1, s * B[j + 1][0], B[j + 1][1]], [x0, s * A[j + 1][0], A[j + 1][1]]], color: c, o, stroke: false, alpha: gl && d.inside ? 0.62 : undefined });
+      }
+    }
+  }
+  // boky: rovná část s výřezy podběhů (horní hrana = rameno), zaoblené rohy svislými pásy
+  const hs = (x: number) => S.sec(x)[0][1];
+  for (const s of [1, -1]) {
+    const z = s * zB, pts: V3[] = [];
+    const mids = st.filter((x) => x >= S.cxR - 1e-6 && x <= S.cxF + 1e-6);
+    for (const x of [...mids].reverse()) pts.push([x, z, hs(x)]);
+    // spodní hrana zezadu dopředu s oblouky podběhů
+    const bot: V3[] = []; for (let x = S.cxR; x <= S.cxF + 1e-6; x += 0.05) bot.push([x, z, archH(g, x)]);
+    bot.push([S.cxF, z, archH(g, S.cxF)]);
+    pts.push(...bot);
+    F.push({ pts, color: col, o, post: (Pj) => sideDetail(Pj, S, s, d, col) });
+    for (const [cx, dir] of [[S.cxF, 1], [S.cxR, -1]] as const) for (let i = 0; i < 4; i++) {
+      const a0 = (i / 4) * Math.PI / 2, a1 = ((i + 1) / 4) * Math.PI / 2;
+      const p0: [number, number] = [cx + dir * S.rc * Math.cos(a0), zB - S.rc + S.rc * Math.sin(a0)], p1: [number, number] = [cx + dir * S.rc * Math.cos(a1), zB - S.rc + S.rc * Math.sin(a1)];
+      F.push({ pts: [[p0[0], s * p0[1], 0.3], [p1[0], s * p1[1], 0.3], [p1[0], s * p1[1], hs(p1[0])], [p0[0], s * p0[1], hs(p0[0])]], color: col, o, stroke: false });
+    }
+  }
+  // čelo a záď (průřez v krajní stanici), nárazníky, maska, světla
+  for (const [x, end] of [[g.nose[0], 1], [g.tail[0], -1]] as const) {
+    const q = S.sec(x), half = g.zB - S.rc, pts: V3[] = [[x, -half, 0.3], [x, half, 0.3]];
+    for (const p of q) pts.push([x, p[0], p[1]]);
+    for (const p of [...q].reverse()) pts.push([x, -p[0], p[1]]);
+    F.push({ pts, color: col, o, post: (Pj) => (end > 0 ? frontDetail(Pj, S, d) : rearDetail(Pj, S, d)) });
+    const xb = x + end * 0.035;
+    F.push({ pts: [[xb, -half - 0.06, 0.27], [xb, half + 0.06, 0.27], [xb, half + 0.06, 0.4], [xb, -half - 0.06, 0.4]], color: '#2c2c33', o, bias: -0.01 });
+    F.push({ pts: [[x, -half - 0.06, 0.4], [xb, -half - 0.06, 0.4], [xb, half + 0.06, 0.4], [x, half + 0.06, 0.4]], color: '#3a3a42', o, stroke: false });
+  }
+  // zpětná zrcátka
+  for (const s of [1, -1]) {
+    const x = g.wsBase[0] - 0.12, b = g.wsBase[1];
+    F.push(...box(x - 0.08, x + 0.02, s > 0 ? zB - 0.01 : -zB - 0.11, s > 0 ? zB + 0.11 : -zB + 0.01, b + 0.03, b + 0.11, col, col, { stroke: false }));
+  }
+  if (d.door && d.door > 0.01) F.push(...doorFaces(S, col, d.door));
+  if (d.snow) F.push(...snowFaces(S, d.snow));
+  if (d.inside) { const xi = (g.wsBase[0] + g.roofBack[0]) / 2; F.push({ pts: [[xi, 0.25, 0.9], [xi, 0.25, 0.9], [xi, 0.25, 0.9]], color: DARKG, noCull: true, post: () => d.inside!() }); }
+  return F;
+}
+
+/** kolo: běhoun, bok pneumatiky, disk s paprsky (otáčí se), střed */
+function carWheel(xw: number, s: number, zc: number, r: number, w: number, rot: number): Face[] {
+  const N = 16, F: Face[] = [], zo = s * (zc + w / 2), zi = s * (zc - w / 2), o: V3 = [xw, s * zc, r];
+  const ring = (z: number, rr: number, ph = 0) => Array.from({ length: N }, (_, i) => { const a = rot + ph + (i / N) * Math.PI * 2; return [xw + Math.cos(a) * rr, z, r + Math.sin(a) * rr] as V3; });
+  const A = ring(zi, r), B = ring(zo, r);
+  for (let i = 0; i < N; i++) { const j = (i + 1) % N; F.push({ pts: [A[i], A[j], B[j], B[i]], color: i % 2 ? TIRE : '#29282c', o, stroke: false }); }
+  F.push({ pts: B, color: '#262529', o, stroke: false });
+  const zr = zo + s * 0.006;
+  F.push({ pts: ring(zr, r * 0.64), color: RIM, o, bias: -0.004, stroke: false, post: (Pj) => {
+    const ctx = CTX!, c = Pj([xw, zr, r]);
+    ctx.strokeStyle = 'rgba(60,62,70,0.85)'; ctx.lineWidth = Math.max(0.6, 0.03 * PPM);
+    for (let i = 0; i < 5; i++) { const a = rot + (i / 5) * Math.PI * 2, e = Pj([xw + Math.cos(a) * r * 0.58, zr, r + Math.sin(a) * r * 0.58]); ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(e.x, e.y); ctx.stroke(); }
+    const e0 = Pj([xw + r * 0.12, zr, r]); ctx.fillStyle = '#d8dbe2'; ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(0.8, Math.abs(e0.x - c.x)), 0, Math.PI * 2); ctx.fill();
+  } });
+  F.push({ pts: [...A].reverse(), color: TIRE, o, stroke: false });
   return F;
 }
 
 let CTX: Ctx | null = null, PPM = 50;
 function line(P: (v: V3) => Vec2, a: V3, b: V3, color: string, w: number) { const ctx = CTX!; const p = P(a), q = P(b); ctx.strokeStyle = color; ctx.lineWidth = Math.max(0.6, w * PPM); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
-function doorLines(P: (v: V3) => Vec2, g: CarGeo, s: number, d: CarDraw) {
-  const z = s * g.zB * 1.002, c = 'rgba(25,20,30,0.45)', top = (x: number) => g.rwBase[1] + ((g.wsBase[1] - g.rwBase[1]) * (x - g.rwBase[0])) / (g.wsBase[0] - g.rwBase[0]);
-  const x1 = g.wsBase[0] - 0.05, xb = g.doors === 4 ? (g.wsTop[0] + g.roofBack[0]) / 2 + 0.05 : g.roofBack[0] + 0.25, x3 = g.doors === 4 ? g.rwBase[0] + 0.12 : xb;
-  for (const x of [x1, xb, x3]) line(P, [x, z, 0.32], [x, z, top(x)], c, 0.012);
-  for (const x of [xb + 0.12, ...(g.doors === 4 ? [x3 + 0.12] : [])]) line(P, [x, z, top(x) - 0.12], [x + 0.14, z, top(x) - 0.12], 'rgba(220,220,230,0.7)', 0.018);
-  line(P, [g.tail[0] + 0.1, z, 0.48], [g.nose[0] - 0.1, z, 0.48], 'rgba(255,255,255,0.12)', 0.01);
+function poly(P: (v: V3) => Vec2, pts: V3[], fill: string) { const ctx = CTX!; ctx.fillStyle = fill; ctx.beginPath(); pts.forEach((v, i) => { const p = P(v); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); }); ctx.closePath(); ctx.fill(); }
+const doorX = (g: CarGeo) => ({ x0: g.wsBase[0] - 0.05, xb: g.doors === 4 ? (g.wsTop[0] + g.roofBack[0]) / 2 + 0.05 : g.roofBack[0] + 0.25, x3: g.doors === 4 ? g.rwBase[0] + 0.14 : g.roofBack[0] + 0.25 });
+/** spáry dveří, kliky, lesk na rameni, tmavý práh */
+function sideDetail(P: (v: V3) => Vec2, S: Shape, s: number, d: CarDraw, col: string) {
+  const g = S.g, z = s * g.zB * 1.002, hs = (x: number) => S.sec(x)[0][1], c = 'rgba(25,20,30,0.5)', { x0, xb, x3 } = doorX(g);
+  for (const x of [x0, xb, x3]) line(P, [x, z, Math.max(0.34, archH(g, x) + 0.02)], [x, z, hs(x) - 0.005], c, 0.011);
+  line(P, [x3, z, 0.34], [x0, z, 0.34], c, 0.009);
+  for (const x of [xb - 0.18, ...(g.doors === 4 ? [x3 - 0.18] : [])]) line(P, [x, z, hs(x) - 0.1], [x + 0.13, z, hs(x) - 0.1], 'rgba(225,225,235,0.75)', 0.02);
+  // lesk podél ramene a světlejší linka ve výšce kliky
+  const ctx = CTX!; ctx.save(); ctx.globalAlpha = 0.22;
+  for (let x = S.cxR + 0.05; x < S.cxF - 0.1; x += 0.25) line(P, [x, z, hs(x) - 0.015], [Math.min(S.cxF, x + 0.25), z, hs(Math.min(S.cxF, x + 0.25)) - 0.015], '#ffffff', 0.016);
+  ctx.restore();
+  // tmavý práh mezi koly
+  poly(P, [[g.xr + 0.46, z, 0.28], [g.xf - 0.46, z, 0.28], [g.xf - 0.46, z, 0.36], [g.xr + 0.46, z, 0.36]], shade(col, 0.5));
   void d;
 }
-function windowFrame(P: (v: V3) => Vec2, g: CarGeo, s: number, col: string) {
-  const z = s * g.zG * 1.003, xb = (g.wsTop[0] + g.roofBack[0]) / 2;
-  const hTop = g.roofBack[1] - 0.02, bt = (x: number) => g.rwBase[1] + ((g.wsBase[1] - g.rwBase[1]) * (x - g.rwBase[0])) / (g.wsBase[0] - g.rwBase[0]);
-  line(P, [xb, z, bt(xb)], [xb, z, hTop], col, 0.05); // B-sloupek
-  const ctx = CTX!; ctx.save(); ctx.globalAlpha = 0.18; line(P, [xb - 0.5, z, bt(xb - 0.5) + 0.1], [xb - 0.2, z, hTop - 0.05], '#e8f0ff', 0.05); ctx.restore();
-}
-function glassShine(P: (v: V3) => Vec2, a: P2, b: P2, zG: number) {
-  const ctx = CTX!, p0 = P([lerp2(a, b, 0.2)[0], -zG * 0.6, lerp2(a, b, 0.2)[1]]), p1 = P([lerp2(a, b, 0.75)[0], -zG * 0.1, lerp2(a, b, 0.75)[1]]);
-  ctx.save(); ctx.strokeStyle = 'rgba(220,230,255,0.16)'; ctx.lineWidth = Math.max(1, 0.12 * PPM); ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke(); ctx.restore();
-}
 function lamp(P: (v: V3) => Vec2, at: V3, color: string, r: number, glow: number) {
-  const ctx = CTX!, p = P(at);
-  ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(p.x, p.y, Math.max(1, r * PPM), Math.max(0.8, r * 0.7 * PPM), 0, 0, Math.PI * 2); ctx.fill();
-  if (glow > 0) { const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 6 * PPM); g.addColorStop(0, color.replace(/[\d.]+\)$/, `${(0.5 * glow).toFixed(2)})`)); g.addColorStop(1, color.replace(/[\d.]+\)$/, '0)')); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r * 6 * PPM, 0, Math.PI * 2); ctx.fill(); }
+  if (glow <= 0) return;
+  const ctx = CTX!, p = P(at), g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 6 * PPM);
+  g.addColorStop(0, color.replace(/[\d.]+\)$/, `${(0.5 * glow).toFixed(2)})`)); g.addColorStop(1, color.replace(/[\d.]+\)$/, '0)'));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r * 6 * PPM, 0, Math.PI * 2); ctx.fill();
 }
-function frontDetail(P: (v: V3) => Vec2, g: CarGeo, d: CarDraw) {
-  const x = g.nose[0] + 0.005;
-  line(P, [x, -0.32, 0.47], [x, 0.32, 0.47], 'rgba(30,30,35,0.8)', 0.05); // maska
-  for (const z of [-g.zB + 0.18, g.zB - 0.18]) lamp(P, [x, z, 0.5], d.lights ? 'rgba(255,240,200,1)' : 'rgba(230,225,210,1)', 0.07, d.lights ? 1 : 0);
-  blinkers(P, g, d, x, 1);
+function frontDetail(P: (v: V3) => Vec2, S: Shape, d: CarDraw) {
+  const g = S.g, x = g.nose[0] + 0.004, half = g.zB - S.rc, t = S.sec(g.nose[0])[0][1];
+  poly(P, [[x, -0.3, 0.43], [x, 0.3, 0.43], [x, 0.27, Math.min(t - 0.03, 0.56)], [x, -0.27, Math.min(t - 0.03, 0.56)]], '#25252b'); // maska
+  for (let i = -2; i <= 2; i++) line(P, [x, -0.26, 0.45 + (i + 2) * 0.022], [x, 0.26, 0.45 + (i + 2) * 0.022], 'rgba(120,120,130,0.45)', 0.006);
+  const hl = d.lights ? '#fff6dc' : '#e4e0d6';
+  for (const s of [1, -1]) {
+    const za = s * (half - 0.01), zb = s * (half - 0.26);
+    poly(P, [[x, za, 0.47], [x, zb, 0.47], [x, zb, Math.min(t - 0.02, 0.57)], [x, za, Math.min(t - 0.02, 0.6)]], hl);
+    lamp(P, [x, (za + zb) / 2, 0.53], 'rgba(255,240,200,1)', 0.07, d.lights ? 1 : 0);
+  }
+  blinkers(P, S, d, x, 1);
 }
-function rearDetail(P: (v: V3) => Vec2, g: CarGeo, d: CarDraw) {
-  const x = g.tail[0] - 0.005;
-  for (const z of [-g.zB + 0.16, g.zB - 0.16]) lamp(P, [x, z, 0.52], 'rgba(200,30,30,1)', 0.065, d.brake ? 1 : d.lights ? 0.35 : 0);
-  blinkers(P, g, d, x, -1);
+function rearDetail(P: (v: V3) => Vec2, S: Shape, d: CarDraw) {
+  const g = S.g, x = g.tail[0] - 0.004, half = g.zB - S.rc, t = S.sec(g.tail[0])[0][1];
+  for (const s of [1, -1]) {
+    const za = s * (half - 0.01), zb = s * (half - 0.24);
+    poly(P, [[x, za, 0.45], [x, zb, 0.45], [x, zb, Math.min(t - 0.02, 0.58)], [x, za, Math.min(t - 0.02, 0.6)]], d.brake ? '#ff3a30' : '#a8222a');
+    lamp(P, [x, (za + zb) / 2, 0.52], 'rgba(220,30,30,1)', 0.065, d.brake ? 1 : d.lights ? 0.35 : 0);
+  }
+  poly(P, [[x, -0.22, 0.43], [x, 0.22, 0.43], [x, 0.22, 0.54], [x, -0.22, 0.54]], 'rgba(235,232,215,0.9)'); // SPZ
+  blinkers(P, S, d, x, -1);
 }
-function blinkers(P: (v: V3) => Vec2, g: CarGeo, d: CarDraw, x: number, end: number) {
+function blinkers(P: (v: V3) => Vec2, S: Shape, d: CarDraw, x: number, end: number) {
   if (!d.blink) return;
   const on = Math.floor(d.t * 2.6) % 2 === 0; if (!on) return;
-  lamp(P, [x, d.blink * (g.zB - 0.06), end > 0 ? 0.4 : 0.42], 'rgba(255,165,40,1)', 0.05, 1);
+  const z = d.blink * (S.g.zB - S.rc - 0.04), ctx = CTX!, p = P([x, z, end > 0 ? 0.44 : 0.47]);
+  ctx.fillStyle = 'rgba(255,170,40,1)'; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1, 0.05 * PPM), 0, Math.PI * 2); ctx.fill();
+  lamp(P, [x, z, end > 0 ? 0.44 : 0.47], 'rgba(255,165,40,1)', 0.05, 1);
 }
 
-/** otevřené dveře řidiče (vlevo, z > 0): tmavý otvor v boku a dveřní panel natočený kolem pantu vpředu */
-function doorFaces(g: CarGeo, col: string, open: number): Face[] {
-  const zB = g.zB, xd0 = g.wsBase[0] - 0.05, xd1 = g.doors === 4 ? (g.wsTop[0] + g.roofBack[0]) / 2 + 0.05 : g.roofBack[0] + 0.25;
-  const bt = (x: number) => g.rwBase[1] + ((g.wsBase[1] - g.rwBase[1]) * (x - g.rwBase[0])) / (g.wsBase[0] - g.rwBase[0]);
-  const rt = (x: number) => Math.min(g.roofBack[1] - 0.04, x > g.wsTop[0] ? g.wsTop[1] - ((x - g.wsTop[0]) / (g.wsBase[0] - g.wsTop[0])) * (g.wsTop[1] - g.wsBase[1]) : g.roofBack[1] - 0.04);
-  const th = open * 1.1, rot = (x: number, h: number): V3 => [xd0 - (xd0 - x) * Math.cos(th), zB + (xd0 - x) * Math.sin(th), h];
+/** otevřené dveře řidiče (vlevo, z > 0): tmavý otvor v boku a ve skle, dveřní panel natočený kolem pantu vpředu */
+function doorFaces(S: Shape, col: string, open: number): Face[] {
+  const g = S.g, zB = g.zB, { x0: xd0, xb: xd1 } = doorX(g);
+  const hs = (x: number) => S.sec(x)[0][1], q2 = (x: number) => S.sec(x)[2], q3 = (x: number) => S.sec(x)[3];
+  const th = open * 1.1, rot = (x: number, z: number, h: number): V3 => [xd0 - (xd0 - x) * Math.cos(th) - (z - zB) * Math.sin(th), zB + (xd0 - x) * Math.sin(th) + (z - zB) * Math.cos(th), h];
   const F: Face[] = [];
-  // otvor (interiér) – na boku i v linii oken
-  F.push({ pts: [[xd0, zB + 0.004, 0.32], [xd1, zB + 0.004, 0.32], [xd1, zB + 0.004, bt(xd1)], [xd0, zB + 0.004, bt(xd0)]], color: '#1b1a22', noCull: true, bias: -0.04, stroke: false });
-  F.push({ pts: [[xd0, g.zG + 0.004, bt(xd0)], [xd1, g.zG + 0.004, bt(xd1)], [xd1, g.zG + 0.004, rt(xd1)], [xd0, g.zG + 0.004, rt(xd0)]], color: '#22212a', noCull: true, bias: -0.04, stroke: false });
-  // sedadlo v otvoru (kus opěradla)
+  F.push({ pts: [[xd0, zB + 0.004, 0.32], [xd1, zB + 0.004, 0.32], [xd1, zB + 0.004, hs(xd1)], [xd0, zB + 0.004, hs(xd0)]], color: '#1b1a22', noCull: true, bias: -0.04, stroke: false });
+  F.push({ pts: [[xd0, q2(xd0)[0] + 0.004, q2(xd0)[1]], [xd1, q2(xd1)[0] + 0.004, q2(xd1)[1]], [xd1, q3(xd1)[0] + 0.004, q3(xd1)[1]], [xd0, q3(xd0)[0] + 0.004, q3(xd0)[1]]], color: '#22212a', noCull: true, bias: -0.04, stroke: false });
   F.push({ pts: [[xd0 - 0.5, zB - 0.05, 0.55], [xd1 + 0.05, zB - 0.05, 0.55], [xd1 + 0.05, zB - 0.05, 0.95], [xd0 - 0.5, zB - 0.05, 0.95]], color: '#5a3e34', noCull: true, bias: -0.06, stroke: false });
-  // dveřní panel (plech) a okno v něm, otočené ven
-  F.push({ pts: [rot(xd0, 0.32), rot(xd1, 0.32), rot(xd1, bt(xd1)), rot(xd0, bt(xd0))], color: col, noCull: true, bias: -0.3 });
-  F.push({ pts: [rot(xd0, bt(xd0)), rot(xd1, bt(xd1)), rot(xd1, rt(xd1)), rot(xd0, rt(xd0))], color: GLASS, alpha: 0.7, noCull: true, bias: -0.3 });
+  F.push({ pts: [rot(xd0, zB, 0.32), rot(xd1, zB, 0.32), rot(xd1, zB, hs(xd1)), rot(xd0, zB, hs(xd0))], color: col, noCull: true, bias: -0.3 });
+  F.push({ pts: [rot(xd0, zB, hs(xd0)), rot(xd1, zB, hs(xd1)), rot(xd1, q3(xd1)[0], q3(xd1)[1]), rot(xd0, q3(xd0)[0], q3(xd0)[1])], color: GLASS, alpha: 0.7, noCull: true, bias: -0.3 });
   return F;
 }
 
-/** sníh: desky po buňkách na střeše, kapotě a kufru; námraza na sklech; břečka na spodních bocích */
-function snowFaces(g: CarGeo, sn: CarSnow): Face[] {
-  const F: Face[] = [], o: V3 = [0, 0, 0.6];
-  const slab = (a: P2, b: P2, z: number, t: number, f0: number, f1: number) => {
-    if (t < 0.02) return;
-    const A = lerp2(a, b, f0), B = lerp2(a, b, f1), h = 0.16 * t, zz = z - 0.05;
-    const top: V3[] = [[A[0], -zz, A[1] + h], [B[0], -zz, B[1] + h], [B[0], zz, B[1] + h * 0.95], [A[0], zz, A[1] + h * 0.95]];
-    F.push({ pts: top, color: SNOW, o, stroke: false });
-    F.push({ pts: [[A[0], -z + 0.03, A[1]], [B[0], -z + 0.03, B[1]], [B[0], -zz, B[1] + h], [A[0], -zz, A[1] + h]], color: '#dcd6e2', o, stroke: false }); // bližší hrana (k řidiči vpravo)
-    F.push({ pts: [[A[0], z - 0.03, A[1]], [A[0], zz, A[1] + h * 0.95], [B[0], zz, B[1] + h * 0.95], [B[0], z - 0.03, B[1]]], color: '#dcd6e2', o, stroke: false });
+/**
+ * Sníh: souvislá zaoblená vrstva (peřina) na střeše, kapotě a kufru, která kopíruje povrch karoserie.
+ * Tloušťka se mezi buňkami plynule mění (ometená buňka = čistý lak, okraj se svažuje), přes hrany
+ * přečnívá převislý lem, povrch je mírně zvlněný. Skla: námraza / sníh po buňkách, boky dole břečka.
+ */
+function snowFaces(S: Shape, sn: CarSnow): Face[] {
+  const g = S.g, F: Face[] = [], o: V3 = [0, 0, 0.5], TH = 0.17;
+  /** tloušťka (0–1) v podílu f oblasti: lineárně mezi středy buněk */
+  const cellT = (arr: number[], f: number) => {
+    const n = arr.length, u = Math.max(0, Math.min(n - 1, f * n - 0.5)), i = Math.floor(u), k = u - i;
+    return arr[i] * (1 - k) + arr[Math.min(n - 1, i + 1)] * k;
   };
-  const cells = (arr: number[], a: P2, b: P2, z: number) => arr.forEach((t, i) => slab(a, b, z, t, i / arr.length, (i + 1) / arr.length));
-  cells(sn.roof, g.wsTop, g.roofBack, g.zG * 0.97);
-  cells(sn.hood, g.wsBase, g.hoodF, g.zB);
-  cells(sn.trunk, g.rwBase, g.trunkEnd, g.zB);
-  // skla: námraza / sníh (průsvitně → neprůhledně)
-  const glass = (arr: number[], a: P2, b: P2, z0: number, z1: number) => arr.forEach((t, i) => {
-    if (t < 0.03) return; const A = lerp2(a, b, i / arr.length), B = lerp2(a, b, (i + 1) / arr.length);
-    F.push({ pts: [[A[0], -z0, A[1] + 0.01], [B[0], -z1, B[1] + 0.01], [B[0], z1, B[1] + 0.01], [A[0], z0, A[1] + 0.01]], color: SNOW, alpha: Math.min(0.95, 0.25 + 0.75 * t), o, stroke: false });
-  });
-  glass(sn.ws, g.wsBase, g.wsTop, g.zG, g.zG); glass(sn.rw, g.roofBack, g.rwBase, g.zG, g.zG);
-  const sideWin = (arr: number[], s: number) => arr.forEach((t, i) => {
-    if (t < 0.03) return; const z = s * g.zG * 1.01, x0 = g.rwBase[0] + ((g.wsBase[0] - g.rwBase[0]) * i) / arr.length, x1 = g.rwBase[0] + ((g.wsBase[0] - g.rwBase[0]) * (i + 1)) / arr.length;
-    const bt = (x: number) => g.rwBase[1] + ((g.wsBase[1] - g.rwBase[1]) * (x - g.rwBase[0])) / (g.wsBase[0] - g.rwBase[0]), tp = (x: number) => Math.min(g.roofBack[1], Math.max(bt(x), x > g.wsTop[0] ? g.wsTop[1] - ((x - g.wsTop[0]) / (g.wsBase[0] - g.wsTop[0])) * (g.wsTop[1] - g.wsBase[1]) : x < g.roofBack[0] ? g.roofBack[1] - ((g.roofBack[0] - x) / (g.roofBack[0] - g.rwBase[0])) * (g.roofBack[1] - g.rwBase[1]) : g.roofBack[1]));
-    const hh = (x: number) => bt(x) + (tp(x) - bt(x)) * Math.min(1, 0.35 + 0.65 * t); // sníh od spodu okna nahoru
-    F.push({ pts: [[x0, z, bt(x0)], [x1, z, bt(x1)], [x1, z, hh(x1)], [x0, z, hh(x0)]], color: SNOW, alpha: Math.min(0.95, 0.3 + 0.7 * t), o, stroke: false });
-  });
+  const noise = (x: number, z: number) => 1 + 0.06 * Math.sin(x * 11.3 + z * 7.1) + 0.035 * Math.sin(x * 29.7 - z * 17.3);
+  /** oblast: od a do b (x), buňky, okraj sněhu v průřezu (index bodu) */
+  const blanket = (arr: number[], xa: number, xb: number, edgeIdx: number) => {
+    const n = Math.max(3, Math.ceil(Math.abs(xb - xa) / 0.08)), lat = [-1.05, -0.95, -0.75, -0.45, -0.15, 0.15, 0.45, 0.75, 0.95, 1.05];
+    const rows: { x: number; T: number; pts: V3[] }[] = [];
+    for (let i = 0; i <= n; i++) {
+      const f = i / n, x = xa + (xb - xa) * f, L = Math.abs(xb - xa);
+      const taper = Math.min(1, Math.min(f, 1 - f) * L / 0.06);
+      const T = cellT(arr, f) * (0.45 + 0.55 * taper);
+      const zE = S.sec(x)[edgeIdx][0];
+      const pts = lat.map((u) => {
+        const z = u * zE, au = Math.abs(u), base = surfAt(S, x, Math.min(Math.abs(z), zE));
+        const p = au <= 0.95 ? 1 - Math.pow(au / 0.95, 4) * 0.4 : 0.18; // zaoblený okraj, lem přečnívá a visí
+        const h = base + TH * T * p * noise(x, z) + (au > 0.95 ? -0.015 * T : 0.004);
+        return [x, z, h] as V3;
+      });
+      rows.push({ x, T, pts });
+    }
+    // podélné pásy po úsecích se stejnou krytostí (tenký zbytek po ometení = průsvitný poprašek) –
+    // jeden mnohoúhelník na pás, bez švů mezi dlaždicemi
+    const level = (i: number) => { const T = Math.max(rows[i].T, rows[i + 1].T); return T < 0.015 ? 0 : Math.min(10, Math.ceil((0.12 + T * 3.6) * 10)); };
+    let i0 = 0;
+    while (i0 < rows.length - 1) {
+      const q = level(i0); let i1 = i0 + 1; while (i1 < rows.length - 1 && level(i1) === q) i1++;
+      if (q > 0 && q < 10) {
+        // poprašek: jedna průsvitná plocha přes celou šířku (překryvy pásů by dělaly světlé čáry)
+        const a: V3[] = [], b: V3[] = [];
+        for (let i = i0; i <= i1; i++) { a.push(rows[i].pts[1]); b.push(rows[i].pts[lat.length - 2]); }
+        F.push({ pts: [...a, ...b.reverse()], color: SNOW, o, bias: -0.5, lit: 0.3, alpha: q / 10, stroke: false, noSeam: true });
+      } else if (q > 0) for (let j = 0; j < lat.length - 1; j++) {
+        const edge = j === 0 || j === lat.length - 2, a: V3[] = [], b: V3[] = [];
+        for (let i = i0; i <= i1; i++) { a.push(rows[i].pts[j]); b.push(rows[i].pts[j + 1]); }
+        F.push({ pts: [...a, ...b.reverse()], color: edge ? SNOW_SH : SNOW, o, stroke: false, bias: -0.5, lit: 0.3, alpha: q >= 10 ? undefined : q / 10 });
+      }
+      i0 = i1;
+    }
+    // čela vrstvy (začátek a konec oblasti)
+    for (const R of [rows[0], rows[rows.length - 1]]) {
+      if (R.T < 0.05) continue;
+      const bot = R.pts.map((p) => [p[0], p[1], surfAt(S, p[0], Math.min(Math.abs(p[1]), S.sec(p[0])[edgeIdx][0])) - 0.005] as V3);
+      F.push({ pts: [...R.pts, ...bot.reverse()], color: SNOW_SH, o, stroke: false, bias: -0.5, lit: 0.4 });
+    }
+  };
+  blanket(sn.roof, g.wsTop[0] + 0.02, g.roofBack[0] - 0.02, 4);
+  blanket(sn.hood, g.wsBase[0] + 0.02, g.hoodF[0] - 0.02, 1);
+  blanket(sn.trunk, g.rwBase[0] - 0.02, g.trunkEnd[0] + 0.02, 1);
+  // čelní a zadní sklo: námraza → sníh (průsvitné → neprůhledné), po buňkách s plynulým přechodem
+  const glass = (arr: number[], xa: number, xb: number) => {
+    const n = Math.max(3, Math.ceil(Math.abs(xb - xa) / 0.09)), lat = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1];
+    for (let i = 0; i < n; i++) {
+      const f0 = i / n, f1 = (i + 1) / n, t = (cellT(arr, f0) + cellT(arr, f1)) / 2; if (t < 0.03) continue;
+      const x0 = xa + (xb - xa) * f0, x1 = xa + (xb - xa) * f1, e0 = S.sec(x0)[4][0], e1 = S.sec(x1)[4][0];
+      const P = (x: number, e: number, u: number): V3 => [x, u * e, surfAt(S, x, Math.abs(u * e)) + 0.006 + 0.03 * t * (1 - Math.abs(u) * 0.5)];
+      F.push({ pts: [...lat.map((u) => P(x0, e0, u)), ...[...lat].reverse().map((u) => P(x1, e1, u))], color: t > 0.6 ? SNOW : FROST, alpha: Math.min(0.96, 0.22 + 0.8 * t), o, stroke: false, bias: -0.3, lit: 0.3 });
+    }
+  };
+  glass(sn.ws, g.wsBase[0] - 0.01, g.wsTop[0] + 0.01);
+  glass(sn.rw, g.roofBack[0] - 0.01, g.rwBase[0] + 0.01);
+  // boční okna: sníh / námraza od spodní hrany okna nahoru
+  const sideWin = (arr: number[], s: number) => {
+    const xa = g.rwBase[0] + 0.12, xb = g.wsTop[0] - 0.06, nc = arr.length;
+    for (let c = 0; c < nc; c++) {
+      const t = arr[c]; if (t < 0.03) continue;
+      const fr = Math.min(1, 0.3 + 0.7 * t), top: V3[] = [], bot: V3[] = [];
+      const ca = g.rwBase[0] + ((g.wsBase[0] - g.rwBase[0]) * c) / nc, cb = g.rwBase[0] + ((g.wsBase[0] - g.rwBase[0]) * (c + 1)) / nc;
+      const x0 = Math.max(xa, ca), x1 = Math.min(xb, cb); if (x1 - x0 < 0.02) continue;
+      for (let k = 0; k <= 4; k++) {
+        const x = x0 + ((x1 - x0) * k) / 4, q = S.sec(x), u = fr * (0.9 + 0.1 * Math.sin(x * 23 + s));
+        if (Math.abs(x - (doorX(g).xb - 0.05)) < 0.05) continue;
+        bot.push([x, s * (q[2][0] + 0.006), q[2][1]]);
+        top.push([x, s * (q[2][0] + (q[3][0] - q[2][0]) * u + 0.006), q[2][1] + (q[3][1] - q[2][1]) * u]);
+      }
+      if (bot.length < 2) continue;
+      F.push({ pts: [...bot, ...top.reverse()], color: t > 0.6 ? SNOW : FROST, alpha: Math.min(0.95, 0.3 + 0.7 * t), o, stroke: false, bias: -0.3, lit: 0.4 });
+    }
+  };
   sideWin(sn.winL, 1); sideWin(sn.winR, -1);
-  // břečka na spodních bocích (odstřik od shrnováku)
-  const low = (arr: number[], s: number) => arr.forEach((t, i) => {
-    if (t < 0.03) return; const z = s * g.zB * 1.01, x0 = g.tail[0] + (g.L * i) / arr.length, x1 = g.tail[0] + (g.L * (i + 1)) / arr.length, h = 0.3 + 0.28 * t;
-    F.push({ pts: [[x0, z, 0.27], [x1, z, 0.27], [x1, z, h * (0.9 + 0.1 * Math.sin(i * 2.1))], [x0, z, h]], color: '#cfc9d3', alpha: Math.min(0.9, 0.35 + 0.6 * t), o, stroke: false });
-  });
+  // břečka na spodních bocích (odstřik od shrnováku): zubatý horní okraj, nad podběhy se stáčí
+  const low = (arr: number[], s: number) => {
+    const z = s * (g.zB + 0.006), x0 = S.cxR, x1 = S.cxF, n = 48;
+    let run: { top: V3[]; bot: V3[]; t: number } | null = null;
+    const flush = () => { if (run && run.top.length > 1) F.push({ pts: [...run.bot, ...run.top.reverse()], color: SLUSH, alpha: Math.min(0.9, 0.35 + 0.55 * run.t / run.top.length), o, stroke: false, bias: -0.2, lit: 0.5 }); run = null; };
+    for (let i = 0; i <= n; i++) {
+      const x = x0 + ((x1 - x0) * i) / n, f = (x - g.tail[0]) / g.L, t = cellT(arr, f), hb = archH(g, x);
+      const ht = 0.3 + (0.1 + 0.32 * t) * (0.7 + 0.3 * Math.sin(x * 23) * Math.sin(x * 7.7 + 1));
+      if (t < 0.04 || ht <= hb + 0.015) { flush(); continue; }
+      run ??= { top: [], bot: [], t: 0 };
+      run.bot.push([x, z, hb]); run.top.push([x, z, ht]); run.t += t;
+    }
+    flush();
+  };
   low(sn.lowL, 1); low(sn.lowR, -1);
   return F;
 }

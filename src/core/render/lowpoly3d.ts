@@ -13,6 +13,8 @@ export type V3 = [number, number, number];
 export interface Face {
   pts: V3[]; color: string; alpha?: number; /** posun řazení (m, kladné = dál) */ bias?: number;
   /** střed tělesa – normála míří od něj ven */ o?: V3; post?: (P: (v: V3) => Vec2) => void; noCull?: boolean; stroke?: boolean;
+  /** bez obtažení (průsvitné plochy – obtah by dělal světlé švy) */ noSeam?: boolean;
+  /** váha stínování podle světla (0 = rovnoměrná barva, 1 = plné; výchozí 1) – měkký sníh bez fazet */ lit?: number;
 }
 
 /** Umístění modelu ve světě: projekce bodu modelu do obrazu a do světa. */
@@ -80,7 +82,8 @@ export function drawFaces(ctx: Ctx, cam: Camera, pl: Placement, faces: Face[], p
     const toCam = { X: camP.X - C.X, Z: camP.Z - C.Z, H: camP.H - C.H };
     if (nx * toCam.X + nz * toCam.Z + nh * toCam.H <= 0 && !f.noCull) continue;
     const lam = Math.max(0, (nx * light.X + nz * light.Z + nh * light.H) / Ln);
-    items.push({ d: Math.hypot(toCam.X, toCam.Z, toCam.H) + (f.bias ?? 0) * pl.kS, f, shade: 0.6 + 0.42 * lam });
+    const full = 0.6 + 0.42 * lam, wl = f.lit ?? 1;
+    items.push({ d: Math.hypot(toCam.X, toCam.Z, toCam.H) + (f.bias ?? 0) * pl.kS, f, shade: wl === 1 ? full : 0.94 * (1 - wl) + full * wl });
   }
   items.sort((a, b) => b.d - a.d);
   const lw = Math.max(0.5, 0.015 * ppm);
@@ -91,7 +94,7 @@ export function drawFaces(ctx: Ctx, cam: Camera, pl: Placement, faces: Face[], p
       if (f.alpha !== undefined) ctx.globalAlpha = f.alpha;
       ctx.fillStyle = shadeColor(f.color, shade);
       ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.fill();
-      if (f.stroke === false) { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = Math.max(0.6, 0.01 * ppm); ctx.lineJoin = 'round'; ctx.stroke(); }
+      if (f.noSeam) { /* bez obtahu */ } else if (f.stroke === false) { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = Math.max(0.6, 0.01 * ppm); ctx.lineJoin = 'round'; ctx.stroke(); }
       else { ctx.strokeStyle = 'rgba(20,20,35,0.3)'; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke(); }
       ctx.restore();
     }
