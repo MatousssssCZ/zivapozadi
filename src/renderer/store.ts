@@ -5,10 +5,11 @@ import type { ValidationIssue } from '../core/model/validate';
 import { SimController } from './simController';
 import { ImageCache } from './images';
 import { zs, type OpenResult } from './api';
+import { pathPts } from './editPaths';
 
 export type Tool = 'select' | 'action' | 'smoke' | 'route' | 'obstacle' | 'snow' | 'zone' | 'character' | 'pan';
 export type Selection =
-  | { kind: 'object' | 'node' | 'edge' | 'area' | 'zone' | 'character' | 'event' | 'plowPath'; id: string }
+  | { kind: 'object' | 'node' | 'edge' | 'area' | 'zone' | 'character' | 'event' | 'path' | 'activity'; id: string }
   | { kind: 'point'; id: string; pointId: string }
   | null;
 
@@ -41,6 +42,7 @@ export interface EditorState {
   rinkDebug: boolean;
   /** otevřená nabídka akcí na místě ve scéně */
   actionMenu: import('./canvas/ActionMenu').ActionMenuState | null;
+  /** panel „Činnosti ve scéně“ */ activitiesOpen?: boolean;
   /** galerie aktivit (sandbox) */ galleryOpen: boolean; galleryId: string | null;
   /** otevřené potvrzení smazání v sandboxu */ confirmDelete: boolean;
   /** laboratoř postav (vývojový náhled vektorových postav) */ labOpen: boolean;
@@ -181,7 +183,7 @@ class Store {
     const exists = s.kind === 'object' || s.kind === 'point' ? p.objects.some((o) => o.id === s.id)
       : s.kind === 'node' ? p.nav.nodes.some((n) => n.id === s.id) : s.kind === 'edge' ? p.nav.edges.some((e) => e.id === s.id)
       : s.kind === 'area' ? p.areas.some((a) => a.id === s.id) : s.kind === 'zone' ? p.zones.some((z) => z.id === s.id)
-      : s.kind === 'character' ? p.characters.some((c) => c.id === s.id) : s.kind === 'plowPath' ? !!p.plow : p.schedule.some((e) => e.id === s.id);
+      : s.kind === 'character' ? p.characters.some((c) => c.id === s.id) : s.kind === 'path' ? !!pathPts(p, s.id) : s.kind === 'activity' ? true : p.schedule.some((e) => e.id === s.id);
     if (!exists) this.set({ selection: null });
   }
 

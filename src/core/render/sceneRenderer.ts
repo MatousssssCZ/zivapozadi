@@ -1040,7 +1040,7 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
       items.push({ key: -1e6, tie: 0, draw: () => drawPlowedBand(ctx, cam, (s) => axisAt(ax, s), PLOW.bin, pl.cleared, pl.berm, hw, pl.phase === 'run' ? pl.s + bladeAhead(project, cam, ax, pl.s) : Infinity) });
       if (pl.phase === 'run') {
         const { P, hd } = axisAt(ax, pl.s), c = toScreen(cam, P), ppm = depthScaleAt(sc.depth, c.y) / Q;
-        const drv = project.plow.driverId ? sim.state.agents.find((x) => x.id === project.plow!.driverId && !x.hidden) : undefined;
+        const dId = sim.project.plow?.driverId, drv = dId ? sim.state.agents.find((x) => x.id === dId && !x.hidden) : undefined;
         items.push({ key: c.y + 0.6 * ppm, tie: 13000, draw: () => drawTractor(ctx, cam, P, hd, pl.dist, opts.time, ppm, drv ? () => drawAgent(ctx, project, sim, drv, 1, images) : undefined, project.plow!.bandW ?? 2.6) });
       }
     }

@@ -36,6 +36,8 @@ npx tsx scripts/generate-mountain-demo.ts
 ## Traktor s radlicí (H01)
 - `src/core/sim/plow.ts` (průjezd, odhrnutý pás) a `src/core/render/tractor3d.ts` (model).
 - **Traktorista** (postava z knihovny, routine `plow`) v pracovním mundúru – oranžová reflexní bunda s pruhy, tmavé montérky s chrániči kolen, čepice – sedí v kabině, ruce na volantu, občas pootočí volantem a podívá se k radlici; kreslí se mezi zadními a předními plochami kabiny (vidět skly, nohy zakryté panely).
+- **Zaoblená trasa:** rohy mezi body se nahradí plynulým obloukem (`roundCorners`, `src/core/math/smooth.ts`, poloměr 160 px) – traktor neuhýbá skokem; největší změna směru klesla z 2° na 0,1° na čtvrt metru.
+- **Traktorista ve starších scénách:** chybí-li v uložené scéně (kopie v Dokumentech / prohlížeči vznikla dřív, než traktor měl řidiče), simulace ho doplní sama (`ensurePlowDriver` v `crowdExpand.ts`).
 - **Trasa traktoru** se upravuje v editoru: *Traktor s pluhem → Upravit trasu…* (nebo klik na oranžovou čárkovanou trasu) – body táhnout myší, čísla v panelu, vložit / smazat bod, obrátit směr; upozornění, když začátek / konec není mimo záběr.
 - Stylizovaný low-poly 3D model promítaný kamerou scény (zaoblené blatníky s lemem a sněhem, sloupky a prosklení kabiny, střecha s přesahem, kapota zužující se dopředu s mřížkou a světly, zrcátka, volant, výfuk s kouřem, zadní světla, prohnutá radlice s břitem, žebry a tyčemi s odrazkami): zašlá červená kapota, zelenošedé blatníky se sněhem, prosklená kabina s řidičem, výfuk, oranžový maják se zábleskem, šikmá radlice (vzdálený konec vpředu → sníh jde k bližší krajnici) a hrnutý sníh před ní. Kola se točí podle ujeté dráhy, karoserie lehce vibruje.
 - Časy: první průjezd 60–120 s, interval 240–420 s, průjezd 25–40 s; začátek i konec mimo obraz.
@@ -43,13 +45,15 @@ npx tsx scripts/generate-mountain-demo.ts
 - Za radlicí zůstane tmavší utužený pás s kolejemi a val hrud sněhu na bližší krajnici; při sněžení pás zapadne asi za 5 minut (bez sněžení za 20 minut). Smrk v popředí traktor zakryje.
 
 ## Nastavení v editoru
+**📋 Činnosti** (horní lišta) – seznam všech činností ve scéně (procházky, bobování, běžkování, traktor, zóny…); po kliknutí se zobrazí všechna nastavení činnosti, tlačítka „teď“ a úpravy tras a na plátně se zvýrazní **zóna působení** (plochy vyplněně, trasy širokým pruhem, body kroužky, okolí ztmavené). Funguje ve všech scénách.
+
 Bez výběru (vlastnosti scény v pravém panelu) jsou sekce **Bobování** a **Traktor s pluhem**. Změny se projeví hned v běžící simulaci (bez restartu) a jdou vrátit tlačítkem Zpět.
 - Bobování: zapnuto / vypnuto (děti počkají nahoře), **počet dětí** a **počet drah** (bez omezení), max. souběžných jízd (0 = bez omezení; víc než drah → dráhy se přidají), podíl běhu (%), rychlost jízdy (bez horní meze; brzdění vždy zastaví před chodníkem), první jízda po startu, tlačítko **Další jízda hned**, živý přehled (kolik dětí právě jede).
 - Traktor: zapnuto / vypnuto, první průjezd od–do, interval od–do, délka průjezdu od–do (určuje rychlost), šířka radlice (všechno bez horních mezí), odpočet do dalšího průjezdu, tlačítko **Projet teď**.
 - Dráhy, výstup a fronta se zatím upravují v generátoru scény (`MOUNTAIN` / `p.hill` v `scripts/generate-mountain-demo.ts`).
 
 ## Další život
-- Běžkaři (epizody A01): tam po horní namalované stopě, obrat na konci, zpět; zastaví se na chvíli ve stopě.
+- Běžkaři (epizody A01): tam po horní namalované stopě, obrat na konci, zpět; zastaví se na chvíli ve stopě. Stopa je zaoblená (45 px) a **upravuje se v editoru** stejně jako trasa traktoru (*Činnosti → Běžkování → Upravit trasu*, nebo klik na modrou čárkovanou stopu); oba běžkaři jezdí po stejné stopě, úprava platí pro oba. Začátečník má odraz silnější než tření (dřív se skoro nerozjel a působil, že dlouho čeká) – kolečko teď ujede asi za minutu.
 - Chodci po chodníku (portály mimo obraz), senioři za ruce, mladý pár, dva pejskaři (kolie, jezevčík), vzdálená trasa u domů. Část lidí se na 8–25 s zastaví a dívá se na děti na svahu.
 
 ## Ověření

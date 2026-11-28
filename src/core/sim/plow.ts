@@ -11,6 +11,10 @@ import { depthScaleAt } from '../scene/geometry';
 import { tractorScale } from '../render/tractor3d';
 import { hashNoise } from '../math/rng';
 import { SIM_DT } from './types';
+import { roundCorners } from '../math/smooth';
+
+/** zaoblení rohů osy (px): přechod mezi body je plynulý oblouk, ne zlom */
+export const PLOW_ROUND = 160;
 
 export interface PlowConfig {
   /** osa jízdy po silnici (obraz, zleva doprava; první a poslední bod mimo obraz) */ path: Vec2[];
@@ -32,12 +36,12 @@ const cache = new WeakMap<PlowConfig, Axis>();
 export function plowAxis(cam: Camera, cfg: PlowConfig): Axis {
   let a = cache.get(cfg);
   if (!a) {
-    const pts: World[] = [];
-    for (let i = 0; i < cfg.path.length - 1; i++) {
-      const p = cfg.path[i], q = cfg.path[i + 1], n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / 10));
+    const pts: World[] = [], src = roundCorners(cfg.path, PLOW_ROUND);
+    for (let i = 0; i < src.length - 1; i++) {
+      const p = src[i], q = src[i + 1], n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / 10));
       for (let j = 0; j < n; j++) pts.push(toWorld(cam, { x: p.x + ((q.x - p.x) * j) / n, y: p.y + ((q.y - p.y) * j) / n }));
     }
-    pts.push(toWorld(cam, cfg.path[cfg.path.length - 1]));
+    pts.push(toWorld(cam, src[src.length - 1]));
     const cum = [0];
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].X - pts[i - 1].X, pts[i].Z - pts[i - 1].Z));
     a = { pts, cum, len: cum[cum.length - 1] }; cache.set(cfg, a);

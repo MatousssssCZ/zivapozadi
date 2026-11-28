@@ -8,11 +8,13 @@ import { deleteSelection, duplicateSelection } from '../ops';
 import { formatTime } from './BottomPanel';
 import { defaultIntegration, lantern } from '../../core/render/integration';
 import { AppearanceEditor, CharacterPreview } from './CharacterGenerator';
+import { editPaths, pathPts, mutatePath } from '../editPaths';
+import { ActivityList, ActivityProps } from './ActivityPanel';
 
 const deg = (r: number | undefined) => Math.round(((r ?? 0) * 180) / Math.PI);
 const rad = (d: number) => (d * Math.PI) / 180;
 
-function upd(label: string, fn: (p: ProjectFile) => void) { store.edit(label, fn); }
+export function upd(label: string, fn: (p: ProjectFile) => void) { store.edit(label, fn); }
 
 function Actions({ dup = true, del = true }: { dup?: boolean; del?: boolean }) {
   return <div className="actions">{dup && <button onClick={duplicateSelection} title="Ctrl+D">Duplikovat</button>}{del && <button className="danger" onClick={deleteSelection} title="Delete">Smazat</button>}</div>;
@@ -179,7 +181,7 @@ function AreaProps({ id, p }: { id: string; p: ProjectFile }) {
   );
 }
 
-function ZoneProps({ id, p }: { id: string; p: ProjectFile }) {
+export function ZoneProps({ id, p }: { id: string; p: ProjectFile }) {
   const z = p.zones.find((x) => x.id === id)!;
   const set = (label: string, fn: (x: typeof z) => void) => upd(label, (d) => fn(d.zones.find((x) => x.id === id)!));
   const def = getActivity(z.activityType)?.definition;
@@ -297,14 +299,14 @@ function EventProps({ id, p }: { id: string; p: ProjectFile }) {
 }
 
 /** změna nastavení i v běžící simulaci (bez restartu) */
-function live(label: string, fn: (p: ProjectFile) => void) { store.editLive(label, fn); }
-function simAct(fn: (sim: NonNullable<typeof store.sim.sim>) => { ok: boolean; msg: string }) {
+export function live(label: string, fn: (p: ProjectFile) => void) { store.editLive(label, fn); }
+export function simAct(fn: (sim: NonNullable<typeof store.sim.sim>) => { ok: boolean; msg: string }) {
   const sim = store.sim.sim; if (!sim) return;
   const r = fn(sim); store.toast(r.ok ? 'info' : 'warn', r.msg, 3500);
 }
 
 /** Bobování na svahu: chování dětí a jízdy (dráhy a svah se kreslí v generátoru scény). */
-function HillProps({ p }: { p: ProjectFile }) {
+export function HillProps({ p }: { p: ProjectFile }) {
   const h = p.hill!;
   useSimTick();
   const st = store.sim.sim?.state.hill;
@@ -342,24 +344,26 @@ function HillProps({ p }: { p: ProjectFile }) {
   );
 }
 
-/** Trasa traktoru: body osy jízdy (obraz); první a poslední by měly být mimo záběr, aby traktor přijel a odjel. */
-function PlowPathProps({ p }: { p: ProjectFile }) {
-  const pts = p.plow!.path, W = p.scene.width;
-  const offL = pts[0].x < 0, offR = pts[pts.length - 1].x > W;
+/** Upravitelná trasa (traktor, stopa běžkařů, sáně, kočárek): body v obraze; rohy se zaoblí podle simulace. */
+function PathProps({ p, id }: { p: ProjectFile; id: string }) {
+  const ep = editPaths(p).find((x) => x.id === id) ?? { label: 'Trasa', hint: '', offscreenEnds: false, round: 0 };
+  const pts = pathPts(p, id) ?? [], W = p.scene.width;
+  const offL = pts.length > 0 && (pts[0].x < 0 || pts[0].x > W), offR = pts.length > 0 && (pts[pts.length - 1].x > W || pts[pts.length - 1].x < 0);
+  const mut = (label: string, fn: (a: typeof pts) => void) => upd(label, (d) => mutatePath(d, id, fn));
   return (
-    <Section title="Trasa traktoru">
-      <div className="muted small">Body táhněte myší na plátně, nebo upravte čísla. Traktor jede od bodu 1 k poslednímu; radlice odhrnuje pás podél trasy.</div>
+    <Section title={ep.label}>
+      <div className="muted small">Body táhněte myší na plátně, nebo upravte čísla. {ep.hint}{ep.round > 0 ? ` Zaoblení rohů ${ep.round} px – plná čára ukazuje skutečnou dráhu, tenká čárkovaná spojnice bodů.` : ''}</div>
       {pts.map((q, i) => (
         <Row key={i} label={`Bod ${i + 1}`}>
-          <NumField value={q.x} onCommit={(v) => upd('Trasa traktoru', (d) => { d.plow!.path[i] = { ...d.plow!.path[i], x: Math.round(v) }; })} />
-          <NumField value={q.y} onCommit={(v) => upd('Trasa traktoru', (d) => { d.plow!.path[i] = { ...d.plow!.path[i], y: Math.round(v) }; })} />
-          {i < pts.length - 1 && <button className="icon" title="Vložit bod za tento" onClick={() => upd('Přidání bodu trasy traktoru', (d) => { const a = d.plow!.path[i], b = d.plow!.path[i + 1]; d.plow!.path.splice(i + 1, 0, { x: Math.round((a.x + b.x) / 2), y: Math.round((a.y + b.y) / 2) }); })}>＋</button>}
-          {pts.length > 2 && <button className="icon" title="Smazat bod" onClick={() => upd('Smazání bodu trasy traktoru', (d) => { d.plow!.path.splice(i, 1); })}>✕</button>}
+          <NumField value={q.x} onCommit={(v) => mut(`${ep.label}: bod`, (a) => { a[i] = { ...a[i], x: Math.round(v) }; })} />
+          <NumField value={q.y} onCommit={(v) => mut(`${ep.label}: bod`, (a) => { a[i] = { ...a[i], y: Math.round(v) }; })} />
+          {i < pts.length - 1 && <button className="icon" title="Vložit bod za tento" onClick={() => mut(`${ep.label}: přidání bodu`, (a) => { const u = a[i], w = a[i + 1]; a.splice(i + 1, 0, { x: Math.round((u.x + w.x) / 2), y: Math.round((u.y + w.y) / 2) }); })}>＋</button>}
+          {pts.length > 2 && <button className="icon" title="Smazat bod" onClick={() => mut(`${ep.label}: smazání bodu`, (a) => { a.splice(i, 1); })}>✕</button>}
         </Row>
       ))}
-      {(!offL || !offR) && <div className="muted small" style={{ color: '#e0a040' }}>⚠ {!offL ? 'První bod je v záběru – traktor by se objevil uprostřed obrazu. ' : ''}{!offR ? 'Poslední bod je v záběru – traktor by zmizel v obraze.' : ''}</div>}
+      {ep.offscreenEnds && (!offL || !offR) && <div className="muted small" style={{ color: '#e0a040' }}>⚠ {!offL ? 'První bod je v záběru – vozidlo by se objevilo uprostřed obrazu. ' : ''}{!offR ? 'Poslední bod je v záběru – vozidlo by zmizelo v obraze.' : ''}</div>}
       <div className="actions">
-        <button onClick={() => upd('Obrácení trasy traktoru', (d) => { d.plow!.path.reverse(); })}>Obrátit směr jízdy</button>
+        <button onClick={() => mut(`${ep.label}: obrácení`, (a) => { a.reverse(); })}>Obrátit směr</button>
         <button onClick={() => store.set({ selection: null })}>Hotovo</button>
       </div>
     </Section>
@@ -367,7 +371,7 @@ function PlowPathProps({ p }: { p: ProjectFile }) {
 }
 
 /** Traktor s pluhem: časování průjezdů a šířka odhrnutého pásu. */
-function PlowProps({ p }: { p: ProjectFile }) {
+export function PlowProps({ p }: { p: ProjectFile }) {
   const c = p.plow!;
   useSimTick();
   const st = store.sim.sim?.state.plow, t = store.sim.sim?.time() ?? 0;
@@ -388,7 +392,7 @@ function PlowProps({ p }: { p: ProjectFile }) {
       {pair('Průjezd od–do (s)', 'Jak dlouho jede přes celý záběr (určuje rychlost)', 'traversal', [25, 40], 1)}
       <Row label="Šířka radlice (m)" hint="Šířka odhrnutého pásu na silnici"><NumField value={c.bandW ?? 2.6} min={0.5} step={0.1} onCommit={(v) => live('Šířka radlice', (d) => { d.plow!.bandW = Math.max(0.5, v); })} /></Row>
       <div className="muted small">{!st ? 'Čeká na start simulace.' : st.phase === 'run' ? 'Traktor právě jede.' : c.enabled === false ? 'Vypnuto.' : `Další průjezd za ${Math.max(0, Math.round(st.until - t))} s.`} Odhrnutý pás při sněžení zapadne asi za 5 min.</div>
-      <div className="actions"><button onClick={() => simAct((s) => s.plowNow())}>Projet teď</button><button onClick={() => store.set({ selection: { kind: 'plowPath', id: 'plow' } })}>Upravit trasu…</button></div>
+      <div className="actions"><button onClick={() => simAct((s) => s.plowNow())}>Projet teď</button><button onClick={() => store.set({ selection: { kind: 'path', id: 'plow' } })}>Upravit trasu…</button></div>
     </Section>
   );
 }
@@ -451,7 +455,8 @@ export function RightPanel() {
   const p = useEditor((s) => s.project);
   const sel = useEditor((s) => s.selection);
   if (!p) return <div className="panel right" />;
-  let body: React.ReactNode = <SceneProps p={p} />;
+  const actOpen = useEditor((s) => s.activitiesOpen);
+  let body: React.ReactNode = actOpen ? <ActivityList p={p} /> : <SceneProps p={p} />;
   if (sel) {
     const o = (sel.kind === 'object' || sel.kind === 'point') ? p.objects.find((x) => x.id === sel.id) : undefined;
     if (o) body = <ObjectProps o={o} p={p} />;
@@ -461,7 +466,8 @@ export function RightPanel() {
     else if (sel.kind === 'zone' && p.zones.some((x) => x.id === sel.id)) body = <ZoneProps id={sel.id} p={p} />;
     else if (sel.kind === 'character' && p.characters.some((x) => x.id === sel.id)) body = <CharacterProps id={sel.id} p={p} />;
     else if (sel.kind === 'event' && p.schedule.some((x) => x.id === sel.id)) body = <EventProps id={sel.id} p={p} />;
-    else if (sel.kind === 'plowPath' && p.plow) body = <PlowPathProps p={p} />;
+    else if (sel.kind === 'path' && pathPts(p, sel.id)) body = <PathProps p={p} id={sel.id} />;
+    else if (sel.kind === 'activity') body = <ActivityProps p={p} id={sel.id} />;
   }
   return <div className="panel right" data-testid="props-panel"><div className="panel-body">{body}</div></div>;
 }

@@ -14,20 +14,27 @@ import type { World } from '../../scene/camera';
 import type { AgentState } from '../types';
 import { registerEpisode, W, S, type ActorHost, type EpisodeConfig, type EpisodeState, type Step } from '../episodes';
 import { hashNoise } from '../../math/rng';
+import { roundCorners } from '../../math/smooth';
 
-export const SKI = { len: 1.95, gauge: 0.12, mu: 0.05, drag: 0.02, thrust: 2.6, life: 900 } as const;
+export const SKI = { len: 1.95, gauge: 0.12, mu: 0.05, drag: 0.02, thrust: 3.4, life: 900 } as const;
 interface D { s?: number; v?: number; ph?: number; push?: boolean; level?: number; amp?: number; pauseAt?: number; plant?: [World | null, World | null]; s0?: number }
 export interface SkiTrack { s0: number; s1: number; t0: number }
 export const skiTracks = (st: EpisodeState) => ((st.world.tracks ??= []) as SkiTrack[]);
 
-/** dráha (svět) a kumulativní délky */
+/** zaoblení rohů stopy (px) – trasa mezi body není lomená */
+export const SKI_ROUND = 45;
+const pathCache = new WeakMap<object, { P: World[]; cum: number[] }>();
+/** dráha (svět, zaoblená) a kumulativní délky */
 export function skiPath(h: ActorHost, c: EpisodeConfig): { P: World[]; cum: number[] } {
-  const P = (c.paths?.track ?? []).map((q) => W(h, q)), cum = [0];
+  const raw = c.paths?.track ?? [], hit = pathCache.get(raw); if (hit) return hit;
+  const P = roundCorners(raw, SKI_ROUND, 4).map((q) => W(h, q)), cum = [0];
   for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i].X - P[i - 1].X, P[i].Z - P[i - 1].Z));
-  return { P, cum };
+  const r = { P, cum }; if (raw.length) pathCache.set(raw, r); return r;
 }
 export function skiAt(path: { P: World[]; cum: number[] }, s: number): { p: World; dir: number } {
-  const { P, cum } = path; let i = 1; while (i < cum.length - 1 && cum[i] < s) i++;
+  const { P, cum } = path; let lo = 0, hi = cum.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] < s) lo = m; else hi = m; }
+  const i = Math.max(1, hi);
   const k = Math.max(0, Math.min(1, (s - cum[i - 1]) / Math.max(1e-9, cum[i] - cum[i - 1])));
   return { p: { X: P[i - 1].X + (P[i].X - P[i - 1].X) * k, Z: P[i - 1].Z + (P[i].Z - P[i - 1].Z) * k }, dir: Math.atan2(P[i].Z - P[i - 1].Z, P[i].X - P[i - 1].X) };
 }
@@ -65,7 +72,7 @@ function tick(c: EpisodeConfig, st: EpisodeState, A: AgentState[], h: ActorHost)
   d.ph = ((d.ph ?? 0) + dph) % 1;
   // odraz jen v oknech zatížení (p ∈ [0;0,2) a [0,5;0,7)); jinak skluz: tření + vzduch
   const p = d.ph, kick = d.push && ((p < 0.2) || (p >= 0.5 && p < 0.7));
-  const thrust = kick ? SKI.thrust * (0.55 + 0.45 * lv) * Math.sin(Math.PI * ((p % 0.5) / 0.2)) : 0;
+  const thrust = kick ? SKI.thrust * (0.72 + 0.28 * lv) * Math.sin(Math.PI * ((p % 0.5) / 0.2)) : 0;
   const v0 = d.v ?? 0, res = SKI.mu * 9.81 + SKI.drag * v0 * v0;
   let v = v0 + (thrust - (v0 > 0 ? res : 0)) * dt; if (v < 0.02 && !kick) v = 0; // bez chvění u nuly
   const vmax = 1.2 + 1.3 * lv; if (v > vmax) v = vmax - (v - vmax) * 0.5;

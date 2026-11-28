@@ -43,8 +43,22 @@ function expandHill(p: ProjectFile): ProjectFile {
   return q;
 }
 
+/**
+ * Traktor bez řidiče (scéna uložená dřív, než měl traktor posádku, nebo řidič smazaný): doplní se
+ * traktorista – klon dospělé postavy s rolí „plow“ (pracovní mundúr), aby kabina nebyla prázdná.
+ */
+function ensurePlowDriver(p: ProjectFile): ProjectFile {
+  const pl = p.plow; if (!pl || (pl.driverId && p.characters.some((c) => c.id === pl.driverId))) return p;
+  const adults = p.characters.filter((c) => c.appearance?.bodyTemplate?.startsWith('adult') && !c.pet);
+  const base = adults.find((c) => c.routine === 'visitor') ?? adults[0]; if (!base) return p;
+  const c = cloneOf(p, base, base, 'gen_traktorista', 400);
+  c.name = 'Traktorista'; c.routine = 'plow'; c.wander = false; delete c.petBreed; delete (c as { pet?: unknown }).pet;
+  if (c.appearance) c.appearance.variants = { ...c.appearance.variants, head: 'head_05_cg' };
+  return { ...p, characters: [...p.characters, c], plow: { ...pl, driverId: c.id } };
+}
+
 export function expandCrowd(p0: ProjectFile): ProjectFile {
-  const p = expandHill(p0);
+  const p = expandHill(ensurePlowDriver(p0));
   const cr = p.crowd; if (!cr) return p;
   const walkPool = p.characters.filter((c) => c.routine === 'visitor' && !c.skate && !c.companionId && !c.pet);
   const ownerPool = p.characters.filter((c) => c.routine === 'visitor' && !c.skate && !c.companionId && c.pet);

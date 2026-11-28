@@ -59,11 +59,13 @@ export function TopBar() {
   const hasElders = useEditor((s) => !!s.project?.characters.some((c) => c.gaitProfile));
   const has = !!project;
   const galleryOpen = useEditor((s) => s.galleryOpen);
+  const actOpen = useEditor((s) => !!s.activitiesOpen);
   return (
     <div className="topbar">
       <div className="group">
         <button className="brand-btn" title="Zpět do úvodního menu" onClick={async () => { if (await guardDirty()) store.closeProject(); }}>❄ Menu</button>
         <button className={galleryOpen ? 'active' : 'accent'} onClick={() => store.set({ galleryOpen: !store.state.galleryOpen })} title="Galerie aktivit: projděte všechny aktivity, každá se přehraje v čerstvé simulaci a můžete spouštět návazné akce">🎬 Galerie aktivit</button>
+        <button disabled={!has} className={actOpen ? 'active' : ''} onClick={() => store.set({ activitiesOpen: !store.state.activitiesOpen, selection: null })} title="Seznam všech činností ve scéně: po kliknutí nastavení činnosti a zvýrazněná zóna působení">📋 Činnosti</button>
         <button onClick={() => doOpen('new')}>Nový</button>
         <button onClick={() => doOpen('open')}>Otevřít…</button>
         <button onClick={() => doOpen('demo')}>Demo: náměstí</button>

@@ -1,0 +1,82 @@
+/**
+ * Seznam činností ve scéně (panel „Činnosti“): co v otevřené scéně běží, krátký popis, zóna působení
+ * (plochy, trasy a body v obraze, které se po výběru zvýrazní na plátně) a odkazy na upravitelné trasy.
+ * Nastavení každé činnosti kreslí RightPanel (ActivityProps) podle `kind`.
+ */
+import type { ProjectFile } from '../core/model/types';
+import type { Vec2 } from '../core/math/vec';
+import { cameraFor, toScreen } from '../core/scene/camera';
+import { getActivity } from '../core/activities/registry';
+import { roundCorners } from '../core/math/smooth';
+import { PLOW_ROUND } from '../core/sim/plow';
+import { SKI_ROUND } from '../core/sim/ep/ski';
+
+export type ActivityKind = 'crowd' | 'zone' | 'episode' | 'hill' | 'plow' | 'traffic' | 'truck' | 'tow' | 'clearing' | 'sled' | 'pram' | 'rink' | 'tram' | 'bakery';
+/** část zóny působení: plocha (closed) nebo trasa, případně body */
+export interface ZoneShape { pts: Vec2[]; closed: boolean; label?: string; dots?: boolean }
+export interface SceneActivity {
+  id: string; kind: ActivityKind; icon: string; name: string; desc: string;
+  /** odkaz do projektu (id zóny, epizody, index úseku úklidu) */ ref?: string | number;
+  zones: ZoneShape[]; color: string;
+  /** upravitelné trasy této činnosti (id pro editPaths) */ paths?: string[];
+}
+
+const EP_NAME: Record<string, [string, string, string]> = {
+  ski: ['⛷', 'Běžkování', 'Běžkař projede stopu (tam po horní, zpět po dolní), uprostřed se občas zastaví a rozhlédne. Střídavě jistý běžkař a začátečník.'],
+  fort: ['🏰', 'Stavba sněhové pevnosti', 'Děti staví ze sněhových cihel zeď pevnosti.'],
+  lights: ['💡', 'Věšení světýlek', 'Pracovník na žebříku věší řetěz světýlek.'],
+  decorate: ['🎄', 'Zdobení stromku', 'Postavy zdobí stromek ozdobami.'],
+  treeLot: ['🌲', 'Prodej stromků', 'Prodavač vybírá a balí stromky zákazníkům.'],
+};
+
+function rect(cam: ReturnType<typeof cameraFor>, x0: number, x1: number, z0: number, z1: number): Vec2[] {
+  return [toScreen(cam, { X: x0, Z: z0 }), toScreen(cam, { X: x1, Z: z0 }), toScreen(cam, { X: x1, Z: z1 }), toScreen(cam, { X: x0, Z: z1 })];
+}
+const disc = (c: Vec2, r: number): Vec2[] => Array.from({ length: 16 }, (_, i) => ({ x: c.x + Math.cos((i / 16) * Math.PI * 2) * r, y: c.y + Math.sin((i / 16) * Math.PI * 2) * r * 0.45 }));
+
+export function sceneActivities(p: ProjectFile): SceneActivity[] {
+  const cam = cameraFor(p.scene), W = p.scene.width, out: SceneActivity[] = [];
+  // procházky (síť tras) – každá scéna s chodci
+  if (p.characters.some((c) => c.routine === 'visitor')) {
+    const nodes = new Map(p.nav.nodes.map((n) => [n.id, n]));
+    const zones: ZoneShape[] = p.nav.edges.map((e) => { const a = nodes.get(e.a), b = nodes.get(e.b); return a && b ? ({ pts: [{ x: a.x, y: a.y }, { x: b.x, y: b.y }], closed: false } as ZoneShape) : null; }).filter((z): z is ZoneShape => z !== null);
+    out.push({ id: 'crowd', kind: 'crowd', icon: '🚶', name: 'Procházky, psi a kočky', desc: 'Chodci (jednotlivci, páry, rodiny), lidé se psy a kočky. Chodí po síti tras (zvýrazněná), přicházejí a odcházejí mimo obraz, zastavují se u stánků a laviček, zdraví se.', zones, color: '#ffe14d' });
+  }
+  for (const z of p.zones) {
+    const def = getActivity(z.activityType)?.definition;
+    out.push({ id: `zone:${z.id}`, kind: 'zone', ref: z.id, icon: '◻', name: `${z.name}${def ? ` – ${def.label}` : ''}`, desc: def ? `Zóna činnosti „${def.label}“. Postavy sem chodí, rezervují si místa a činnost provádějí uvnitř zóny.` : 'Zóna činnosti.', zones: [{ pts: z.bounds, closed: true, label: z.name }], color: '#9a5ae6' });
+  }
+  for (const e of p.episodes ?? []) {
+    const [icon, name, desc] = EP_NAME[e.type] ?? ['🎬', e.type, 'Scénická epizoda.'];
+    const zones: ZoneShape[] = [];
+    for (const [k, pts] of Object.entries(e.paths ?? {})) zones.push({ pts: e.type === 'ski' ? roundCorners(pts, SKI_ROUND, 4) : pts, closed: false, label: k === 'track' ? 'stopa' : k });
+    const pts = Object.values(e.pts ?? {}); if (pts.length) zones.push({ pts, closed: false, dots: true });
+    const actors = e.actors.map((id) => p.characters.find((c) => c.id === id)?.name ?? id).join(', ');
+    out.push({ id: `ep:${e.id}`, kind: 'episode', ref: e.id, icon, name: `${name}${actors ? ` (${actors})` : ''}`, desc, zones, color: '#4fb3ff', paths: Object.keys(e.paths ?? {}).map((k) => `ep:${e.id}:${k}`) });
+  }
+  if (p.hill) {
+    const h = p.hill, zones: ZoneShape[] = [...h.lanes.map((l, i) => ({ pts: l, closed: false, label: i === 0 ? 'dráhy' : undefined })), { pts: h.ascent, closed: false, label: 'výstup' }, { pts: h.queue, closed: false, dots: true, label: 'fronta' }];
+    if (h.returnLine) zones.push({ pts: h.returnLine, closed: false, label: 'návrat' });
+    if (h.entry) zones.push({ pts: h.entry, closed: false, label: 'příchod' });
+    out.push({ id: 'hill', kind: 'hill', icon: '🛷', name: 'Bobování na svahu', desc: 'Děti jezdí na bobech každé po své dráze, vracejí se pěšky nebo během, nahoru po schodech; čekají ve frontě. Rychlejší předbíhají, děti přicházejí a odcházejí, rodiče přihlížejí.', zones, color: '#7fd1ff' });
+  }
+  if (p.plow) out.push({ id: 'plow', kind: 'plow', icon: '🚜', name: 'Traktor s radlicí', desc: 'Občas projede po silnici; radlice odhrne pás sněhu k bližší krajnici, za ním zůstane val. Řídí ho traktorista v pracovním mundúru.', zones: [{ pts: roundCorners(p.plow.path, PLOW_ROUND), closed: false, label: 'trasa' }], color: '#ff962a', paths: ['plow'] });
+  if (p.street) {
+    const s = p.street, lanes: ZoneShape[] = s.lanes.map((l, i) => ({ pts: [{ x: 0, y: l.y }, { x: W, y: l.y }], closed: false, label: `pruh ${i + 1} ${l.dir > 0 ? '→' : '←'}` }));
+    const parks: ZoneShape[] = s.parks.map((k, i) => ({ pts: [{ x: k.x0, y: k.y - 14 }, { x: k.x1, y: k.y - 14 }, { x: k.x1, y: k.y + 14 }, { x: k.x0, y: k.y + 14 }], closed: true, label: `parkování ${i + 1}` }));
+    out.push({ id: 'traffic', kind: 'traffic', icon: '🚗', name: 'Doprava, parkování a ometání aut', desc: 'Pravostranný provoz v obou pruzích, auta zajíždějí na volná místa. Majitelé přicházejí, ometají sníh, nastupují a odjíždějí do mezery v provozu.', zones: [...lanes, ...parks], color: '#ffd04d' });
+    if (s.plowTruck) out.push({ id: 'truck', kind: 'truck', icon: '🚛', name: 'Shrnovák s posypem', desc: 'Komunální vůz s radlicí a sypačem projede oběma pruhy; odhrne sníh z vozovky, posype a ostříká spodky zaparkovaných aut. U lidí zpomalí.', zones: lanes, color: '#ff8a3d' });
+    if (s.tow) out.push({ id: 'tow', kind: 'tow', icon: '🪢', name: 'Zapadnutí a vyproštění', desc: 'Auto na bočním vjezdu uvízne v závěji, majitel zavolá traktor, ten ho na laně vytáhne; provoz v pruhu počká.', zones: [{ pts: s.tow.path, closed: false, label: 'vjezd' }], color: '#d77' });
+  }
+  const clr = [...(p.clearing ? [p.clearing] : []), ...(p.clearings ?? [])];
+  clr.forEach((c, i) => {
+    const w = c.work, worker = p.characters.find((x) => x.id === c.workerId)?.name ?? c.workerId;
+    out.push({ id: `clearing:${i}`, kind: 'clearing', ref: i, icon: '🧹', name: `Úklid sněhu (${worker})`, desc: 'Pracovník přijde s lopatou, odhrne sníh z vyznačené plochy na hromadu a zase odejde; čeká na kolemjdoucí.', zones: [{ pts: rect(cam, w.x0, w.x1, w.z0, w.z1), closed: true, label: 'uklízená plocha' }, { pts: disc(toScreen(cam, c.pileAt), 14), closed: true, label: 'hromada' }], color: '#9fe' });
+  });
+  if (p.sled) out.push({ id: 'sled', kind: 'sled', icon: '🛷', name: 'Sáňky (rodič táhne dítě)', desc: 'Rodič táhne dítě na saních po dráze přes scénu.', zones: [{ pts: p.sled.path, closed: false, label: 'dráha' }], color: '#c9a0ff', paths: ['sled'] });
+  if (p.pram) out.push({ id: 'pram', kind: 'pram', icon: '👶', name: 'Procházka s kočárkem', desc: 'Rodič veze kočárek, u lavičky zastaví a upraví deku.', zones: [{ pts: p.pram.path, closed: false, label: 'trasa' }, { pts: [p.pram.path[p.pram.stopAt]].filter(Boolean), closed: false, dots: true, label: 'zastavení' }], color: '#ff9ad0', paths: ['pram'] });
+  if (p.rink) out.push({ id: 'rink', kind: 'rink', icon: '⛸', name: 'Bruslení', desc: 'Bruslaři různé zdatnosti jezdí po ledě, přezouvají se na lavičce; občas pád, skok nebo holubička.', zones: [{ pts: p.rink.ice, closed: true, label: 'led' }, { pts: [p.rink.gate], closed: false, dots: true, label: 'branka' }], color: '#8cf' });
+  if (p.tram) out.push({ id: 'tram', kind: 'tram', icon: '🚋', name: 'Tramvaj', desc: 'Tramvaj přijede, zastaví v zastávce, lidé vystoupí a nastoupí, odjede.', zones: [{ pts: p.tram.track, closed: false, label: 'koleje' }, { pts: [{ x: p.tram.stopX, y: p.tram.track[0]?.y ?? 0 }], closed: false, dots: true, label: 'zastávka' }], color: '#f88' });
+  if (p.bakery) out.push({ id: 'bakery', kind: 'bakery', icon: '🥐', name: 'Pekař', desc: 'Pekař vynáší pečivo, obsluhuje a zavírá dveře pekařství.', zones: [], color: '#fc8' });
+  return out;
+}
