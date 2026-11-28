@@ -1,0 +1,57 @@
+# Scéna „Zasněžená ulice – modrý podvečer“
+
+Řada domů v nostalgickém malovaném stylu, modrý podvečer, teplá okna. Klidná ulice s dvoupruhovou silnicí, parkováním po obou stranách, předním chodníkem a dětskou plochou vpravo dole. Vozidla jsou 3D modely, lidé stávající vektorové postavy.
+
+**Spuštění:** v aplikaci **Demo: ulice** (nebo v nabídce scén). Scénu znovu vytvoříte takto:
+```bash
+python3 scripts/process-street-graphics.py
+```
+```bash
+npx tsx scripts/generate-street-demo.ts
+```
+
+## Podklady (`grafika/zasnezena-ulice`)
+| Soubor | Použití |
+|---|---|
+| `pozadi.png` | pozadí 1672 × 941 → 1920 × 1080 (jednotné měřítko) |
+| `prvky/*.png` → `*-scena.png` | lampy (2×), lavička, strom, plůtek (2 úseky s mezerou), koš – ořez na neprůhledný obsah, kotva = skutečná pata z alfa masky (`podklady.json`); výška vůči celému PNG podle zadání |
+| `ZADANI_PRO_CLAUDE.md` | zadání |
+
+Kolizní půdorysy jen u paty (lampa, koš, kmen, lavička, plůtek) – průhledné mezery zůstávají průhledné. Strom: kmen v pravém dolním rohu (mimo místo sněhuláka), koruna překrývá projíždějící auta (řazení podle paty).
+
+## Kamera a měřítko
+- Hloubka: y 540 → 0,726, y 1080 → 1,017 (dveře domů ≈ 2,1 m; dospělý na vzdáleném chodníku ≈ 97 px, na předním ≈ 120 px).
+- **Zorný úhel 23°**: s výchozím úhlem by silnice měla jen ~3 m a auta by přesahovala do protisměru. Užší úhel mění jen hloubku (vodorovné měřítko a výšky zůstávají) – silnice ≈ 6,9 m, pruhy 2,8 a 3,2 m, auta (šířka 1,75 m) se vejdou.
+- Vozidla jsou v měřítku postav (stejný přepočet jako traktor v Horském městečku).
+
+## Doprava (`src/core/sim/street.ts`, model `src/core/render/car3d.ts`)
+- Pravostranná: bližší pruh zleva doprava, vzdálený zprava doleva. Trasy vodorovné – auto po délce ulice nemění velikost.
+- Řízení podle vozidla vpředu (plynulý rozjezd i brzdění, rozestup roste s rychlostí), krátké mezery 6–24 s – žádná kolona. Kola se otáčí podle ujeté dráhy; za jízdy svítí světla, při brzdění brzdovky.
+- **Parkování:** méně aut, než ukazuje malované značení, podle skutečných rozměrů. Přijíždějící auto si rezervuje volné místo, bliká, zpomalí po brzdné křivce a zaparkuje S-manévrem z pruhu k obrubníku. Řidič vystoupí (dveře se otevřou až v mezeře provozu) a odejde po chodníku.
+- **Auta:** sedan, hatchback, kombi; bok s podběhy, kabina se sloupky, světla, blinkry, dveře (otvor + natočený panel). Sníh po buňkách (střecha, kapota, kufr, čelní / zadní / boční skla, spodní boky) – za sněžení na stojících autech pomalu přibývá.
+
+## Ometání a odjezd (`src/core/sim/carOwners.ts`)
+- Majitel přijde po chodníku (zpoza okraje), prohlédne auto, vezme smeták a obchází stanoviště: u chodníku vzadu → vpředu → čelo → strana do silnice vpředu → vzadu → záď. Z každého dosáhne jen na svou část (střecha je přes celou šířku: ze strany chodníku jen bližší polovina). Kartáč se dotýká povrchu v dopředné části tahu, sníh ubývá jen v buňce dotyku; shluky padají dolů, vedle auta roste hromádka.
+- Na stranu silnice vstoupí jen v mezeře provozu (počká na rohu auta); když tam stojí nebo jsou otevřené dveře, auta v pruhu zastaví.
+- Pak uloží smeták, otevře dveře, nastoupí (ořez: tělo zakryje bok auta, vidět je otvorem dveří a skly), zavře, rozhlédne se a vyjede až do dostatečné mezery (blinkr, S-křivka z místa do pruhu). Neodjede s neprůhledným čelním sklem ani čepicí sněhu na střeše (případně obejde auto ještě jednou).
+- Ometání trvá ~42 s (zadání 25–50 s), celý odjezd od příchodu ~75 s.
+
+## Sníh na vozovce a shrnovák (`src/core/sim/roadSnow.ts`, `src/core/render/municipal3d.ts`)
+- Maskovaná vrstva čerstvého sněhu nad každým pruhem po úsecích 0,5 m (pokrytí, koleje od kol, posyp) – malba silnice zůstává podklad, nic se nezeslabuje globálně. Přibývá jen při sněžení.
+- Shrnovák s posypem (interval 4–7 min): oranžový vůz s šikmou radlicí (sníh k pravé krajnici) a rotačním sypačem. Odhrne pruh v šířce radlice (za ním tmavší očištěný pás), posyp nízko v omezeném pruhu. Nízká sprška dopadne na spodní boky zaparkovaných aut (strana k silnici) a zůstane vidět; u auta, kde stojí člověk, vůz zpomalí a sprška se omezí. Drobně odstřikují i běžná auta podle množství břečky.
+
+## Zapadnutí a vyproštění (`src/core/sim/towEvent.ts`)
+- Na bočním vjezdu vpravo stojí auto; u vyústění je dynamická závěj (za sněžení roste). Zhruba jednou za 10–15 min (jen když je závěj dost vysoká, nikdy víc aut naráz) se majitel pokusí vyjet: kola prokluzují, karoserie se zhoupne, nejvýš 3 pokusy.
+- Vystoupí, prohlédne kola, zavolá telefonem. Traktor (s traktoristou v pracovním mundúru) přijede vzdáleným pruhem – pruh za vjezdem se zastaví (rezervace prostoru) – a zastaví závěsem u začátku pruhu.
+- Majitel připojí lano u tažného oka auta (dřep), donese ho k závěsu traktoru (lano z ruky prověšené), připojí a nastoupí – mezi vozidly během tahu nikdo nestojí. Traktor se rozjede pomalu; auto se pohne, až když je lano napnuté, po své dráze z vjezdu obloukem do pruhu (ne skrz jiné auto); poloha auta drží délku lana, posun je omezen rychlostí traktoru (žádné cukání). Před koncem traktor plynule zpomalí.
+- Po uvolnění oba zastaví, lano povolí, majitel ho odpojí a uloží do traktoru, traktor odjede, auto se zařadí do provozu. Za 2–4 minuty přijede jiné auto, mine vyústění, zastaví a zacouvá na vjezd (pruh za ním čeká); řidič odejde.
+
+## Chodníky a děti
+- Úklid před domy (2 úseky vzdáleného chodníku, opakuje se po 3–6 min): lopata hrne tenkou vrstvu, nabírá přiměřenou dávku a vysypává ji na hromadu u paty domu; čeká na kolemjdoucí. Odklizená dlažba zůstane vidět.
+- Sněhulák: maminka s dvěma dětmi na dětské ploše vpravo dole (za plůtkem, procházejí mezerou mezi úseky) – nabírání, válení rostoucích koulí, základ, společné zvednutí prostřední koule, hlava, zdobení, prohlížení. Hotový sněhulák zůstává, v místě sběru ubyde sněhu. Děti nevstupují do vozovky.
+- Procházky po obou chodnících, senioři za ruce, pejskař s dalmatinem. Hustota: 9 chodců (rodina se počítá).
+
+## Ověření
+- Galerie aktivit: **U01 Ometání auta a odjezd**, **U02 Shrnovák s posypem**, **U03 Zapadnutí a vyproštění**, **U04 Úklid chodníku**, **U05 Sněhulák s maminkou** – spustí se hned (bez čekání na náhodný interval).
+- Simulace 900 s: žádný překryv aut v pruhu (nejmenší odstup 1,9 m), plynulé brzdění, žádné zaseknutí.
+- `scripts/perf-check.ts`: ostatní scény beze změny (otisk stavu shodný).

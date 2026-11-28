@@ -17,6 +17,7 @@ import { generateGroup } from '../src/core/anim/appearanceGenerator';
 import { createProjectDir, saveProject, importAssetFile } from '../src/node/projectIO';
 import { defaultIntegration } from '../src/core/render/integration';
 import { importBreeds } from './generate-liberec-demo';
+import { cameraFor, toWorld } from '../src/core/scene/camera';
 
 const G = 'grafika/zasnezena-ulice';
 const U = (u: number, v: number): [number, number] => [Math.round(u * 1920), Math.round(v * 1080)];
@@ -60,6 +61,14 @@ export async function generateStreet(dir: string): Promise<ProjectFile> {
   const lamp = await A('lampa', 'Lampa'), bench = await A('lavicka', 'Lavička'), tree = await A('strom', 'Strom'), fence = await A('plotek', 'Plůtek'), bin = await A('kos', 'Koš');
   lamp.shape = { bodyU0: 0.4, bodyU1: 0.6, depthM: 0.3, lights: [{ u: 0.5, v: 0.08, color: '#FFD49A', heightM: 3.6, radiusM: 2.6, groundGain: 0.06, haloOpacity: 0.06, haloSigmaPx: 4, characterGain: 0.12, flicker: 0.01 }] };
   for (const id of ['builtin_postava_cg', 'builtin_postava_dite']) await addBuiltinAsset('resources/builtin', dir, p, id);
+  // sprity sdílené s ostatními scénami: sněhulák, koule, lopata, hromada, odkrytá dlažba, telefon
+  const ZP = 'grafika/ziva-pozadi';
+  for (const n of ['snowman_base', 'snowman_middle', 'snowman_head', 'snowball', 'carrot', 'scarf', 'coal_0', 'coal_1', 'coal_2', 'coal_3', 'coal_4']) {
+    const a = await importAssetFile(dir, path.join(ZP, 'sprites_clean', `${n}.png`), 'image'); a.id = `sprite_${n}`; a.name = `Sprite – ${n}`; a.anchor = { x: 0.5, y: 0.5 }; a.pixelScale = 1; p.assets.push(a);
+  }
+  for (const n of ['phone_front', 'phone_back', 'mitten_ground', 'mitten_held', 'shovel', 'shovel_snow', 'snow_pile', 'pavement']) {
+    const a = await importAssetFile(dir, path.join(ZP, 'sprites', `${n}.png`), 'image'); a.id = `sprite_${n}`; a.name = `Sprite – ${n}`; a.anchor = { x: 0.5, y: 0.5 }; a.pixelScale = 1; p.assets.push(a);
+  }
   const obj = (o: Partial<SceneObject> & Pick<SceneObject, 'id' | 'name' | 'assetId' | 'x' | 'y' | 'scale'>): SceneObject => ({ layer: 'world', zBias: 0, flipX: false, visible: true, locked: false, ...o });
   /** měřítko z výšky vůči obrazu (vztaženo k celému PNG, ne k ořezu) */
   const sc = (key: string, h: number) => (h * 1080) / meta[key].fullH;
@@ -124,7 +133,26 @@ export async function generateStreet(dir: string): Promise<ProjectFile> {
   p.characters.push({ id: 'ch_vjezd', name: 'Soused z vjezdu', assetId: 'builtin_postava_cg', startNodeId: 'f6', baseScale: 1, walkSpeed: 55, palette: pal, wander: false, appearance: twApps[0], routine: 'driver', activities: {} });
   p.characters.push({ id: 'ch_traktor_ulice', name: 'Traktorista Franta', assetId: 'builtin_postava_cg', startNodeId: 'f6', baseScale: 1, walkSpeed: 55, palette: pal, wander: false, appearance: twApps[1], routine: 'plow', activities: {} });
   p.street!.tow = { path: [{ x: 1712, y: 500 }, { x: 1745, y: 545 }, { x: 1780, y: 590 }, { x: 1800, y: 625 }, { x: 1790, y: 660 }, { x: 1720, y: 688 }, { x: 1600, y: 690 }, { x: 1300, y: 690 }, { x: 900, y: 690 }], driftS: 0.257, laneS: 0.545, every: [600, 900], first: 420, owner: 'ch_vjezd', tractorDriver: 'ch_traktor_ulice', lane: 1 };
-  p.crowd = { walkersN: 7, dogs: 1, walkSpeed: 0.95 };
+  // úklid chodníků před domy: krátké úseky vzdáleného chodníku, sníh se hrne podél a skládá k patě domu
+  // (vyhrazený okraj u zdi – ne do silnice ani přes kolemjdoucí); průchozí část zůstává volná
+  const cam = cameraFor(p.scene), W2 = (x: number, y: number) => toWorld(cam, { x, y });
+  const strip = (x0: number, x1: number, right: boolean, delay: number, id: string) => {
+    const A = W2(x0, 598), B = W2(x1, 598), C = W2(x0, 576), H = W2(x1, 566);
+    return { workerId: id, work: { x0: A.X, x1: B.X, z0: A.Z, z1: C.Z }, pileAt: { X: H.X + 0.3, Z: H.Z }, enter: right ? { x: 2000, y: 594 } : { x: -80, y: 586 }, approach: right ? [{ x: Math.min(1860, x1 + 160), y: 590 }] : [{ x: Math.max(60, x0 - 140), y: 586 }], firstDelay: delay, repeat: [180, 360] as [number, number] };
+  };
+  const shApps = generateGroup(lib, 2, 8421).appearances;
+  shApps[0].variants = { ...shApps[0].variants, head: 'head_10_cg' }; shApps[1].variants = { ...shApps[1].variants, head: 'head_08_cg' };
+  p.characters.push({ id: 'ch_lopata1', name: 'Pan Josef (zelený dům)', assetId: 'builtin_postava_cg', startNodeId: 'f0', baseScale: 1, walkSpeed: 50, palette: pal, wander: false, appearance: shApps[0], routine: 'shovel', activities: {} });
+  p.characters.push({ id: 'ch_lopata2', name: 'Paní Irena (pekárna)', assetId: 'builtin_postava_cg', startNodeId: 'f6', baseScale: 1, walkSpeed: 52, palette: pal, wander: false, appearance: shApps[1], routine: 'shovel', activities: {} });
+  p.clearings = [strip(120, 290, false, 40, 'ch_lopata1'), strip(1120, 1290, true, 140, 'ch_lopata2')];
+  // stavba sněhuláka: rodič s dětmi na dětské ploše vpravo dole (za plůtkem, mezerou mezi úseky)
+  p.zones.push({ id: 'zone_snehulak', name: 'Sněhulák (dětská plocha)', activityType: 'snowman', activityVersion: 1, enabled: true, bounds: [{ x: 1440, y: 950 }, { x: 1640, y: 950 }, { x: 1640, y: 1010 }, { x: 1440, y: 1010 }], objectRoles: {}, params: { chance: 0.9 } });
+  const kidLib = JSON.parse(await fs.readFile('resources/builtin/painted-parts-child/library.json', 'utf8')) as PartLibrary;
+  const kApps = generateGroup(kidLib, 2, 8422).appearances, famApp = generateGroup(lib, 1, 8423).appearances[0];
+  famApp.variants = { ...famApp.variants, head: 'head_03_cg' };
+  p.characters.unshift({ id: 'ch_maminka', name: 'Maminka Petra', assetId: 'builtin_postava_cg', startNodeId: 'n8', baseScale: 1, walkSpeed: 52, palette: pal, wander: true, appearance: famApp, routine: 'visitor', activities: {} });
+  kApps.forEach((app, i) => p.characters.splice(1 + i, 0, { id: `kid_${i + 1}`, name: ['Toník', 'Rozárka'][i], assetId: 'builtin_postava_dite', startNodeId: 'n8', baseScale: 1, walkSpeed: 50, palette: pal, wander: true, appearance: app, routine: 'visitor', activities: {}, companionId: 'ch_maminka', companionSide: i ? -1 : 1 }));
+  p.crowd = { walkersN: 9, dogs: 1, walkSpeed: 0.95 };
   p.export = { ...p.export, durationSec: 60, chunkSec: 20 };
   await saveProject(dir, p);
   return p;

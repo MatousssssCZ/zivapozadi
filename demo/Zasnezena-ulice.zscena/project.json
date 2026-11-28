@@ -3,8 +3,8 @@
   "formatVersion": 1,
   "meta": {
     "name": "Zasněžená ulice – modrý podvečer",
-    "createdAt": "2026-11-28T14:59:24.672Z",
-    "modifiedAt": "2026-11-28T14:59:24.754Z",
+    "createdAt": "2026-11-28T15:06:09.471Z",
+    "modifiedAt": "2026-11-28T15:06:09.586Z",
     "appVersion": "0.1.0"
   },
   "seed": 8417,
@@ -147,6 +147,253 @@
       "name": "Malované dítě – díly z ChatGPT",
       "file": "assets/characters/malovana-postava-dite.json",
       "includeDir": "painted-parts-child"
+    },
+    {
+      "id": "sprite_snowman_base",
+      "kind": "image",
+      "name": "Sprite – snowman_base",
+      "file": "assets/images/snowman-base-1456dd69.png",
+      "width": 455,
+      "height": 456,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_snowman_middle",
+      "kind": "image",
+      "name": "Sprite – snowman_middle",
+      "file": "assets/images/snowman-middle-4f3fa7e1.png",
+      "width": 358,
+      "height": 351,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_snowman_head",
+      "kind": "image",
+      "name": "Sprite – snowman_head",
+      "file": "assets/images/snowman-head-e00f8459.png",
+      "width": 270,
+      "height": 268,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_snowball",
+      "kind": "image",
+      "name": "Sprite – snowball",
+      "file": "assets/images/snowball-a3bd5900.png",
+      "width": 223,
+      "height": 219,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_carrot",
+      "kind": "image",
+      "name": "Sprite – carrot",
+      "file": "assets/images/carrot-c9713499.png",
+      "width": 217,
+      "height": 86,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_scarf",
+      "kind": "image",
+      "name": "Sprite – scarf",
+      "file": "assets/images/scarf-bf8a014c.png",
+      "width": 356,
+      "height": 325,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_coal_0",
+      "kind": "image",
+      "name": "Sprite – coal_0",
+      "file": "assets/images/coal-0-83531266.png",
+      "width": 80,
+      "height": 76,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_coal_1",
+      "kind": "image",
+      "name": "Sprite – coal_1",
+      "file": "assets/images/coal-1-bbc956e2.png",
+      "width": 82,
+      "height": 73,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_coal_2",
+      "kind": "image",
+      "name": "Sprite – coal_2",
+      "file": "assets/images/coal-2-130c6425.png",
+      "width": 76,
+      "height": 68,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_coal_3",
+      "kind": "image",
+      "name": "Sprite – coal_3",
+      "file": "assets/images/coal-3-246f18fa.png",
+      "width": 77,
+      "height": 69,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_coal_4",
+      "kind": "image",
+      "name": "Sprite – coal_4",
+      "file": "assets/images/coal-4-c6bd7a3c.png",
+      "width": 76,
+      "height": 68,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_phone_front",
+      "kind": "image",
+      "name": "Sprite – phone_front",
+      "file": "assets/images/phone-front-a917d314.png",
+      "width": 230,
+      "height": 415,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_phone_back",
+      "kind": "image",
+      "name": "Sprite – phone_back",
+      "file": "assets/images/phone-back-dd4fac4c.png",
+      "width": 356,
+      "height": 415,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_mitten_ground",
+      "kind": "image",
+      "name": "Sprite – mitten_ground",
+      "file": "assets/images/mitten-ground-5d13058c.png",
+      "width": 333,
+      "height": 347,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_mitten_held",
+      "kind": "image",
+      "name": "Sprite – mitten_held",
+      "file": "assets/images/mitten-held-302022aa.png",
+      "width": 242,
+      "height": 470,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_shovel",
+      "kind": "image",
+      "name": "Sprite – shovel",
+      "file": "assets/images/shovel-21cfbc7a.png",
+      "width": 857,
+      "height": 394,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_shovel_snow",
+      "kind": "image",
+      "name": "Sprite – shovel_snow",
+      "file": "assets/images/shovel-snow-c8b0dc4c.png",
+      "width": 312,
+      "height": 189,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_snow_pile",
+      "kind": "image",
+      "name": "Sprite – snow_pile",
+      "file": "assets/images/snow-pile-b25e59a0.png",
+      "width": 1153,
+      "height": 214,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_pavement",
+      "kind": "image",
+      "name": "Sprite – pavement",
+      "file": "assets/images/pavement-0b42da51.png",
+      "width": 1473,
+      "height": 226,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
     },
     {
       "id": "animal_dog_dalmatian_fl_a",
@@ -984,8 +1231,216 @@
       ]
     }
   ],
-  "zones": [],
+  "zones": [
+    {
+      "id": "zone_snehulak",
+      "name": "Sněhulák (dětská plocha)",
+      "activityType": "snowman",
+      "activityVersion": 1,
+      "enabled": true,
+      "bounds": [
+        {
+          "x": 1440,
+          "y": 950
+        },
+        {
+          "x": 1640,
+          "y": 950
+        },
+        {
+          "x": 1640,
+          "y": 1010
+        },
+        {
+          "x": 1440,
+          "y": 1010
+        }
+      ],
+      "objectRoles": {},
+      "params": {
+        "chance": 0.9
+      }
+    }
+  ],
   "characters": [
+    {
+      "id": "ch_maminka",
+      "name": "Maminka Petra",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "n8",
+      "baseScale": 1,
+      "walkSpeed": 52,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 1163705775,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_puffer_cg",
+          "hat": "hat_rib_cg",
+          "scarf": "scarf_neckwarmer_cg",
+          "trousers": "trousers_slim_cg",
+          "boots": "boots_cg",
+          "gloves": "gloves_puffer_cg",
+          "head": "head_03_cg"
+        },
+        "colors": {
+          "jacket": "vinova",
+          "hat": "tmave-seda",
+          "scarf": "hneda",
+          "gloves": "hneda",
+          "trousers": "hneda",
+          "boots": "tmave-seda"
+        },
+        "proportions": {
+          "height": 1.015,
+          "build": 1.014
+        },
+        "motion": {
+          "strideScale": 1.086,
+          "armSwing": 0.739,
+          "bob": 0.828,
+          "sway": 1.18,
+          "idleTempo": 0.983,
+          "lean": 1.371,
+          "speed": 1.233,
+          "phase": 0.368,
+          "armLag": -0.36,
+          "armLR": 1.017
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {}
+    },
+    {
+      "id": "kid_1",
+      "name": "Toník",
+      "assetId": "builtin_postava_dite",
+      "startNodeId": "n8",
+      "baseScale": 1,
+      "walkSpeed": 50,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-dite-v1",
+        "seed": 970325769,
+        "bodyTemplate": "child-cg",
+        "variants": {
+          "jacket": "jacket_coat_child",
+          "hat": "hat_beanie_child",
+          "scarf": "scarf_long_child",
+          "trousers": "trousers_child",
+          "boots": "boots_child",
+          "gloves": "gloves_child",
+          "head": "head_child"
+        },
+        "colors": {
+          "jacket": "okrova",
+          "hat": "tmave-seda",
+          "scarf": "kremova",
+          "gloves": "tmave-seda",
+          "trousers": "tmave-seda",
+          "boots": "hneda"
+        },
+        "proportions": {
+          "height": 0.971,
+          "build": 1.02
+        },
+        "motion": {
+          "strideScale": 1.021,
+          "armSwing": 1.068,
+          "bob": 0.872,
+          "sway": 0.823,
+          "idleTempo": 1.102,
+          "lean": 1.981,
+          "speed": 1.028,
+          "phase": 0.524,
+          "armLag": 3.549,
+          "armLR": 0.885
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {},
+      "companionId": "ch_maminka",
+      "companionSide": 1
+    },
+    {
+      "id": "kid_2",
+      "name": "Rozárka",
+      "assetId": "builtin_postava_dite",
+      "startNodeId": "n8",
+      "baseScale": 1,
+      "walkSpeed": 50,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-dite-v1",
+        "seed": 1078891516,
+        "bodyTemplate": "child-cg",
+        "variants": {
+          "jacket": "jacket_coat_child",
+          "hat": "hat_beanie_child",
+          "scarf": "scarf_long_child",
+          "trousers": "trousers_child",
+          "boots": "boots_child",
+          "gloves": "gloves_child",
+          "head": "head_child"
+        },
+        "colors": {
+          "jacket": "olivova",
+          "hat": "petrolejova",
+          "scarf": "okrova",
+          "gloves": "okrova",
+          "trousers": "olivova",
+          "boots": "hneda"
+        },
+        "proportions": {
+          "height": 0.976,
+          "build": 0.963
+        },
+        "motion": {
+          "strideScale": 0.999,
+          "armSwing": 1.235,
+          "bob": 1.185,
+          "sway": 1.15,
+          "idleTempo": 0.92,
+          "lean": 2.36,
+          "speed": 1.245,
+          "phase": 0.678,
+          "armLag": 3.184,
+          "armLR": 0.943
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {},
+      "companionId": "ch_maminka",
+      "companionSide": -1
+    },
     {
       "id": "ch_1",
       "name": "Jakub",
@@ -1804,6 +2259,122 @@
       },
       "routine": "plow",
       "activities": {}
+    },
+    {
+      "id": "ch_lopata1",
+      "name": "Pan Josef (zelený dům)",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "f0",
+      "baseScale": 1,
+      "walkSpeed": 50,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": false,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 2130317149,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_puffer_cg",
+          "hat": "hat_beanie_cg",
+          "scarf": "scarf_long_cg",
+          "trousers": "trousers_slim_cg",
+          "boots": "boots_hiking_cg",
+          "gloves": "gloves_cg",
+          "head": "head_10_cg"
+        },
+        "colors": {
+          "jacket": "vinova",
+          "hat": "petrolejova",
+          "scarf": "kremova",
+          "gloves": "kremova",
+          "trousers": "tmave-seda",
+          "boots": "hneda"
+        },
+        "proportions": {
+          "height": 0.967,
+          "build": 1.031
+        },
+        "motion": {
+          "strideScale": 0.918,
+          "armSwing": 1.191,
+          "bob": 1.07,
+          "sway": 1.115,
+          "idleTempo": 0.978,
+          "lean": 1.307,
+          "speed": 1.219,
+          "phase": 0.588,
+          "armLag": 3.024,
+          "armLR": 1.121
+        },
+        "locks": []
+      },
+      "routine": "shovel",
+      "activities": {}
+    },
+    {
+      "id": "ch_lopata2",
+      "name": "Paní Irena (pekárna)",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "f6",
+      "baseScale": 1,
+      "walkSpeed": 52,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": false,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 488720317,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_coat_cg",
+          "hat": "hat_beanie_cg",
+          "scarf": "scarf_neckwarmer_cg",
+          "trousers": "trousers_cg",
+          "boots": "boots_hiking_cg",
+          "gloves": "gloves_cg",
+          "head": "head_08_cg"
+        },
+        "colors": {
+          "jacket": "okrova",
+          "hat": "hneda",
+          "scarf": "tmave-seda",
+          "gloves": "hneda",
+          "trousers": "olivova",
+          "boots": "tmave-seda"
+        },
+        "proportions": {
+          "height": 1.009,
+          "build": 1.024
+        },
+        "motion": {
+          "strideScale": 1.014,
+          "armSwing": 1.3,
+          "bob": 0.826,
+          "sway": 0.943,
+          "idleTempo": 1.142,
+          "lean": 0.322,
+          "speed": 0.894,
+          "phase": 0.391,
+          "armLag": 2.058,
+          "armLR": 0.895
+        },
+        "locks": []
+      },
+      "routine": "shovel",
+      "activities": {}
     }
   ],
   "schedule": [],
@@ -1926,8 +2497,66 @@
       "lane": 1
     }
   },
+  "clearings": [
+    {
+      "workerId": "ch_lopata1",
+      "work": {
+        "x0": -14.932465301487944,
+        "x1": -11.910418752377288,
+        "z0": 83.88047064895461,
+        "z1": 85.21458599615723
+      },
+      "pileAt": {
+        "X": -11.887966685646902,
+        "Z": 85.83513334842125
+      },
+      "enter": {
+        "x": -80,
+        "y": 586
+      },
+      "approach": [
+        {
+          "x": 60,
+          "y": 586
+        }
+      ],
+      "firstDelay": 40,
+      "repeat": [
+        180,
+        360
+      ]
+    },
+    {
+      "workerId": "ch_lopata2",
+      "work": {
+        "x0": 2.844279105045323,
+        "x1": 5.866325654155978,
+        "z0": 83.88047064895461,
+        "z1": 85.21458599615723
+      },
+      "pileAt": {
+        "X": 6.303028367557429,
+        "Z": 85.83513334842125
+      },
+      "enter": {
+        "x": 2000,
+        "y": 594
+      },
+      "approach": [
+        {
+          "x": 1450,
+          "y": 590
+        }
+      ],
+      "firstDelay": 140,
+      "repeat": [
+        180,
+        360
+      ]
+    }
+  ],
   "crowd": {
-    "walkersN": 7,
+    "walkersN": 9,
     "dogs": 1,
     "walkSpeed": 0.95
   }

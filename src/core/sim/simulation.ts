@@ -702,6 +702,8 @@ export class Simulation {
     a.hidden = false; a.vehicle = true; a.pos = p; a.lift = g.y - p.y; a.off = undefined; a.speed = 0; a.facing = Math.atan2(ahead.y - g.y, ahead.x - g.x); a.groundHeading = tp.hd;
     const s0 = a.anim.sit; a.anim.sit = { kind: 'drive', t: (s0?.kind === 'drive' ? s0.t : 0) + SIM_DT, dur: 1e9, w: 1, r: 0 }; a.status = 'Řídí traktor (vyprošťování)';
   }
+  /** Ladicí spuštění: úklid chodníku (první úsek, který zrovna nikdo neuklízí). */
+  clearingNow(): { ok: boolean; msg: string } { const arr = this.state.clearings ?? []; const i = (this.project.clearings ?? []).findIndex((_, k) => !arr[k] || arr[k].phase === 'offstage'); if (i < 0) return { ok: false, msg: 'Všechny úseky se právě uklízejí.' }; const st = (arr[i] ??= newClearingState(0)); (this.state.clearings ??= arr); st.until = this.time(); return { ok: true, msg: 'Soused jde uklidit chodník před domem.' }; }
   /** Ladicí spuštění: shrnovák s posypem hned vyjede. */
   streetPlowNow(): { ok: boolean; msg: string } { const st = this.state.street; if (!st || !this.project.street?.plowTruck) return { ok: false, msg: 'Scéna nemá shrnovák.' }; if (st.cars.some((c) => c.body === 'truck')) return { ok: false, msg: 'Shrnovák už jede.' }; truckNow(st, this.time()); return { ok: true, msg: 'Shrnovák s posypem vyjíždí.' }; }
   /** Ladicí spuštění: majitel hned jde k (nejzasněženějšímu) zaparkovanému autu. */
