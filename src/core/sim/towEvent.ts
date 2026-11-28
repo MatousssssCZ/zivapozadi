@@ -19,6 +19,7 @@ import { cameraFor, toWorld, toScreen, type Camera, type World } from '../scene/
 import { hashNoise } from '../math/rng';
 import { carGeo, newCarSnow, CAR_COLORS, type CarBody } from '../render/car3d';
 import { carScale, type Car, type StreetState } from './street';
+import { SEAT_ROOT, stepBoard, newBoard, boardApproach, type BoardRun } from './carBoarding';
 import { carLocal, placeDriver, enterClip, type StreetHost } from './carOwners';
 
 export interface TowConfig {
@@ -113,7 +114,9 @@ export function stepTow(h: StreetHost, st: StreetState, ts: TowState, t: number)
   { const tx = ts as TowState & { pending?: Car; arriveAt?: number }; if (ts.ph === 'arrive' && tx.pending && t >= (tx.arriveAt ?? 0)) { st.cars.push(tx.pending); ts.car = tx.pending.id; tx.pending = undefined; } }
   if (!c || !a) return { blockX };
   const k = carScale(cam, p, c.X, c.Z), g = carGeo(c.body);
-  const doorPt = () => carLocal(cam, c, k, g.wsBase[0] - 0.55, g.zB + 0.5).g;
+  const doorPt = () => boardApproach(cam, c, k, carLocal);
+  const tb = ts as TowState & { board?: BoardRun }, B = { h, cam, c, k, a, t, local: carLocal, dt };
+  const board = (mode: 'in' | 'out', canOpen = true) => { tb.board ??= newBoard(mode, t); const done = stepBoard(B, tb.board, canOpen); if (done) tb.board = undefined; return done; };
   switch (ts.ph) {
     case 'idle': {
       if (t < ts.next || c.mode !== 'tow') break;
@@ -125,17 +128,12 @@ export function stepTow(h: StreetHost, st: StreetState, ts: TowState, t: number)
       break;
     }
     case 'come': a.status = 'Jde k autu na vjezdu'; if (!h.moving(a)) go('doorIn'); break;
-    case 'doorIn': c.door = Math.min(1, el / 0.8); a.status = 'Otevírá dveře'; if (el > 0.8) go('enterCar'); break;
-    case 'enterCar': case 'enter2': case 'enter3': {
-      const f = Math.min(1, el / 1.3), e = f * f * (3 - 2 * f), seat = carLocal(cam, c, k, g.wsBase[0] - 0.75, 0.32, 0.45), D = doorPt();
-      a.pos = { x: D.x + (seat.g.x - D.x) * e, y: D.y + (seat.g.y - D.y) * e - (seat.g.y - seat.s.y) * e }; a.lift = (seat.g.y - seat.s.y) * e; a.speed = 0;
-      a.anim.sit = { kind: 'drive', t: el, dur: 1e9, w: e, r: 0 }; a.clipRings = enterClip(cam, c, k, a); a.boarding = c.id; a.status = 'Nastupuje do auta';
-      if (f >= 1) {
-        a.vehicle = true; a.clipRings = null; a.boarding = null; c.driver = a.id;
-        if (ts.ph === 'enterCar') go('tryOut'); else if (ts.ph === 'enter2') { go('tow'); h.log('Traktor se pomalu rozjíždí, lano se napíná.'); } else go('depart');
+    case 'doorIn': case 'enterCar': case 'enter2': case 'enter3': {
+      // nástup: klika, dveře, krok do otvoru, otočka, sednutí, nohy dovnitř, zavření, pás
+      if (board('in')) {
+        if (ts.ph === 'doorIn' || ts.ph === 'enterCar') go('tryOut');
+        else if (ts.ph === 'enter2') { go('tow'); h.log('Traktor se pomalu rozjíždí, lano se napíná.'); } else go('depart');
       }
-      if (ts.ph !== 'enterCar' && ts.ph !== 'enter2' && ts.ph !== 'enter3') break;
-      c.door = Math.max(0, 1 - Math.max(0, el - 1.3) / 0.6);
       break;
     }
     case 'tryOut': {
@@ -164,22 +162,18 @@ export function stepTow(h: StreetHost, st: StreetState, ts: TowState, t: number)
       break;
     }
     case 'arrExit': {
-      if (el < 0.8) { c.door = el / 0.8; placeDriver(cam, c, k, a, t); a.status = 'Otevírá dveře'; break; }
-      if (el < 2.0) { const f = (el - 0.8) / 1.2, e = f * f * (3 - 2 * f), seat = carLocal(cam, c, k, g.wsBase[0] - 0.75, 0.32, 0.45), D = doorPt(); a.vehicle = false; c.driver = undefined; a.pos = { x: seat.g.x + (D.x - seat.g.x) * e, y: seat.s.y + (D.y - seat.s.y) * e }; a.lift = (seat.g.y - seat.s.y) * (1 - e); a.anim.sit = { kind: 'drive', t: el, dur: 1e9, w: 1 - e, r: 0 }; a.clipRings = enterClip(cam, c, k, a); a.boarding = c.id; a.status = 'Vystupuje z auta'; break; }
-      if (a.boarding != null) { a.anim.sit = null; a.lift = 0; a.clipRings = null; a.boarding = null; h.walk(a, [{ x: 1800, y: 596 }, { x: p.scene.width + 90, y: 594 }], 1); }
-      c.door = Math.max(0, (c.door ?? 0) - dt / 0.6); a.status = 'Odchází domů';
-      if (!h.moving(a) && el > 2.5) { h.hide(a); go('idle'); }
+      if (!(ts as TowState & { walked?: boolean }).walked) {
+        if (board('out')) { (ts as TowState & { walked?: boolean }).walked = true; ts.t0 = t; h.walk(a, [{ x: 1800, y: 596 }, { x: p.scene.width + 90, y: 594 }], 1); }
+        break;
+      }
+      a.status = 'Odchází domů';
+      if (!h.moving(a) && el > 0.5) { (ts as TowState & { walked?: boolean }).walked = false; h.hide(a); go('idle'); }
       break;
     }
     case 'giveUp': placeDriver(cam, c, k, a, t); a.status = 'Auto zapadlo – vzdává to'; if (el > 1.5) go('exitCar'); break;
     case 'exitCar': case 'exit2': {
-      if (el < 0.8) { c.door = el / 0.8; placeDriver(cam, c, k, a, t); a.status = 'Otevírá dveře'; break; }
-      const f = Math.min(1, (el - 0.8) / 1.2), e = f * f * (3 - 2 * f), seat = carLocal(cam, c, k, g.wsBase[0] - 0.75, 0.32, 0.45), D = doorPt();
-      a.vehicle = false; c.driver = undefined;
-      a.pos = { x: seat.g.x + (D.x - seat.g.x) * e, y: seat.s.y + (D.y - seat.s.y) * e }; a.lift = (seat.g.y - seat.s.y) * (1 - e);
-      a.anim.sit = { kind: 'drive', t: el, dur: 1e9, w: 1 - e, r: 0 }; a.clipRings = enterClip(cam, c, k, a); a.boarding = c.id; a.status = 'Vystupuje z auta';
-      if (f >= 1) {
-        a.anim.sit = null; a.lift = 0; a.clipRings = null; a.boarding = null;
+      // výstup: pás, klika zevnitř, nohy ven, vstát, odstoupit, přibouchnout dveře
+      if (board('out')) {
         if (ts.ph === 'exitCar') { h.walk(a, [carLocal(cam, c, k, g.L / 2 + 0.9, -g.zB - 0.7).g], 0.8); go('call'); }
         else { h.walk(a, [carLocal(cam, c, k, g.L / 2 + 0.55, 0.2).g], 0.8); go('unhookCar'); }
       }
@@ -235,7 +229,7 @@ export function stepTow(h: StreetHost, st: StreetState, ts: TowState, t: number)
       }
       break;
     }
-    case 'toDoor2': case 'toCar3': a.status = 'Jde k autu'; if (!h.moving(a)) { c.door = 0; go(ts.ph === 'toDoor2' ? 'enter2' : 'enter3'); } break;
+    case 'toDoor2': case 'toCar3': a.status = 'Jde k autu'; if (!h.moving(a)) { c.door = 0; tb.board = undefined; go(ts.ph === 'toDoor2' ? 'enter2' : 'enter3'); } break;
     case 'tow': {
       // tah: traktor pomalu zrychlí; auto se pohne až po napnutí lana (jen tah, žádné trhnutí)
       placeDriver(cam, c, k, a, t); a.status = 'Řídí taženého auto';
@@ -288,7 +282,7 @@ export function stepTow(h: StreetHost, st: StreetState, ts: TowState, t: number)
     if (ts.s <= 2.61) {
       c.reversing = false; c.brake = false; c.drivewayIn = false; c.snow = newCarSnow(0.15); h.log('Auto zacouvalo na vjezd.');
       // řidič (majitel) sedí uvnitř – vystoupí a odejde po chodníku
-      if (a) { const seat = carLocal(cam, c, k, g.wsBase[0] - 0.75, 0.32, 0.45); h.show(a, seat.s); a.vehicle = true; c.driver = a.id; }
+      if (a) { const seat = carLocal(cam, c, k, g.wsBase[0] - 0.75, 0.32, SEAT_ROOT); h.show(a, seat.s); a.vehicle = true; c.driver = a.id; }
       go('arrExit');
     }
   }

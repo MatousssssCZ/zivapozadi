@@ -68,6 +68,10 @@ export interface AgentState {
   clip?: { x: number; y: number }[] | null;
   /** ořez více obrysy (sudo-lichý): nastupování do auta – karoserie zakryje tělo, vidět otvorem dveří */
   clipRings?: { x: number; y: number }[][] | null;
+  /** mnohoúhelníky, které postavu zakryjí (otevřené dveře před ní) – další ořez po clipRings */
+  clipOut?: { x: number; y: number }[][] | null;
+  /** nastupuje / vystupuje: poloha v lokálních souřadnicích auta (x, z, výška těžiště, m) – kreslí se mezi plochami auta podle hloubky */
+  boardAt?: [number, number, number] | null;
   /** nastupuje / vystupuje z auta (id auta): kreslí se po karoserii s ořezem */ boarding?: number | null;
   /** tramvaj: role cestujícího (čeká, vystupuje, nastupuje) a čekací místo */
   tram?: { role: 'wait' | 'alight' | 'board'; spot?: number; step?: number; since: number } | null;

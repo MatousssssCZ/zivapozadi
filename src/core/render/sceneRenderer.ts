@@ -339,12 +339,13 @@ function backgroundColorAt(project: ProjectFile, images: AssetImages, x: number,
 }
 
 function drawAgent(ctx: Ctx, project: ProjectFile, sim: Simulation, a: AgentState, cupScaleFallback: number, images: AssetImages) {
-  if (a.clipRings?.length) {
-    // nastupování / vystupování: vidět jen mimo bok auta a v otvoru dveří (sudo-lichý ořez)
-    const rings = a.clipRings; ctx.save(); ctx.beginPath();
-    for (const r of rings) { r.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath(); }
-    ctx.clip('evenodd');
-    a.clipRings = null; try { drawAgent(ctx, project, sim, a, cupScaleFallback, images); } finally { a.clipRings = rings; ctx.restore(); }
+  if (a.clipRings?.length || a.clipOut?.length) {
+    // nastupování / vystupování: vidět jen mimo bok auta a v otvoru dveří (sudo-lichý ořez);
+    // otevřené dveře před postavou ji zakryjí (každý mnohoúhelník zvlášť: obrazovka minus dveře)
+    const rings = a.clipRings, outs = a.clipOut; ctx.save();
+    if (rings?.length) { ctx.beginPath(); for (const r of rings) { r.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath(); } ctx.clip('evenodd'); }
+    for (const r of outs ?? []) { ctx.beginPath(); ctx.rect(-1e4, -1e4, 2e4, 2e4); r.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath(); ctx.clip('evenodd'); }
+    a.clipRings = null; a.clipOut = null; try { drawAgent(ctx, project, sim, a, cupScaleFallback, images); } finally { a.clipRings = rings; a.clipOut = outs; ctx.restore(); }
     return;
   }
   if (a.clip?.length) {
@@ -358,7 +359,7 @@ function drawAgent(ctx: Ctx, project: ProjectFile, sim: Simulation, a: AgentStat
   const m = sim.manifests[c.assetId];
   if (!m) return;
   const cv = characterVisual(a, m, c, project.scene);
-  if (!a.vehicle) drawShadow(ctx, cv.x, cv.y, cv.scale);
+  if (!a.vehicle && !a.boardAt) drawShadow(ctx, cv.x, cv.y, cv.scale);
   // teplé světlo luceren na postavě (jen v její alfě, izolovaná ROI – B.5)
   const lit = litCtx ? characterLightAt(project, litCtx.objects, litCtx.assets, { x: cv.x, y: cv.y }, litCtx.t) : { g: 0, color: '', dx: 0 };
   if (lit.g > 0.006) {
@@ -994,7 +995,7 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
       if (near.x < -400 || near.x > project.scene.width + 400) continue;
       const drv = c.driver ? sim.state.agents.find((x) => x.id === c.driver && !x.hidden && x.vehicle) : undefined, brd = sim.state.agents.find((x) => x.boarding === c.id && !x.hidden);
       if (c.body === 'truck') { items.push({ key: near.y, tie: 12800 + (c.id % 100), draw: () => drawTruck(ctx, cam, { X: c.X, Z: c.Z }, c.hd, k, ppm, { dist: c.dist, t: opts.time, spreading: true, plowing: true, lights: true }) }); continue; }
-      items.push({ key: near.y, tie: 12800 + (c.id % 100), draw: () => drawCar(ctx, cam, { X: c.X, Z: c.Z }, c.hd, k, ppm, { body: c.body, color: c.color }, { dist: c.dist, t: opts.time, snow: c.snow, blink: c.blink, brake: c.brake, lights: c.mode !== 'parked' || !!drv, door: c.door, pile: c.pile, inside: drv ? () => drawAgent(ctx, project, sim, drv, 1, images) : undefined, after: brd ? () => drawAgent(ctx, project, sim, brd, 1, images) : undefined }) });
+      items.push({ key: near.y, tie: 12800 + (c.id % 100), draw: () => drawCar(ctx, cam, { X: c.X, Z: c.Z }, c.hd, k, ppm, { body: c.body, color: c.color }, { dist: c.dist, t: opts.time, snow: c.snow, blink: c.blink, brake: c.brake, lights: c.mode !== 'parked' || !!drv, door: c.door, pile: c.pile, inside: drv ? () => drawAgent(ctx, project, sim, drv, 1, images) : undefined, after: brd && !brd.boardAt ? () => drawAgent(ctx, project, sim, brd, 1, images) : undefined, board: brd?.boardAt ? { at: brd.boardAt, draw: () => drawAgent(ctx, project, sim, brd, 1, images) } : undefined }) });
     }
     // vyproštění: závěj u vyústění vjezdu, traktor (bez radlice) a lano mezi tažným okem auta a závěsem
     if (sim.state.street?.tow && project.street?.tow) {

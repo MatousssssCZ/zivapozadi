@@ -39,6 +39,7 @@ import { fallEndShift as fallEndShiftOf, type FallVariant } from '../anim/fallPo
 import { stepStreet, initStreet, truckNow, type LaneBlock } from './street';
 import { stepOwners, carLocal, type StreetHost, type OwnerJob } from './carOwners';
 import { initTow, stepTow, tractorPose } from './towEvent';
+import { SEAT_ROOT } from './carBoarding';
 import { carGeo } from '../render/car3d';
 import { carScale } from './street';
 import { stepPlow, newPlowState, plowAxis, axisAt, bladeAhead, bandHalf } from './plow';
@@ -645,7 +646,7 @@ export class Simulation {
     for (const c of st.cars) if (c.justParked) {
       c.justParked = false;
       const own = this.freeOwner(); if (!own) continue;
-      const g = carGeo(c.body), k = carScale(cam, this.project, c.X, c.Z), seat = carLocal(cam, c, k, g.wsBase[0] - 0.75, 0.32, 0.45);
+      const g = carGeo(c.body), k = carScale(cam, this.project, c.X, c.Z), seat = carLocal(cam, c, k, g.wsBase[0] - 0.75, 0.32, SEAT_ROOT);
       h.show(own, seat.s); own.vehicle = true; c.driver = own.id;
       st.jobs.push({ car: c.id, owner: own.id, kind: 'arrive', ph: 'exitCar', t0: t, stops: [], si: 0 });
     }
@@ -724,9 +725,16 @@ export class Simulation {
       equip: (x, item) => self.equipAgent(x, item),
       equipPhone: (x, on) => { self.equipAgent(x, null); if (on) { const ph: PropState = { id: `prop${self.state.nextPropId++}`, kind: 'phone', place: { kind: 'held', agentId: x.id }, appearedAt: self.time(), sips: 0 }; self.state.props.push(ph); x.holding = ph.id; x.holdingKind = 'phone'; } },
       show: (x, p) => { x.pos = { ...p }; x.hidden = false; x.visPrev = undefined; x.off = { x: 0, y: 0 }; x.look = null; x.anim.walkBlend = 0; x.anim.settle = null; x.anim.anchors = undefined; x.anim.anchorsXY = undefined; x.anim.sit = null; x.lift = 0; },
-      hide: (x) => { x.hidden = true; x.route = null; x.speed = 0; x.vel = { X: 0, Z: 0 }; x.vehicle = false; x.clipRings = null; x.anim.sit = null; x.lift = 0; self.equipAgent(x, null); },
+      hide: (x) => { x.hidden = true; x.route = null; x.speed = 0; x.vel = { X: 0, Z: 0 }; x.vehicle = false; x.clipRings = null; x.clipOut = null; x.boarding = null; x.boardAt = null; x.anim.sit = null; x.lift = 0; self.equipAgent(x, null); },
       puff: (x, y, n, seed) => { const t0 = self.time(), sc = depthScaleAt(self.project.scene.depth, y); for (let i = 0; i < n; i++) emit((self.state.particles ??= []), { kind: 'snowPuff', x: x + (i - n / 2) * 4 * sc, y, t0, life: 0.45 + ((i * 37) % 30) / 100, w0: 0, sc, seed: seed + i * 13 }); },
       log: (m, id) => self.log('info', m, id),
+      hand: (x, i, S, w) => {
+        if (!S || w <= 0) { if (x.anim.hands && x.anim.hands.src !== 'hold') x.anim.hands = null; return; }
+        const c = self.chars.get(x.id), sc = (c?.baseScale ?? 1) * depthScaleAt(self.project.scene.depth, x.pos.y + (x.lift ?? 0));
+        const { mirror } = viewForDirection(x.anim.dir), lx = ((S.x - x.pos.x - (x.off?.x ?? 0)) / sc) * (mirror ? -1 : 1), ly = (S.y - x.pos.y - (x.off?.y ?? 0)) / sc;
+        const t: [HandTarget | null, HandTarget | null] = [null, null]; t[i] = { u: 0, h: 0, local: { x: lx, y: ly } };
+        x.anim.hands = { t, w };
+      },
     });
   }
   /** náčiní v rukou (koště jako nástroj) – sdílí pekař i majitel auta */

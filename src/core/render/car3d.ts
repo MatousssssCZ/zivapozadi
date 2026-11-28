@@ -35,6 +35,7 @@ export interface CarDraw {
   /** hromádky smetaného sněhu vedle auta */ pile?: { kerb: number; road: number };
   /** po karoserii (nastupující postava s ořezem) */ after?: () => void;
   /** kreslení postavy uvnitř (mezi vzdálenými a bližšími plochami) */ inside?: () => void;
+  /** nastupující / vystupující postava: zařadí se mezi plochy auta podle své polohy (lokálně x, z, h) */ board?: { at: V3; draw: () => void };
 }
 const SNOW = '#f3eff6', SNOW_SH = '#dcd5e6', FROST = '#dfe6f2', SLUSH = '#cdc7d0', GLASS = '#3c4a63', DARKG = '#1c1c22', RIM = '#a7abb4', TIRE = '#1f1f23';
 
@@ -120,7 +121,7 @@ export function carFaces(g: CarGeo, look: CarLook, d: CarDraw): Face[] {
     for (let j = 0; j < 5; j++) {
       const gl = glassAt(xm, j), c = gl ? GLASS : col;
       for (const s of [1, -1]) {
-        F.push({ pts: [[x0, s * A[j][0], A[j][1]], [x1, s * B[j][0], B[j][1]], [x1, s * B[j + 1][0], B[j + 1][1]], [x0, s * A[j + 1][0], A[j + 1][1]]], color: c, o, stroke: false, alpha: gl && d.inside ? 0.62 : undefined });
+        F.push({ pts: [[x0, s * A[j][0], A[j][1]], [x1, s * B[j][0], B[j][1]], [x1, s * B[j + 1][0], B[j + 1][1]], [x0, s * A[j + 1][0], A[j + 1][1]]], color: c, o, stroke: false, alpha: gl && (d.inside || d.board) ? 0.45 : undefined });
       }
     }
   }
@@ -158,6 +159,7 @@ export function carFaces(g: CarGeo, look: CarLook, d: CarDraw): Face[] {
   }
   if (d.door && d.door > 0.01) F.push(...doorFaces(S, col, d.door));
   if (d.snow) F.push(...snowFaces(S, d.snow));
+  if (d.board) { const b = d.board; F.push({ pts: [b.at, b.at, b.at], color: DARKG, noCull: true, post: () => b.draw() }); }
   if (d.inside) { const xi = (g.wsBase[0] + g.roofBack[0]) / 2; F.push({ pts: [[xi, 0.25, 0.9], [xi, 0.25, 0.9], [xi, 0.25, 0.9]], color: DARKG, noCull: true, post: () => d.inside!() }); }
   return F;
 }
@@ -238,7 +240,8 @@ function blinkers(P: (v: V3) => Vec2, S: Shape, d: CarDraw, x: number, end: numb
 function doorFaces(S: Shape, col: string, open: number): Face[] {
   const g = S.g, zB = g.zB, { x0: xd0, xb: xd1 } = doorX(g);
   const hs = (x: number) => S.sec(x)[0][1], q2 = (x: number) => S.sec(x)[2], q3 = (x: number) => S.sec(x)[3];
-  const th = open * 1.1, rot = (x: number, z: number, h: number): V3 => [xd0 - (xd0 - x) * Math.cos(th) - (z - zB) * Math.sin(th), zB + (xd0 - x) * Math.sin(th) + (z - zB) * Math.cos(th), h];
+  // tuhé otočení kolem pantu: zadní hrana jde ven, vnější plech se natáčí dopředu
+  const th = open * 1.1, rot = (x: number, z: number, h: number): V3 => [xd0 - (xd0 - x) * Math.cos(th) + (z - zB) * Math.sin(th), zB + (xd0 - x) * Math.sin(th) + (z - zB) * Math.cos(th), h];
   const F: Face[] = [];
   F.push({ pts: [[xd0, zB + 0.004, 0.32], [xd1, zB + 0.004, 0.32], [xd1, zB + 0.004, hs(xd1)], [xd0, zB + 0.004, hs(xd0)]], color: '#1b1a22', noCull: true, bias: -0.04, stroke: false });
   F.push({ pts: [[xd0, q2(xd0)[0] + 0.004, q2(xd0)[1]], [xd1, q2(xd1)[0] + 0.004, q2(xd1)[1]], [xd1, q3(xd1)[0] + 0.004, q3(xd1)[1]], [xd0, q3(xd0)[0] + 0.004, q3(xd0)[1]]], color: '#22212a', noCull: true, bias: -0.04, stroke: false });

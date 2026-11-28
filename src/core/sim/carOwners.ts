@@ -21,11 +21,13 @@ import { cameraFor, toScreen, toWorld, type Camera } from '../scene/camera';
 import { hashNoise } from '../math/rng';
 import { carGeo, type CarSnow } from '../render/car3d';
 import { carScale, type Car, type StreetState } from './street';
+import { stepBoard, newBoard, boardApproach, SEAT_ROOT, type BoardRun } from './carBoarding';
 
-export type OwnerPhase = 'come' | 'inspect' | 'toStop' | 'brush' | 'toDoor' | 'stow' | 'doorOpen' | 'enter' | 'doorClose' | 'look' | 'drive' | 'exitCar' | 'leave';
+export type OwnerPhase = 'come' | 'inspect' | 'toStop' | 'brush' | 'toDoor' | 'stow' | 'board' | 'doorOpen' | 'enter' | 'doorClose' | 'look' | 'drive' | 'exitCar' | 'leave';
 export interface OwnerJob {
   car: number; owner: string; kind: 'depart' | 'arrive'; ph: OwnerPhase; t0: number;
   /** pořadí stanovišť ometání a aktuální index */ stops: number[]; si: number;
+  /** probíhající nástup / výstup (dveře, tělo, ruce) */ board?: BoardRun;
 }
 export interface StreetHost {
   project: ProjectFile; time(): number;
@@ -34,6 +36,7 @@ export interface StreetHost {
   moving(a: AgentState): boolean;
   equip(a: AgentState, item: 'broom' | null): void;
   /** telefon v ruce (volání o pomoc) */ equipPhone(a: AgentState, on: boolean): void;
+  /** ruka (0 vzdálená, 1 blízká) přesně na bod v obraze (null = ruka v póze), váha w */ hand(a: AgentState, i: 0 | 1, S: Vec2 | null, w: number): void;
   show(a: AgentState, p: Vec2): void; hide(a: AgentState): void;
   puff(x: number, y: number, n: number, seed: number): void;
   log(m: string, id?: string): void;
@@ -76,7 +79,8 @@ export function stepOwners(h: StreetHost, st: StreetState, jobs: OwnerJob[], t: 
     const g = carGeo(c.body), k = carScale(cam, p, c.X, c.Z), L = g.L, W = g.zB, el = t - j.t0;
     const at = (x: number, z: number) => carLocal(cam, c, k, x, z).g;
     const stopPt = (i: number) => { const S = STOPS[i]; return S.z === 0 ? at(S.x * (L + 1.2), 0) : at(S.x * L, S.z * (W + 0.55)); };
-    const doorPt = at(g.wsBase[0] - 0.55, ROAD * (W + 0.5));
+    const doorPt = boardApproach(cam, c, k, carLocal);
+    const B = { h, cam, c, k, a, t, local: carLocal, dt };
     const face = (q: Vec2) => { a.facing = Math.atan2(q.y - a.pos.y, q.x - a.pos.x); };
     const go = (ph: OwnerPhase) => { j.ph = ph; j.t0 = t; };
     switch (j.ph) {
@@ -159,20 +163,13 @@ export function stepOwners(h: StreetHost, st: StreetState, jobs: OwnerJob[], t: 
         if (!h.moving(a)) go('stow');
         break;
       }
-      case 'stow': { a.status = 'Ukládá smeták do auta'; face(at(g.wsBase[0] - 0.4, 0)); if (el > 0.9) { h.equip(a, null); go('doorOpen'); } break; }
-      case 'doorOpen': { c.door = Math.min(1, el / 0.8); a.status = 'Otevírá dveře'; if (el > 0.8) { go('enter'); } break; }
-      case 'enter': {
-        // nástup: z místa u dveří na sedadlo (otvorem dveří), sed se prolne; postava se kreslí uvnitř
-        const f = Math.min(1, el / 1.3), e = f * f * (3 - 2 * f), seat = carLocal(cam, c, k, g.wsBase[0] - 0.75, 0.32, 0.45);
-        const P0 = doorPt, ground = seat.g;
-        a.pos = { x: P0.x + (ground.x - P0.x) * e, y: P0.y + (ground.y - P0.y) * e - (seat.g.y - seat.s.y) * e }; a.lift = (seat.g.y - seat.s.y) * e;
-        a.speed = 0; a.anim.sit = { kind: 'drive', t: el, dur: 1e9, w: e, r: 0 };
-        a.clipRings = enterClip(cam, c, k, a); a.boarding = c.id;
-        a.status = 'Nastupuje do auta';
-        if (f >= 1) { a.vehicle = true; a.clipRings = null; a.boarding = null; c.driver = a.id; go('doorClose'); }
+      case 'stow': { a.status = 'Ukládá smeták do auta'; face(at(g.wsBase[0] - 0.4, 0)); if (el > 0.9) { h.equip(a, null); j.board = newBoard('in', t); go('board'); } break; }
+      case 'board': case 'doorOpen': case 'enter': case 'doorClose': {
+        // nástup: klika, odjištění, rozhoupnutí dveří, krok do otvoru, otočka, sednutí, nohy dovnitř, zavření, pás
+        j.board ??= newBoard('in', t);
+        if (stepBoard(B, j.board, true)) { j.board = undefined; go('look'); }
         break;
       }
-      case 'doorClose': { c.door = Math.max(0, 1 - el / 0.7); placeDriver(cam, c, k, a, t); if (el > 0.7) go('look'); break; }
       case 'look': {
         placeDriver(cam, c, k, a, t); a.status = 'Rozhlíží se před výjezdem';
         if (el > 1.8) { c.mode = 'pullOut'; c.blink = 1; c.since = t; c.sX = c.tX = undefined; go('drive'); }
@@ -185,18 +182,13 @@ export function stepOwners(h: StreetHost, st: StreetState, jobs: OwnerJob[], t: 
       }
       // ---- příjezd: vystoupení a odchod
       case 'exitCar': {
-        if ((c.door ?? 0) < 0.01 && !laneFree(p, st, c)) { j.t0 = t; placeDriver(cam, c, k, a, t); a.status = 'Čeká s otevřením dveří, až projede auto'; break; }
-        if (el < 0.8) { c.door = el / 0.8; placeDriver(cam, c, k, a, t); a.status = 'Otevírá dveře'; break; }
-        const f = Math.min(1, (el - 0.8) / 1.2), e = f * f * (3 - 2 * f), seat = carLocal(cam, c, k, g.wsBase[0] - 0.75, 0.32, 0.45);
-        a.vehicle = false; c.driver = undefined;
-        a.pos = { x: seat.g.x + (doorPt.x - seat.g.x) * e, y: seat.s.y + (doorPt.y - seat.s.y) * e }; a.lift = (seat.g.y - seat.s.y) * (1 - e);
-        a.anim.sit = { kind: 'drive', t: el, dur: 1e9, w: 1 - e, r: 0 };
-        a.clipRings = enterClip(cam, c, k, a); a.boarding = c.id; a.status = 'Vystupuje z auta';
-        if (f >= 1) { a.anim.sit = null; a.lift = 0; a.clipRings = null; a.boarding = null; go('leave'); }
+        // výstup: pás, klika zevnitř (až v mezeře provozu), nohy ven, vstát, odstoupit, přibouchnout dveře
+        j.board ??= newBoard('out', t);
+        if (stepBoard(B, j.board, (c.door ?? 0) > 0.01 || laneFree(p, st, c))) { j.board = undefined; go('leave'); }
         break;
       }
       case 'leave': {
-        if (el < 0.7) { c.door = Math.max(0, 1 - el / 0.7); a.status = 'Zavírá dveře'; break; }
+        if ((c.door ?? 0) > 0.001) { c.door = Math.max(0, (c.door ?? 0) - dt / 0.5); a.status = 'Zavírá dveře'; break; }
         if (!h.moving(a) && !(j as OwnerJob & { gone?: boolean }).gone) {
           (j as OwnerJob & { gone?: boolean }).gone = true;
           // kolem zádi na chodník a po něm za okraj
@@ -266,7 +258,7 @@ function cellPoint(g: ReturnType<typeof carGeo>, key: keyof CarSnow, i: number, 
 }
 /** řidič na sedadle (poloha a sed), kreslí se uvnitř auta */
 export function placeDriver(cam: Camera, c: Car, k: number, a: AgentState, t: number) {
-  const g = carGeo(c.body), seat = carLocal(cam, c, k, g.wsBase[0] - 0.75, 0.32, 0.45);
+  const g = carGeo(c.body), seat = carLocal(cam, c, k, g.wsBase[0] - 0.75, 0.32, SEAT_ROOT);
   const ahead = carLocal(cam, c, k, g.wsBase[0] + 2, 0.32, 0);
   a.hidden = false; a.vehicle = true; a.pos = seat.s; a.lift = seat.g.y - seat.s.y; a.off = undefined; a.speed = 0;
   a.facing = Math.atan2(ahead.g.y - seat.g.y, ahead.g.x - seat.g.x); a.groundHeading = c.hd;
