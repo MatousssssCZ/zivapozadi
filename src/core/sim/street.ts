@@ -25,9 +25,10 @@ export interface StreetConfig {
   /** násobek sněžení na autech (přibývání) */ snowRate?: number;
   /** postavy majitelů (routine „driver“) a interval odjezdů (s) */ owners?: string[]; departEvery?: [number, number];
   /** počáteční pokrytí vozovky sněhem (0–1) */ roadSnow?: number;
+  /** zapadnutí a vyproštění traktorem na bočním vjezdu */ tow?: import('./towEvent').TowConfig;
   /** shrnovák s posypem: interval (s), první průjezd, rychlost (m/s); polovina šířky pruhu (m) */ plowTruck?: { every?: [number, number]; first?: number; speed?: number }; laneHalf?: number;
 }
-export type CarMode = 'drive' | 'parkIn' | 'parked' | 'pullOut';
+export type CarMode = 'drive' | 'parkIn' | 'parked' | 'pullOut' | 'tow';
 export interface Car {
   id: number; body: CarBody; color: string;
   /** svět: X podél ulice, Z do hloubky; směr (rad); rychlost (m/s) */ X: number; Z: number; hd: number; v: number;
@@ -37,8 +38,9 @@ export interface Car {
   /** hromádka smetaného sníh vedle auta (0–1) u chodníku / u silnice */ pile?: { kerb: number; road: number };
   /** řidič sedí uvnitř (id postavy) */ driver?: string;
   /** právě zaparkovalo – řidič vystoupí */ justParked?: boolean;
+  /** přijíždí, aby zacouvalo na boční vjezd; couvá */ drivewayIn?: boolean; reversing?: boolean;
 }
-export interface StreetState { cars: Car[]; nextId: number; spawnT: number[]; n: number; road?: import('./roadSnow').RoadSnowState; truckT?: number; truckN?: number; /** majitelé u aut (odjezd / příjezd) */ jobs?: import('./carOwners').OwnerJob[]; departT?: number; departN?: number }
+export interface StreetState { cars: Car[]; nextId: number; spawnT: number[]; n: number; tow?: import('./towEvent').TowState; road?: import('./roadSnow').RoadSnowState; truckT?: number; truckN?: number; /** majitelé u aut (odjezd / příjezd) */ jobs?: import('./carOwners').OwnerJob[]; departT?: number; departN?: number }
 
 const G = (c: Car) => carGeo(c.body);
 /** měřítko modelu (shodné s postavami) v hloubce Z */
@@ -135,6 +137,7 @@ export function stepStreet(project: ProjectFile, st: StreetState, t: number, log
     return best;
   };
   for (const c of st.cars) {
+    if (c.mode === 'tow') continue; // řídí towEvent.ts (vjezd, vlek, couvání)
     if (c.mode === 'parked') { c.v = 0; c.brake = false; continue; }
     if (c.mode === 'pullOut' && c.sX === undefined) {
       // výjezd z parkování: blinkr, čekat na mezeru v pruhu (nic blízko za ani těsně před)
@@ -157,6 +160,11 @@ export function stepStreet(project: ProjectFile, st: StreetState, t: number, log
     }
     // parkování: zpomalit k místu, blikat
     if (c.mode === 'pullOut') vDes = Math.min(vDes, 2.5 + 2.5 * Math.max(0, (c.X - c.sX!) * dir) / 8.5); // rozjezd z místa
+    if (c.drivewayIn && c.tX !== undefined) {
+      // zastavení za vyústěním vjezdu (pak couvá nahoru – řídí towEvent)
+      const toT = (c.tX - c.X) * dir; vDes = Math.min(vDes, Math.sqrt(2 * 0.9 * Math.max(0, toT)) + (toT > 1 ? 0.4 : 0));
+      if (toT <= 0.05 && c.v < 0.3) { c.v = 0; c.mode = 'tow'; c.tX = undefined; continue; }
+    }
     if (c.mode === 'parkIn') {
       const toS = (c.sX! - c.X) * dir, toT = (c.tX! - c.X) * dir;
       if (toS < 30) c.blink = dir > 0 ? -1 : -1; // blinkr ke krajnici (vpravo)

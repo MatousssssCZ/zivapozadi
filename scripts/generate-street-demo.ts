@@ -118,6 +118,12 @@ export async function generateStreet(dir: string): Promise<ProjectFile> {
   const ownApps = generateGroup(lib, 4, 8419).appearances, ownHeads = ['head_05_cg', 'head_07_cg', 'head_01_cg', 'head_11_cg'], ownNames = ['Tomáš (řidič)', 'Jana (řidička)', 'Petr (řidič)', 'Alena (řidička)'];
   ownApps.forEach((app, i) => { app.variants = { ...app.variants, head: ownHeads[i] }; p.characters.push({ id: `ch_ridic${i + 1}`, name: ownNames[i], assetId: 'builtin_postava_cg', startNodeId: 'f0', baseScale: 1, walkSpeed: 55, palette: pal, wander: false, appearance: app, routine: 'driver', activities: {} }); });
   p.street!.owners = ownApps.map((_, i) => `ch_ridic${i + 1}`); p.street!.departEvery = [70, 150];
+  // zapadnutí a vyproštění: auto na bočním vjezdu, závěj u vyústění, traktor s traktoristou (pracovní mundúr)
+  const twApps = generateGroup(lib, 2, 8420).appearances;
+  twApps[0].variants = { ...twApps[0].variants, head: 'head_06_cg' }; twApps[1].variants = { ...twApps[1].variants, head: 'head_02_cg' };
+  p.characters.push({ id: 'ch_vjezd', name: 'Soused z vjezdu', assetId: 'builtin_postava_cg', startNodeId: 'f6', baseScale: 1, walkSpeed: 55, palette: pal, wander: false, appearance: twApps[0], routine: 'driver', activities: {} });
+  p.characters.push({ id: 'ch_traktor_ulice', name: 'Traktorista Franta', assetId: 'builtin_postava_cg', startNodeId: 'f6', baseScale: 1, walkSpeed: 55, palette: pal, wander: false, appearance: twApps[1], routine: 'plow', activities: {} });
+  p.street!.tow = { path: [{ x: 1712, y: 500 }, { x: 1745, y: 545 }, { x: 1780, y: 590 }, { x: 1800, y: 625 }, { x: 1790, y: 660 }, { x: 1720, y: 688 }, { x: 1600, y: 690 }, { x: 1300, y: 690 }, { x: 900, y: 690 }], driftS: 0.257, laneS: 0.545, every: [600, 900], first: 420, owner: 'ch_vjezd', tractorDriver: 'ch_traktor_ulice', lane: 1 };
   p.crowd = { walkersN: 7, dogs: 1, walkSpeed: 0.95 };
   p.export = { ...p.export, durationSec: 60, chunkSec: 20 };
   await saveProject(dir, p);

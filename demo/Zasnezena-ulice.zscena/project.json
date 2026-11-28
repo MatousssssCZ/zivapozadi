@@ -3,8 +3,8 @@
   "formatVersion": 1,
   "meta": {
     "name": "Zasněžená ulice – modrý podvečer",
-    "createdAt": "2026-11-28T14:40:01.110Z",
-    "modifiedAt": "2026-11-28T14:40:01.212Z",
+    "createdAt": "2026-11-28T14:51:49.323Z",
+    "modifiedAt": "2026-11-28T14:51:49.416Z",
     "appVersion": "0.1.0"
   },
   "seed": 8417,
@@ -1688,6 +1688,122 @@
       },
       "routine": "driver",
       "activities": {}
+    },
+    {
+      "id": "ch_vjezd",
+      "name": "Soused z vjezdu",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "f6",
+      "baseScale": 1,
+      "walkSpeed": 55,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": false,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 1690615102,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_puffer_cg",
+          "hat": "hat_rib_cg",
+          "scarf": "scarf_neckwarmer_cg",
+          "trousers": "trousers_slim_cg",
+          "boots": "boots_hiking_cg",
+          "gloves": "gloves_cg",
+          "head": "head_06_cg"
+        },
+        "colors": {
+          "jacket": "olivova",
+          "hat": "vinova",
+          "scarf": "hneda",
+          "gloves": "vinova",
+          "trousers": "olivova",
+          "boots": "hneda"
+        },
+        "proportions": {
+          "height": 1.023,
+          "build": 0.998
+        },
+        "motion": {
+          "strideScale": 1.04,
+          "armSwing": 1.153,
+          "bob": 0.834,
+          "sway": 0.967,
+          "idleTempo": 1.067,
+          "lean": 0.906,
+          "speed": 1.018,
+          "phase": 0.92,
+          "armLag": 1.972,
+          "armLR": 1.074
+        },
+        "locks": []
+      },
+      "routine": "driver",
+      "activities": {}
+    },
+    {
+      "id": "ch_traktor_ulice",
+      "name": "Traktorista Franta",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "f6",
+      "baseScale": 1,
+      "walkSpeed": 55,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": false,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 635399662,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_coat_cg",
+          "hat": "hat_rib_cg",
+          "scarf": "scarf_long_cg",
+          "trousers": "trousers_cg",
+          "boots": "boots_cg",
+          "gloves": "gloves_puffer_cg",
+          "head": "head_02_cg"
+        },
+        "colors": {
+          "jacket": "tmave-seda",
+          "hat": "vinova",
+          "scarf": "petrolejova",
+          "gloves": "vinova",
+          "trousers": "olivova",
+          "boots": "tmave-seda"
+        },
+        "proportions": {
+          "height": 0.958,
+          "build": 1.04
+        },
+        "motion": {
+          "strideScale": 1.036,
+          "armSwing": 1.137,
+          "bob": 0.881,
+          "sway": 0.788,
+          "idleTempo": 0.889,
+          "lean": 0.562,
+          "speed": 0.875,
+          "phase": 0.002,
+          "armLag": 2.134,
+          "armLR": 0.916
+        },
+        "locks": []
+      },
+      "routine": "plow",
+      "activities": {}
     }
   ],
   "schedule": [],
@@ -1758,7 +1874,57 @@
     "departEvery": [
       70,
       150
-    ]
+    ],
+    "tow": {
+      "path": [
+        {
+          "x": 1712,
+          "y": 500
+        },
+        {
+          "x": 1745,
+          "y": 545
+        },
+        {
+          "x": 1780,
+          "y": 590
+        },
+        {
+          "x": 1800,
+          "y": 625
+        },
+        {
+          "x": 1790,
+          "y": 660
+        },
+        {
+          "x": 1720,
+          "y": 688
+        },
+        {
+          "x": 1600,
+          "y": 690
+        },
+        {
+          "x": 1300,
+          "y": 690
+        },
+        {
+          "x": 900,
+          "y": 690
+        }
+      ],
+      "driftS": 0.257,
+      "laneS": 0.545,
+      "every": [
+        600,
+        900
+      ],
+      "first": 420,
+      "owner": "ch_vjezd",
+      "tractorDriver": "ch_traktor_ulice",
+      "lane": 1
+    }
   },
   "crowd": {
     "walkersN": 7,

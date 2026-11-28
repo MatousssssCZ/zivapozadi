@@ -38,6 +38,7 @@ import { stepFalls, startFall, newFallsState, DEFAULT_FALLS, type FallHost, type
 import { fallEndShift as fallEndShiftOf, type FallVariant } from '../anim/fallPoses';
 import { stepStreet, initStreet, truckNow, type LaneBlock } from './street';
 import { stepOwners, carLocal, type StreetHost, type OwnerJob } from './carOwners';
+import { initTow, stepTow, tractorPose } from './towEvent';
 import { carGeo } from '../render/car3d';
 import { carScale } from './street';
 import { stepPlow, newPlowState, plowAxis, axisAt, bladeAhead, bandHalf } from './plow';
@@ -656,6 +657,9 @@ export class Simulation {
       this.startDeparture(st, t);
     }
     st.jobs = stepOwners(h, st, st.jobs, t);
+    // zapadnutí a vyproštění na bočním vjezdu (traktor s lanem)
+    let towBlock: number | null = null;
+    if (cfg.tow) { const ts = (st.tow ??= initTow(this.project, st)); towBlock = stepTow(h, st, ts, t).blockX; this.placeTowDriver(ts); }
     // překážky v pruhu: člověk na straně silnice nebo otevřené dveře
     const blocks: LaneBlock[] = [];
     for (const j of st.jobs) {
@@ -664,6 +668,7 @@ export class Simulation {
       const roadSide = (c.door ?? 0) > 0.02 || (onRoad && ['toStop', 'brush', 'toDoor', 'stow', 'doorOpen', 'enter', 'doorClose'].includes(j.ph)) || (j.ph === 'leave' && t - j.t0 < 2.6);
       if (roadSide) blocks.push({ lane: c.lane, X: c.X });
     }
+    if (towBlock !== null) blocks.push({ lane: cfg.tow!.lane, X: towBlock });
     const busyCars = new Set(st.jobs.filter((j) => j.ph !== 'come').map((j) => j.car));
     stepStreet(this.project, st, t, (m) => this.log('info', m), blocks, { busyCars, puff: (x, y, n, seed, low) => { const t0 = this.time(), sc = depthScaleAt(this.project.scene.depth, y); for (let i = 0; i < n; i++) emit((this.state.particles ??= []), { kind: 'snowPuff', x: x + (i - n / 2) * 6 * sc, y, t0, life: (low ? 0.3 : 0.45) + ((i * 37) % 30) / 100, w0: 0, sc: sc * (low ? 1.3 : 1), seed: seed + i * 13 }); } });
   }
@@ -685,6 +690,18 @@ export class Simulation {
     this.log('info', `${own.name} jde k autu.`, own.id);
     return `${own.name} jde ometat auto a odjet.`;
   }
+  /** Ladicí spuštění: zapadnutí na bočním vjezdu (majitel hned přijde). */
+  towNow(): { ok: boolean; msg: string } { const ts = this.state.street?.tow; if (!ts) return { ok: false, msg: 'Scéna nemá vjezd.' }; if (ts.ph !== 'idle') return { ok: false, msg: 'Událost už probíhá.' }; ts.next = this.time(); return { ok: true, msg: 'Majitel jde k autu na vjezdu.' }; }
+  /** řidič traktoru při vyproštění: sedí v kabině (jinak mimo scénu) */
+  private placeTowDriver(ts: import('./towEvent').TowState) {
+    const id = this.project.street?.tow?.tractorDriver; if (!id) return;
+    const a = this.state.agents.find((x) => x.id === id); if (!a) return;
+    if (!ts.tr) { if (!a.hidden) { a.hidden = true; a.anim.sit = null; } return; }
+    const cam = this.cam(), tp = tractorPose(cam, this.project, ts), k = tp.k, c = Math.cos(tp.hd) * k, s = Math.sin(tp.hd) * k, [mx, mz, mh] = DRIVER_SEAT;
+    const W = { X: tp.P.X + mx * c - mz * s, Z: tp.P.Z + mx * s + mz * c }, p = toScreen(cam, W, mh * k), g = toScreen(cam, W), ahead = toScreen(cam, { X: W.X + Math.cos(tp.hd), Z: W.Z + Math.sin(tp.hd) });
+    a.hidden = false; a.vehicle = true; a.pos = p; a.lift = g.y - p.y; a.off = undefined; a.speed = 0; a.facing = Math.atan2(ahead.y - g.y, ahead.x - g.x); a.groundHeading = tp.hd;
+    const s0 = a.anim.sit; a.anim.sit = { kind: 'drive', t: (s0?.kind === 'drive' ? s0.t : 0) + SIM_DT, dur: 1e9, w: 1, r: 0 }; a.status = 'Řídí traktor (vyprošťování)';
+  }
   /** Ladicí spuštění: shrnovák s posypem hned vyjede. */
   streetPlowNow(): { ok: boolean; msg: string } { const st = this.state.street; if (!st || !this.project.street?.plowTruck) return { ok: false, msg: 'Scéna nemá shrnovák.' }; if (st.cars.some((c) => c.body === 'truck')) return { ok: false, msg: 'Shrnovák už jede.' }; truckNow(st, this.time()); return { ok: true, msg: 'Shrnovák s posypem vyjíždí.' }; }
   /** Ladicí spuštění: majitel hned jde k (nejzasněženějšímu) zaparkovanému autu. */
@@ -703,6 +720,7 @@ export class Simulation {
       walk: (a, pts, sp) => { self.sessionHost().walkPath(a, pts, 'k autu', true); a.speedFactor = sp; },
       moving: (a) => a.route !== null,
       equip: (x, item) => self.equipAgent(x, item),
+      equipPhone: (x, on) => { self.equipAgent(x, null); if (on) { const ph: PropState = { id: `prop${self.state.nextPropId++}`, kind: 'phone', place: { kind: 'held', agentId: x.id }, appearedAt: self.time(), sips: 0 }; self.state.props.push(ph); x.holding = ph.id; x.holdingKind = 'phone'; } },
       show: (x, p) => { x.pos = { ...p }; x.hidden = false; x.visPrev = undefined; x.off = { x: 0, y: 0 }; x.look = null; x.anim.walkBlend = 0; x.anim.settle = null; x.anim.anchors = undefined; x.anim.anchorsXY = undefined; x.anim.sit = null; x.lift = 0; },
       hide: (x) => { x.hidden = true; x.route = null; x.speed = 0; x.vel = { X: 0, Z: 0 }; x.vehicle = false; x.clipRings = null; x.anim.sit = null; x.lift = 0; self.equipAgent(x, null); },
       puff: (x, y, n, seed) => { const t0 = self.time(), sc = depthScaleAt(self.project.scene.depth, y); for (let i = 0; i < n; i++) emit((self.state.particles ??= []), { kind: 'snowPuff', x: x + (i - n / 2) * 4 * sc, y, t0, life: 0.45 + ((i * 37) % 30) / 100, w0: 0, sc, seed: seed + i * 13 }); },

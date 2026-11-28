@@ -41,7 +41,7 @@ function wheel(cx: number, cz: number, r: number, w: number, rot: number): Face[
  * Nakreslí traktor. P = střed na zemi (svět), hd = směr jízdy (rad, svět), dist = ujetá dráha (m),
  * t = čas (maják, vibrace), ppm = px na metr v místě traktoru.
  */
-export function drawTractor(ctx: Ctx, cam: Camera, P: World, hd: number, dist: number, t: number, ppm: number, drawDriver?: () => void, bladeW = 2.6) {
+export function drawTractor(ctx: Ctx, cam: Camera, P: World, hd: number, dist: number, t: number, ppm: number, drawDriver?: () => void, bladeW = 2.6, noPlow = false) {
   const bk = Math.max(0.3, bladeW / 2.6); // šířka čepele podle nastavení (odhrnutý pás má stejnou šířku)
   // model v měřítku postav (kamera scény a měřítko postav se liší) – traktor odpovídá lidem kolem
   ctxRef = ctx;
@@ -94,15 +94,19 @@ export function drawTractor(ctx: Ctx, cam: Camera, P: World, hd: number, dist: n
     ...box(1.15, 1.25, 0.2, 0.3, 1.25, 2.1, DARK), ...box(1.13, 1.27, 0.18, 0.32, 2.1, 2.16, '#141314'),
     ...box(-0.95, -0.5, -0.82, -0.68, 0.62, 0.68, DARK),
     ...box(-1.75, -1.3, -0.1, 0.1, 0.5, 0.62, STEEL), ...box(-1.44, -1.4, -0.84, -0.7, 1.3, 1.4, '#b3261e'), ...box(-1.44, -1.4, 0.7, 0.84, 1.3, 1.4, '#b3261e'),
+    // závěs vzadu (tažné oko) – pro lano při vyprošťování
+    ...box(-1.85, -1.5, -0.08, 0.08, 0.48, 0.6, '#2b2a2c'),
     // rám radlice (A-rám a ramena)
     ...box(1.85, 2.35, 0.28, 0.38, 0.32, 0.44, STEEL), ...box(1.85, 2.35, -0.38, -0.28, 0.32, 0.44, STEEL), ...box(2.05, 2.15, -0.38, 0.38, 0.4, 0.62, STEEL),
   ];
   // radlice: prohnutá čepel (tři pásy – dole vpřed, nahoře zahnutá dopředu), břit, žebra vzadu, tyče s odrazkami
   const bx = (z: number) => 2.45 + 0.22 * (z / (1.38 * bk)); // šikmo: vzdálený konec (z > 0) vpředu → sníh k bližší krajnici
   const zb = 1.4 * bk, strip = (h0: number, h1: number, d0: number, d1: number, color: string): Face => ({ pts: [[bx(-zb) + d0, -zb, h0], [bx(zb) + d0, zb, h0], [bx(zb) + d1, zb, h1], [bx(-zb) + d1, -zb, h1]], color, noCull: true, stroke: true });
+  if (!noPlow) {
   faces.push(strip(0.04, 0.12, 0.1, 0.09, '#4a4a4e'), strip(0.12, 0.42, 0.09, 0.0, PLOW), strip(0.42, 0.72, 0.0, 0.03, '#d9a338'), strip(0.72, 0.9, 0.03, 0.14, PLOW));
   for (const z of [-0.9 * bk, 0, 0.9 * bk]) faces.push(...box(bx(z) - 0.18, bx(z) - 0.02, z - 0.04, z + 0.04, 0.12, 0.8, '#8a6a24'));
   for (const z of [-1.36 * bk, 1.36 * bk]) faces.push(...box(bx(z) - 0.03, bx(z) + 0.01, z - 0.02, z + 0.02, 0.85, 1.75, '#2a2a2c'), ...box(bx(z) - 0.035, bx(z) + 0.015, z - 0.025, z + 0.025, 1.55, 1.75, '#e0452c'));
+  }
   // volant a řidič (kreslí se mezi zadními a předními plochami kabiny)
   faces.push({ pts: [[-0.4, 0, 1.68], [-0.4, 0, 1.68], [-0.4, 0, 1.68]], color: DARK, noCull: true, post: (Pj) => {
     const pts = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2; return Pj([-0.4 + Math.sin(a) * 0.08, Math.cos(a) * 0.18, 1.68 + Math.sin(a) * 0.12]); });
@@ -157,7 +161,7 @@ export function drawTractor(ctx: Ctx, cam: Camera, P: World, hd: number, dist: n
     for (let i = 0; i < 12; i++) { const a = rot + (i / 12) * Math.PI * 2, p0 = proj([cx + Math.cos(a) * r * 0.84, cz, r + Math.sin(a) * r * 0.84]), p1 = proj([cx + Math.cos(a + 0.08) * r * 1.01, cz, r + Math.sin(a + 0.08) * r * 1.01]); ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke(); }
   }
   // sníh hrnutý před radlicí: hroudy podél čepele (větší u bližšího konce, kam sníh odjíždí), stín dole
-  const mk = Math.min(1, dist / 4);
+  const mk = noPlow ? 0 : Math.min(1, dist / 4);
   if (mk > 0.02) for (let i = 0; i < 9; i++) {
     const f = i / 8, z = (-1.3 + 2.6 * f) * bk, n = Math.sin(i * 12.9898 + Math.floor(dist * 2) * 0.37) * 43758.5453, rnd = n - Math.floor(n);
     const rr = (0.12 + 0.1 * (1 - f) + 0.05 * rnd) * mk, g0 = proj([bx(z) + 0.1 + rr, z, 0], false), top = proj([bx(z) + 0.1 + rr, z, rr * 1.4], false), side = proj([bx(z) + 0.1 + rr * 2, z, 0], false);

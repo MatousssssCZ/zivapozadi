@@ -33,6 +33,7 @@ export interface StreetHost {
   walk(a: AgentState, pts: Vec2[], speed: number): void;
   moving(a: AgentState): boolean;
   equip(a: AgentState, item: 'broom' | null): void;
+  /** telefon v ruce (volání o pomoc) */ equipPhone(a: AgentState, on: boolean): void;
   show(a: AgentState, p: Vec2): void; hide(a: AgentState): void;
   puff(x: number, y: number, n: number, seed: number): void;
   log(m: string, id?: string): void;
@@ -260,7 +261,7 @@ function cellPoint(g: ReturnType<typeof carGeo>, key: keyof CarSnow, i: number, 
   return [x, (key === 'winL' ? 1 : -1) * g.zG, (g.wsBase[1] + g.roofBack[1]) / 2];
 }
 /** řidič na sedadle (poloha a sed), kreslí se uvnitř auta */
-function placeDriver(cam: Camera, c: Car, k: number, a: AgentState, t: number) {
+export function placeDriver(cam: Camera, c: Car, k: number, a: AgentState, t: number) {
   const g = carGeo(c.body), seat = carLocal(cam, c, k, g.wsBase[0] - 0.75, 0.32, 0.45);
   const ahead = carLocal(cam, c, k, g.wsBase[0] + 2, 0.32, 0);
   a.hidden = false; a.vehicle = true; a.pos = seat.s; a.lift = seat.g.y - seat.s.y; a.off = undefined; a.speed = 0;
@@ -271,7 +272,7 @@ function placeDriver(cam: Camera, c: Car, k: number, a: AgentState, t: number) {
  * Ořez postavy při nastupování / vystupování (sudo-lichý): celá obrazovka minus bok auta plus otvor
  * dveří – tělo uvnitř zakryje karoserie, vidět je jen otvorem dveří a nad bokem (skly).
  */
-function enterClip(cam: Camera, c: Car, k: number, a: AgentState): Vec2[][] {
+export function enterClip(cam: Camera, c: Car, k: number, a: AgentState): Vec2[][] {
   const g = carGeo(c.body), s = ROAD, z = s * g.zB;
   void a;
   const P = (x: number, h: number) => carLocal(cam, c, k, x, z, h).s;

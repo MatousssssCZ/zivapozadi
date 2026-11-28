@@ -25,6 +25,7 @@ import { drawCar, carGeo } from './car3d';
 import { drawTruck } from './municipal3d';
 import { drawRoadSnow } from './roadSnowRender';
 import { carScale } from '../sim/street';
+import { tractorPose, towHook, towPath, towAt } from '../sim/towEvent';
 import { tramGeo, tramMatrix, trackYAt, doorQuad, tramVisible, type TramGeo } from '../sim/tram';
 import { BAKERY_REFILL, GRIT_LIFE } from '../sim/bakery';
 import { drawSnowSurface, snowItems } from './snowRender';
@@ -994,6 +995,44 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
       const drv = c.driver ? sim.state.agents.find((x) => x.id === c.driver && !x.hidden && x.vehicle) : undefined, brd = sim.state.agents.find((x) => x.boarding === c.id && !x.hidden);
       if (c.body === 'truck') { items.push({ key: near.y, tie: 12800 + (c.id % 100), draw: () => drawTruck(ctx, cam, { X: c.X, Z: c.Z }, c.hd, k, ppm, { dist: c.dist, t: opts.time, spreading: true, plowing: true, lights: true }) }); continue; }
       items.push({ key: near.y, tie: 12800 + (c.id % 100), draw: () => drawCar(ctx, cam, { X: c.X, Z: c.Z }, c.hd, k, ppm, { body: c.body, color: c.color }, { dist: c.dist, t: opts.time, snow: c.snow, blink: c.blink, brake: c.brake, lights: c.mode !== 'parked' || !!drv, door: c.door, pile: c.pile, inside: drv ? () => drawAgent(ctx, project, sim, drv, 1, images) : undefined, after: brd ? () => drawAgent(ctx, project, sim, brd, 1, images) : undefined }) });
+    }
+    // vyproštění: závěj u vyústění vjezdu, traktor (bez radlice) a lano mezi tažným okem auta a závěsem
+    if (sim.state.street?.tow && project.street?.tow) {
+      const ts = sim.state.street.tow, tc = project.street.tow, Pth = towPath(cam, tc), mid = towAt(Pth, tc.driftS * Pth.len);
+      if (ts.drift > 0.05) {
+        const m = mid.P, nx = -Math.sin(mid.hd), nz = Math.cos(mid.hd), key = toScreen(cam, m).y;
+        items.push({ key, tie: 11000, draw: () => {
+          for (let i = 0; i < 9; i++) {
+            const f = (i / 8 - 0.5) * 3.4, q = { X: m.X + nx * f + Math.cos(mid.hd) * 0.3 * Math.sin(i * 1.7), Z: m.Z + nz * f }, r = (0.28 + 0.12 * Math.sin(i * 2.3)) * ts.drift;
+            const g0 = toScreen(cam, q), top = toScreen(cam, q, r), sd = toScreen(cam, { X: q.X + r * 1.2, Z: q.Z }), rx = Math.max(2, Math.abs(sd.x - g0.x)), ry = Math.max(1, g0.y - top.y);
+            ctx.fillStyle = 'rgba(150,150,195,0.35)'; ctx.beginPath(); ctx.ellipse(g0.x, g0.y - ry * 0.3, rx * 1.15, ry * 0.65, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#eceaf3'; ctx.beginPath(); ctx.ellipse(g0.x, g0.y - ry * 0.55, rx, ry * 0.7, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.ellipse(g0.x - rx * 0.2, g0.y - ry * 0.9, rx * 0.5, ry * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+          }
+        } });
+      }
+      if (ts.tr) {
+        const tp = tractorPose(cam, project, ts), near = toScreen(cam, { X: tp.P.X, Z: tp.P.Z - 1.1 * tp.k }), ppmT = depthScaleAt(sc.depth, near.y) / Q;
+        const drvT = tc.tractorDriver ? sim.state.agents.find((x) => x.id === tc.tractorDriver && !x.hidden) : undefined;
+        items.push({ key: near.y, tie: 13000, draw: () => drawTractor(ctx, cam, tp.P, tp.hd, ts.tr!.dist, opts.time, ppmT, drvT ? () => drawAgent(ctx, project, sim, drvT, 1, images) : undefined, 2.6, true) });
+        const car = sim.state.street.cars.find((x) => x.id === ts.car);
+        if (car && (ts.rope.car || ts.rope.tr)) {
+          const hook = towHook(cam, project, car), hitch = toScreen(cam, tp.hitch, 0.55 * tp.k), owner = sim.state.agents.find((x) => x.id === tc.owner);
+          let A = hook.s, B = hitch;
+          if (ts.rope.car && !ts.rope.tr && owner && !owner.hidden) { const oc = sim.characterOf(owner.id), om = oc ? sim.manifests[oc.assetId] : undefined; if (oc && om) { const cv = characterVisual(owner, om, oc, sc); B = localToScene(cv, cv.grip); } }
+          if (!ts.rope.car && ts.rope.tr && owner && !owner.hidden) { const oc = sim.characterOf(owner.id), om = oc ? sim.manifests[oc.assetId] : undefined; if (oc && om) { const cv = characterVisual(owner, om, oc, sc); A = localToScene(cv, cv.grip); } }
+          const dW = Math.hypot(tp.hitch.X - hook.W.X, tp.hitch.Z - hook.W.Z), taut = ts.rope.car && ts.rope.tr ? Math.min(1, dW / 4.2) : 0.6;
+          items.push({ key: Math.max(A.y, B.y, near.y) + 2, tie: 13100, draw: () => {
+            // vlečné lano: tmavé, silné; průvěs podle volné délky (napnuté = skoro rovné)
+            const d = Math.hypot(B.x - A.x, B.y - A.y), slack = Math.max(0, 1 - taut), sag = Math.max(d * 0.015, Math.sqrt(Math.max(0, 0.375 * d * d * slack * 1.4)));
+            const mx = (A.x + B.x) / 2, my = Math.max(A.y, B.y) + sag;
+            ctx.save(); ctx.lineCap = 'round';
+            ctx.strokeStyle = '#2f2722'; ctx.lineWidth = Math.max(1.6, 0.04 * ppmT); ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.quadraticCurveTo(mx, my, B.x, B.y); ctx.stroke();
+            ctx.strokeStyle = 'rgba(230,180,90,0.55)'; ctx.lineWidth = Math.max(0.6, 0.012 * ppmT); ctx.setLineDash([Math.max(2, 0.08 * ppmT), Math.max(2, 0.08 * ppmT)]); ctx.beginPath(); ctx.moveTo(A.x, A.y - 0.5); ctx.quadraticCurveTo(mx, my - 0.5, B.x, B.y - 0.5); ctx.stroke();
+            ctx.restore();
+          } });
+        }
+      }
     }
     // traktor s radlicí: odhrnutý pás (zem, pod vším) a 3D traktor
     if (sim.state.plow && project.plow) {
