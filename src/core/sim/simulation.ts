@@ -658,8 +658,8 @@ export class Simulation {
     }
     st.jobs = stepOwners(h, st, st.jobs, t);
     // zapadnutí a vyproštění na bočním vjezdu (traktor s lanem)
-    let towBlock: number | null = null;
-    if (cfg.tow) { const ts = (st.tow ??= initTow(this.project, st)); towBlock = stepTow(h, st, ts, t).blockX; this.placeTowDriver(ts); }
+    let towBlock: number | null = null, towExcept: number | undefined;
+    if (cfg.tow) { const ts = (st.tow ??= initTow(this.project, st)); const r = stepTow(h, st, ts, t); towBlock = r.blockX; towExcept = r.except; this.placeTowDriver(ts); }
     // překážky v pruhu: člověk na straně silnice nebo otevřené dveře
     const blocks: LaneBlock[] = [];
     for (const j of st.jobs) {
@@ -668,7 +668,7 @@ export class Simulation {
       const roadSide = (c.door ?? 0) > 0.02 || (onRoad && ['toStop', 'brush', 'toDoor', 'stow', 'doorOpen', 'enter', 'doorClose'].includes(j.ph)) || (j.ph === 'leave' && t - j.t0 < 2.6);
       if (roadSide) blocks.push({ lane: c.lane, X: c.X });
     }
-    if (towBlock !== null) blocks.push({ lane: cfg.tow!.lane, X: towBlock });
+    if (towBlock !== null) blocks.push({ lane: cfg.tow!.lane, X: towBlock, except: towExcept });
     const busyCars = new Set(st.jobs.filter((j) => j.ph !== 'come').map((j) => j.car));
     stepStreet(this.project, st, t, (m) => this.log('info', m), blocks, { busyCars, puff: (x, y, n, seed, low) => { const t0 = this.time(), sc = depthScaleAt(this.project.scene.depth, y); for (let i = 0; i < n; i++) emit((this.state.particles ??= []), { kind: 'snowPuff', x: x + (i - n / 2) * 6 * sc, y, t0, life: (low ? 0.3 : 0.45) + ((i * 37) % 30) / 100, w0: 0, sc: sc * (low ? 1.3 : 1), seed: seed + i * 13 }); } });
   }

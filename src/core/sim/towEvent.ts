@@ -87,7 +87,7 @@ export function towHook(cam: Camera, project: ProjectFile, c: Car) {
   return { W: { X: w.X, Z: w.Z }, s: w.s, k };
 }
 
-export function stepTow(h: StreetHost, st: StreetState, ts: TowState, t: number): { blockX: number | null } {
+export function stepTow(h: StreetHost, st: StreetState, ts: TowState, t: number): { blockX: number | null; except?: number } {
   const p = h.project, cfg = p.street!.tow!, cam = cameraFor(p.scene), P = pathOf(cam, cfg), dt = SIM_DT, seed = p.seed;
   const c = st.cars.find((x) => x.id === ts.car);
   const a = h.agent(cfg.owner);
@@ -146,7 +146,7 @@ export function stepTow(h: StreetHost, st: StreetState, ts: TowState, t: number)
       const tsx = ts as TowState & { sStop?: number; appr?: boolean };
       if (tsx.sStop === undefined) { tsx.sStop = cfg.driftS * P.len - (carGeo(c.body).L * k) / 2 - 0.3 + (1 - ts.drift) * 1.5; tsx.appr = true; }
       if (tsx.appr) {
-        const rem = tsx.sStop - ts.s, v = Math.max(0.15, Math.min(1.2, 0.3 + el * 0.5, Math.sqrt(2 * 0.8 * Math.max(0, rem))));
+        const rem = tsx.sStop - ts.s, v = Math.max(0.03, Math.min(1.2, 0.3 + el * 0.5, Math.sqrt(2 * 0.8 * Math.max(0, rem))));
         if (rem > 0.02) { ts.s = Math.min(tsx.sStop, ts.s + v * dt); c.dist += v * dt; putCar(cam, p, c, P, ts.s); c.v = v; break; }
         tsx.appr = false; ts.t0 = t; break;
       }
@@ -239,22 +239,25 @@ export function stepTow(h: StreetHost, st: StreetState, ts: TowState, t: number)
     case 'tow': {
       // tah: traktor pomalu zrychlí; auto se pohne až po napnutí lana (jen tah, žádné trhnutí)
       placeDriver(cam, c, k, a, t); a.status = 'Řídí taženého auto';
-      const tp = tractorPose(cam, p, ts), vT = el < 1.5 ? 0.35 : 1.0;
+      const sEnd = cfg.laneS * P.len + 1.0, tp = tractorPose(cam, p, ts), vT = el < 1.5 ? 0.35 : Math.min(1.0, Math.max(0.06, (sEnd - ts.s) * 0.45)); // před koncem plynule zpomalí
       ts.tr!.v += Math.sign(vT - ts.tr!.v) * Math.min(Math.abs(vT - ts.tr!.v), 0.35 * dt);
       ts.tr!.X -= ts.tr!.v * dt; ts.tr!.dist += ts.tr!.v * dt;
       const hook = towHook(cam, p, c), d = Math.hypot(tp.hitch.X - hook.W.X, tp.hitch.Z - hook.W.Z);
-      if (d > ROPE * 0.99) {
-        // napnuto: přední oko dojde tak, aby lano mělo svou délku (posun po dráze auta)
-        let s1 = ts.s;
-        for (let i = 0; i < 40; i++) { putCar(cam, p, c, P, s1 + 0.02); const hk = towHook(cam, p, c); if (Math.hypot(tp.hitch.X - hk.W.X, tp.hitch.Z - hk.W.Z) < ROPE * 0.99) break; s1 += 0.02; }
-        c.dist += s1 - ts.s; c.v = (s1 - ts.s) / dt; ts.s = s1; ts.drift = Math.max(0.15, ts.drift - 0.6 * dt * c.v);
+      if (d > ROPE * 0.985) {
+        // napnuto: poloha auta na dráze, kde má lano právě svou délku (půlení intervalu), nejvýš o tolik,
+        // kolik ujel traktor (+ rezerva) – plynulý pohyb bez cukání
+        const maxStep = Math.max(0.002, ts.tr!.v * dt * 1.6), dAt = (sx: number) => { putCar(cam, p, c, P, sx); const hk = towHook(cam, p, c); return Math.hypot(tp.hitch.X - hk.W.X, tp.hitch.Z - hk.W.Z); };
+        let lo = ts.s, hi = ts.s + maxStep;
+        if (dAt(hi) > ROPE * 0.985) lo = hi; else for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (dAt(m) > ROPE * 0.985) lo = m; else hi = m; }
+        const s1 = lo;
+        c.dist += s1 - ts.s; c.v += ((s1 - ts.s) / dt - c.v) * 0.2; ts.s = s1; ts.drift = Math.max(0.15, ts.drift - 0.6 * dt * c.v);
         if (ts.s < cfg.driftS * P.len + 1.5 && Math.floor(t / 0.1) !== Math.floor((t - dt) / 0.1)) { const r = carLocal(cam, c, k, g.L * 0.45, 0, 0.1).s; h.puff(r.x, r.y, 2, Math.floor(t * 30)); }
-      }
+      } else c.v *= 0.8;
       putCar(cam, p, c, P, ts.s);
-      if (ts.s >= cfg.laneS * P.len + 1.0) { ts.tr!.v = 0; go('stopped'); h.log('Auto je venku ze závěje.'); }
+      if (ts.s >= sEnd - 0.05 || (el > 4 && ts.tr!.v < 0.08 && ts.s > sEnd - 0.3)) { ts.tr!.v = 0; c.v = 0; go('stopped'); h.log('Auto je venku ze závěje.'); }
       break;
     }
-    case 'stopped': placeDriver(cam, c, k, a, t); a.status = 'Zastavil, lano povoluje'; if (el > 1.5) go('exit2'); break;
+    case 'stopped': placeDriver(cam, c, k, a, t); c.v = 0; a.status = 'Zastavil, lano povoluje'; if (el > 1.5) go('exit2'); break;
     case 'depart': {
       // traktor odjede, auto se zařadí do provozu (po něm)
       placeDriver(cam, c, k, a, t); a.status = 'Odjíždí autem';
@@ -262,7 +265,7 @@ export function stepTow(h: StreetHost, st: StreetState, ts: TowState, t: number)
       if (ts.tr) { ts.tr.v = Math.min(5, ts.tr.v + 0.8 * dt); ts.tr.X -= ts.tr.v * dt; ts.tr.dist += ts.tr.v * dt; if (toScreen(cam, { X: ts.tr.X, Z: tractorPose(cam, p, ts).P.Z }).x < -400) ts.tr = null; }
       if (el > 3 && (!ts.tr || ts.tr.X < c.X - 14)) {
         // zařazení: běžné auto v pruhu (dál ho vede doprava); řidič zmizí s autem za okrajem
-        c.mode = 'drive'; c.park = undefined; c.v = 0.5; c.lane = cfg.lane; c.Z = toWorld(cam, { x: 960, y: p.street!.lanes[cfg.lane].y }).Z; c.hd = Math.PI;
+        c.mode = 'drive'; c.park = undefined; c.v = 0; c.lane = cfg.lane; c.Z = toWorld(cam, { x: 960, y: p.street!.lanes[cfg.lane].y }).Z; c.hd = Math.PI;
         go('gone'); ts.car = c.id;
       }
       break;
@@ -293,6 +296,8 @@ export function stepTow(h: StreetHost, st: StreetState, ts: TowState, t: number)
   if (['tractor', 'toCarHook', 'hookCar', 'toTrHook', 'hookTr', 'toDoor2', 'enter2', 'tow', 'stopped', 'exit2', 'unhookCar', 'toTr2', 'unhookTr', 'toCar3', 'enter3', 'depart', 'reverseIn'].includes(ts.ph)) {
     blockX = Math.max(mouth.X, ts.tr ? ts.tr.X : -1e9, c.X) + 3;
   }
+  // přijíždějící auto (zacouvá na vjezd): za ním se pruh zastaví u vyústění, aby mělo místo na couvání
+  if (ts.ph === 'arrive' && c && c.mode !== 'parked' && c.X < mouth.X + 30) return { blockX: mouth.X + 3, except: c.id };
   void seed;
-  return { blockX };
+  return { blockX, except: ts.ph === 'reverseIn' ? undefined : undefined };
 }

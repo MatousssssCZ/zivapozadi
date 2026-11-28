@@ -88,7 +88,7 @@ function freeSpot(cam: Camera, project: ProjectFile, st: StreetState, pi: number
 /** vedlejší efekty dopravy (částice) */
 export interface StreetFx { puff(x: number, y: number, n: number, seed: number, low?: boolean): void; busyCars: Set<number> }
 /** překážka v pruhu (člověk u auta na straně silnice, otevřené dveře): auta před ní zastaví */
-export interface LaneBlock { lane: number; X: number }
+export interface LaneBlock { lane: number; X: number; /** auto, které blok nezastaví (to, kvůli kterému je) */ except?: number }
 export function stepStreet(project: ProjectFile, st: StreetState, t: number, log: (m: string) => void, blocks: LaneBlock[] = [], fx?: StreetFx): void {
   const cfg = project.street!, cam = cameraFor(project.scene), seed = project.seed, dt = SIM_DT;
   const road = (st.road ??= initRoadSnow(project));
@@ -133,7 +133,7 @@ export function stepStreet(project: ProjectFile, st: StreetState, t: number, log
       const ko = carScale(cam, project, o.X, o.Z), g = d - (Lc + G(o).L * ko) / 2;
       if (g < best.gap) best = { gap: g, v: o.v };
     }
-    for (const b of blocks) { if (b.lane !== c.lane) continue; const d = (b.X - c.X) * dir - Lc / 2 - 1.2; if (d > -Lc && d < best.gap) best = { gap: Math.max(0.1, d), v: 0 }; }
+    for (const b of blocks) { if (b.lane !== c.lane || b.except === c.id) continue; const d = (b.X - c.X) * dir - Lc / 2 - 1.2; if (d > -Lc && d < best.gap) best = { gap: Math.max(0.1, d), v: 0 }; }
     return best;
   };
   for (const c of st.cars) {
@@ -163,7 +163,8 @@ export function stepStreet(project: ProjectFile, st: StreetState, t: number, log
     if (c.drivewayIn && c.tX !== undefined) {
       // zastavení za vyústěním vjezdu (pak couvá nahoru – řídí towEvent)
       const toT = (c.tX - c.X) * dir; vDes = Math.min(vDes, Math.sqrt(2 * 0.9 * Math.max(0, toT)) + (toT > 1 ? 0.4 : 0));
-      if (toT <= 0.05 && c.v < 0.3) { c.v = 0; c.mode = 'tow'; c.tX = undefined; continue; }
+      if (toT <= 0.05 && c.v < 0.08) { c.v = 0; c.mode = 'tow'; c.tX = undefined; continue; }
+      if (toT <= 0.05) { c.v = Math.max(0, c.v - 2 * dt); c.brake = true; continue; }
     }
     if (c.mode === 'parkIn') {
       const toS = (c.sX! - c.X) * dir, toT = (c.tX! - c.X) * dir;
