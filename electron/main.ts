@@ -7,6 +7,7 @@ import { locateFfmpeg, ffmpegHasEncoder, probeDuration } from '../src/node/ffmpe
 import { NodeEncoderHost } from '../src/node/exportHost';
 import { createEmptyProject } from '../src/core/model/defaults';
 import type { ProjectFile, AssetEntry } from '../src/core/model/types';
+import { refreshDemoBackground } from '../src/core/model/demoRefresh';
 import type { ExportPlan } from '../src/core/export/plan';
 import { IMAGE_EXTS, AUDIO_EXTS } from '../src/node/imageInfo';
 
@@ -88,6 +89,17 @@ handle('project:openDemo', async (which: string = 'namesti') => {
   if (!existsSync(path.join(target, 'project.json'))) {
     await fs.mkdir(path.dirname(target), { recursive: true });
     await fs.cp(demoSrc, target, { recursive: true });
+  } else {
+    // uložená kopie: nové pozadí z přibalené verze (ostatní úpravy zůstanou)
+    try {
+      const user = JSON.parse(await fs.readFile(path.join(target, 'project.json'), 'utf8')) as ProjectFile;
+      const bundled = JSON.parse(await fs.readFile(path.join(demoSrc, 'project.json'), 'utf8')) as ProjectFile;
+      const files = refreshDemoBackground(user, bundled);
+      if (files) {
+        for (const f of files) { await fs.mkdir(path.dirname(path.join(target, f)), { recursive: true }); await fs.copyFile(path.join(demoSrc, f), path.join(target, f)); }
+        await fs.writeFile(path.join(target, 'project.json'), JSON.stringify(user, null, 2));
+      }
+    } catch { /* kopii necháme, jak je */ }
   }
   return openDir(target);
 });

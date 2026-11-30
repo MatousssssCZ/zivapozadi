@@ -6,6 +6,7 @@
  * Export videa: WebCodecs (H.264) + MP4 kontejner; výsledek se stáhne jako soubor (bez zvukové stopy).
  */
 import type { ZsApi, OpenResult } from './api';
+import { refreshDemoBackground } from '../core/model/demoRefresh';
 import type { AssetEntry, ProjectFile } from '../core/model/types';
 import type { CharacterManifest } from '../core/anim/manifest';
 import type { PartLibrary } from '../core/anim/partLibrary';
@@ -97,7 +98,17 @@ async function loadManifest(dir: string, a: AssetEntry, issues: ValidationIssue[
 async function openDir(dir: string): Promise<OpenResult> {
   const rec = await getProj(dir);
   let text: string;
-  if (rec) { text = rec.project; originOf.set(dir, rec.origin); }
+  if (rec) {
+    text = rec.project; originOf.set(dir, rec.origin);
+    // uložená kopie přibalené scény: nové pozadí z přibalené verze (ostatní úpravy zůstanou)
+    if (rec.origin) {
+      const b = await fetchBytes(`${BASE}projekty/${encodeURIComponent(rec.origin)}.zscena/project.json`).catch(() => null);
+      if (b) {
+        const user = JSON.parse(text) as ProjectFile;
+        if (refreshDemoBackground(user, JSON.parse(new TextDecoder().decode(b)) as ProjectFile)) { text = JSON.stringify(user); await putProj(dir, { ...rec, project: text, savedAt: Date.now() }); }
+      }
+    }
+  }
   else {
     // přibalená scéna (poprvé): uloží se pod svým názvem, další úpravy jdou do prohlížeče
     const b = await fetchBytes(`${BASE}projekty/${encodeURIComponent(dir)}.zscena/project.json`);
