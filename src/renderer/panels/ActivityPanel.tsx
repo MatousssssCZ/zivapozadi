@@ -9,6 +9,7 @@ import type { ProjectFile } from '../../core/model/types';
 import { sceneActivities, type SceneActivity } from '../sceneActivities';
 import { editPaths, pathPts } from '../editPaths';
 import { ZoneProps, HillProps, PlowProps, live, simAct, upd } from './RightPanel';
+import { CrowdMix } from './CrowdMix';
 
 /** dvojice od–do (s) */
 function Pair({ label, hint, v, def, min = 0, step = 5, onSet }: { label: string; hint?: string; v: [number, number] | undefined; def: [number, number]; min?: number; step?: number; onSet: (x: [number, number]) => void }) {
@@ -77,6 +78,7 @@ export function ActivityProps({ p, id }: { p: ProjectFile; id: string }) {
           {p.rink && <Num label="Bruslaři" v={c.skatersN ?? 0} onSet={(v) => set('Počet bruslařů', (q) => { q.skatersN = Math.round(v); })} />}
           <Num label="Rychlost chůze (×)" v={c.walkSpeed ?? 1} min={0.5} max={1.6} step={0.05} onSet={(v) => live('Rychlost chodců', (d) => { d.crowd = { ...(d.crowd ?? {}), walkSpeed: v }; })} />
           <div className="muted small">Trasy chůze se kreslí nástrojem „Trasa“ (body a spojnice).</div>
+          <CrowdMix />
         </Section>
       );
       break;

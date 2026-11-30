@@ -338,7 +338,8 @@ export interface ProjectFile {
    * se počítají k vůdci), `skatersN`, `dogs` (majitelé se psem), `cats`; `walkSpeed` = násobek rychlosti
    * chůze. Starší `walkers`/`skaters` = podíl (0–1) z dostupných postav.
    */
-  crowd?: { walkers?: number; skaters?: number; walkersN?: number; skatersN?: number; dogs?: number; cats?: number; walkSpeed?: number };
+  crowd?: { walkers?: number; skaters?: number; walkersN?: number; skatersN?: number; dogs?: number; cats?: number; walkSpeed?: number;
+    /** složení kolemjdoucích: relativní četnost typů 0–100 (chybí = výchozí) */ mix?: Partial<Record<import('../sim/carry').CarryKind, number>> };
   catSpots?: Vec2[];
   /**
    * Z09: explicitně označené nízké sokly (0,25–0,55 m), kam kočka občas vyskočí: bod na zemi pod místem

@@ -32,7 +32,7 @@ export interface AnimState {
    * v délkách nohy od kořene (u vpřed, h výška, lat do strany; index 0 = vzdálená ruka, 1 = blízká),
    * null = ruka zůstává v běžné póze. w = váha prolnutí (0..1) – mění se plynule, ruce nepřeskočí.
    */
-  hands?: { t: [HandTarget | null, HandTarget | null]; w: number; /** 'hold' = držení za ruce (řídí simulace dvojic) */ src?: 'hold' } | null;
+  hands?: { t: [HandTarget | null, HandTarget | null]; w: number; /** 'hold' = držení za ruce (řídí simulace dvojic), 'carry' = rekvizita chodce (carry.ts) */ src?: 'hold' | 'carry' } | null;
   walkPhase: number;
   walkBlend: number;
   idleTime: number;

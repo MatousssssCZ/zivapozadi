@@ -40,6 +40,7 @@ import { stepStreet, initStreet, truckNow, type LaneBlock } from './street';
 import { stepOwners, carLocal, type StreetHost, type OwnerJob } from './carOwners';
 import { initTow, stepTow, tractorPose } from './towEvent';
 import { SEAT_ROOT } from './carBoarding';
+import { pickCarry, carryPose, carryBusy } from './carry';
 import { carGeo } from '../render/car3d';
 import { carScale } from './street';
 import { stepPlow, newPlowState, plowAxis, axisAt, bladeAhead, bandHalf } from './plow';
@@ -897,7 +898,37 @@ export class Simulation {
     return m;
   }
   /** Násobek rychlosti chůze ze scény (chodci; bruslaři a pracovníci mají vlastní tempo). */
-  private walkK(a: AgentState): number { const k = this.project.crowd?.walkSpeed; return k && this.chars.get(a.id)?.routine === 'visitor' && !a.anim.skate ? k : 1; }
+  private walkK(a: AgentState): number { const k = this.project.crowd?.walkSpeed, cs = a.carry ? (a.carrySpd ?? 1) : 1; return (k && this.chars.get(a.id)?.routine === 'visitor' && !a.anim.skate ? k : 1) * cs; }
+  // ---------------------------------------------------------------- složení davu (carry.ts)
+  /** při příchodu: přidělí typ rekvizity (dítě, pes na vodítku, držení za ruce = jen bez úchopu v ruce) */
+  private assignCarry(a: AgentState) {
+    const c = this.chars.get(a.id); if (!c || c.routine !== 'visitor' || c.skate) return;
+    const holdsHands = !!c.holdHands || this.project.characters.some((x) => x.companionId === a.id && x.holdHands);
+    a.carry = pickCarry(this.project, a, this.isChild(a) || !!c.pet || holdsHands);
+    if (a.carry.k === 'sled') { const P = toWorld(this.cam(), a.pos); a.carry.sled = { X: P.X - 1.4, Z: P.Z, hd: 0, dist: 0, taut: 0 }; }
+  }
+  private dropCarry(a: AgentState) { if (a.carry && a.anim.hands?.src === 'carry') a.anim.hands = null; a.carry = null; a.carrySpd = 1; }
+  /** krok rekvizity: póza rukou (jen když ruce nemá jiná činnost), doušky, úprava popruhu, sáňky na provázku */
+  private stepCarry(a: AgentState, t: number) {
+    const cs = a.carry!; if (a.hidden) return;
+    const h = idHashOf(a.id);
+    if (cs.k === 'coffee' && t >= (cs.nextSip ?? 1e9) && a.speed > 0.2) { cs.sip = t; cs.nextSip = t + 12 + 14 * hashNoise(this.project.seed, 7500 + Math.floor(t), h); }
+    if (cs.k === 'backpack' && t >= (cs.nextAdj ?? 1e9)) { cs.adj = t; cs.nextAdj = t + 18 + 25 * hashNoise(this.project.seed, 7600 + Math.floor(t), h); }
+    const busy = !!a.activity || !!a.holding || !!a.anim.sit || !!a.anim.fall || !!a.anim.tool || (a.anim.hands && a.anim.hands.src !== 'carry');
+    const ps = busy ? null : carryPose(cs, t, a.anim.walkPhase, a.anim.walkBlend);
+    a.carrySpd = ps?.speed ?? 1;
+    if (!busy) a.anim.hands = ps ? { t: ps.t, w: 1, src: 'carry' } : (a.anim.hands?.src === 'carry' ? null : a.anim.hands);
+    // tlumený výkyv zavěšeného předmětu (taška, brusle) od zrychlení ruky – po zastavení dozní
+    const acc = Math.cos(a.anim.walkPhase * Math.PI * 2) * a.anim.walkBlend * (a.speed > 0.1 ? 1 : 0);
+    cs.swV = ((cs.swV ?? 0) + (-(cs.sw ?? 0) * 26 - (cs.swV ?? 0) * 3.2 + acc * 3.5) * SIM_DT); cs.sw = (cs.sw ?? 0) + cs.swV * SIM_DT;
+    // sáňky: provázek délky 1,5 m od ruky; napnutý = sáňky jedou za rukou, povolený = stojí (tření)
+    if (cs.k === 'sled' && cs.sled) {
+      const S = cs.sled, P = toWorld(this.cam(), a.pos), hd = a.groundHeading ?? 0, hx = P.X - Math.cos(hd) * 0.25, hz = P.Z - Math.sin(hd) * 0.25;
+      const dx = hx - S.X, dz = hz - S.Z, d = Math.hypot(dx, dz), L = 1.5;
+      if (d > L) { const k = (d - L) / d; S.X += dx * k; S.Z += dz * k; S.dist += d - L; S.hd = Math.atan2(dz, dx); }
+      S.taut += ((d > L - 0.03 ? 1 : 0) - S.taut) * Math.min(1, SIM_DT * 6);
+    }
+  }
   /** Ladění: koulovačka hned (volná rodina, dětská sněhová kapsa). */
   startFightNow(): { ok: boolean; msg: string } {
     const h = this.sessionHost(), t = this.time();
@@ -1613,7 +1644,7 @@ export class Simulation {
       if ((a.yieldT ?? 0) > 0 && a.yieldDir && (!fixed || !a.activity)) { fixed = false; pref = { X: a.yieldDir.X * Math.min(vmax, 0.55), Z: a.yieldDir.Z * Math.min(vmax, 0.55) }; a.yieldT = Math.max(0, (a.yieldT ?? 0) - dt); }
       const partner = a.follow?.leaderId ?? this.state.agents.find((x) => x.follow?.leaderId === a.id)?.id ?? null;
       const hd = a.groundHeading;
-      items.push({ id: a.id, p: P, v: a.vel ?? { X: 0, Z: 0 }, pref, vmax, fixed, r: R_BODY, rc: comfortRadius(a.id), partnerOf: partner, choice: a.crowdChoice ?? null, blocked: a.blockedT ?? 0, head: hd === undefined ? null : { X: Math.cos(hd), Z: Math.sin(hd) } });
+      items.push({ id: a.id, p: P, v: a.vel ?? { X: 0, Z: 0 }, pref, vmax, fixed, r: R_BODY, rc: comfortRadius(a.id) + (a.carry && (a.carry.k === 'tree' || a.carry.k === 'sled') ? 0.3 : 0), partnerOf: partner, choice: a.crowdChoice ?? null, blocked: a.blockedT ?? 0, head: hd === undefined ? null : { X: Math.cos(hd), Z: Math.sin(hd) } });
       ags.push(a); mvs.push(mv);
     }
     const obstacles = this.worldObstacles();
@@ -1843,6 +1874,7 @@ export class Simulation {
     // pád: animátor stojí (základní póza zůstane zmrazená – pád se z ní plynule prolne; žádné dokročení)
     const events = a.anim.fall ? [] : stepAnimator(a.anim, m, SIM_DT, visSpeed, (this.vmaxMps(a) / Q) * scale, scale, gaitContextFor(m, c));
     this.latchFootAnchors(a, c, m, heelsNow);
+    if (a.carry) this.stepCarry(a, t);
     if (a.onHill || a.vehicle) return; // svah / vozidlo: poloha, sed a stav řídí jejich modul
     if (mv.waitingNarrow) a.status = 'Čeká před úzkým průchodem';
     // 3) rozhodování + účast v činnosti
@@ -1996,6 +2028,7 @@ export class Simulation {
     a.visit = { mode: 'choose', until: t, since: t };
     // z místa mimo obraz nejdřív dojít ke vstupu (pak se rozhodne, kam dál – trasa naváže)
     if (!n.door) { this.sessionHost().walkPath(a, [{ x: n.x, y: n.y }], 'příchod'); a.speedFactor = 1; a.visit = { mode: 'choose', until: t + 0.05, since: t }; }
+    this.assignCarry(a);
     // stálý druhý z dvojice přichází s ním
     const f = this.state.agents.find((x) => x.follow?.leaderId === a.id);
     if (f) {
@@ -2003,6 +2036,7 @@ export class Simulation {
       const cam = this.cam(), P = toWorld(cam, a.pos);
       const spot = this.freeSpot(f, [{ X: P.X, Z: P.Z + 0.7 * (f.follow?.side ?? 1) }, { X: P.X, Z: P.Z - 0.7 * (f.follow?.side ?? 1) }, ...this.formationSpots(a, f.follow?.side ?? 1)]);
       f.pos = toScreen(cam, spot ?? { X: P.X, Z: P.Z + 0.7 }); f.loc = a.loc; f.hidden = false; f.visPrev = undefined; f.vel = { X: 0, Z: 0 };
+      this.assignCarry(f);
     }
   }
 
@@ -2029,6 +2063,7 @@ export class Simulation {
   private goOffstage(a: AgentState, t: number) {
     // odchod portálem: postava odnese své věci (taška) – zmizí spolu s ní, ne dřív ani později
     if (a.holding) { const id = a.holding; this.state.props = this.state.props.filter((p) => p.id !== id); a.holding = null; a.holdingKind = null; }
+    this.dropCarry(a); for (const f of this.state.agents) if (f.follow?.leaderId === a.id && this.chars.get(f.id)?.companionId === a.id) this.dropCarry(f);
     a.hidden = true; a.speed = 0; a.look = null; stopAction(a.anim);
     a.visit = { mode: 'offstage', until: t + randRange(a.rng, 4, 15), since: t };
     a.status = 'Mimo scénu';
@@ -2080,7 +2115,8 @@ export class Simulation {
         const zone = this.coffeeZone(a, c);
         // rodina s dítětem: občas si jdou na dětský sníh postavit sněhuláka nebo se koulovat
         const kid = this.state.agents.find((x) => x.follow?.leaderId === a.id && !x.hidden && this.isChild(x));
-        if (kid && !a.holding && (this.state.director?.nextSignificant ?? 0) <= t && this.sessionsFree() && rand(a.rng) < 0.55) {
+        const busy = carryBusy(a.carry); // plné ruce (nákup, káva, krabice…): žádný další nákup, káva ani hry s dítětem
+        if (kid && !a.holding && (this.state.director?.nextSignificant ?? 0) <= t && this.sessionsFree() && rand(a.rng) < 0.55 && !busy) {
           const h = this.sessionHost();
           const zs = this.project.zones.filter((z) => (z.activityType === 'snowman' && !snowmanZoneFree(h, z)) || (z.activityType === 'snowballFight' && !fightZoneProblem(h, z, true)));
           const z = zs.length ? zs[Math.floor(rand(a.rng) * zs.length)] : null;
@@ -2095,7 +2131,7 @@ export class Simulation {
           const az = this.isChild(kid) ? this.project.zones.find((q) => q.activityType === 'snowAngel' && angelZoneFree(h, q)) : undefined;
           if (az && hashNoise(this.project.seed, 9900 + Math.floor(t), a.id.length) < 0.22 && startSnowAngel(h, az, a, kid)) { a.visit = { mode: 'coffee', until: 0, since: t }; return; }
         }
-        const friend = r >= 0.75 ? this.pickFriend(a) : null;
+        const friend = r >= 0.75 && !busy ? this.pickFriend(a) : null;
         // setkání přátel: spolu na kávu, nebo (vzácně) postavit sněhuláka
         const sm = friend ? this.snowmanZoneAvailable(t, rand(a.rng)) : null, smZone = sm?.id;
         const smChance = smZone ? Number(this.zones.get(smZone)?.params.chance ?? 0.5) : 0;
@@ -2109,13 +2145,13 @@ export class Simulation {
         if (friend && zone) { this.startMeeting(a, friend, t); return; }
         // nákup u stánku (hračky, perník, pletené zboží)
         const shop = r >= 0.18 && r < 1 - (this.project.visitorMix?.coffee ?? 0.42) && !this.state.agents.some((x) => x.follow?.leaderId === a.id) ? this.zoneFor(a, c, 'shop') : null;
-        if (shop) {
+        if (shop && !busy) {
           a.pendingActivity = { type: 'shop', zoneId: shop.id, source: 'auto', sourceId: null };
           a.visit = { mode: 'coffee', until: 0, since: t };
           a.status = 'Jde nakupovat';
           return;
         }
-        if (r >= 1 - (this.project.visitorMix?.coffee ?? 0.42) && zone) {
+        if (r >= 1 - (this.project.visitorMix?.coffee ?? 0.42) && zone && !busy) {
           a.pendingActivity = { type: 'coffee', zoneId: zone.id, source: 'auto', sourceId: null };
           a.visit = { mode: 'coffee', until: 0, since: t };
           a.status = 'Jde na kávu';
@@ -2543,3 +2579,5 @@ export class Simulation {
 }
 
 export function agentSeedHash(project: ProjectFile) { return hashString(String(project.seed)); }
+
+function idHashOf(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }

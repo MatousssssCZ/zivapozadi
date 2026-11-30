@@ -133,6 +133,7 @@ export interface SkeletonPose {
   /** aktuální zaboření obou bot do sněhu (lokální jednotky) */ snowSink?: [number, number];
   /** hůl (senior B): hrot na zemi, úchop v ruce, horní konec rukojeti; ruka (index paže), směr vpřed */
   cane?: { tip: Vec2; grip: Vec2; top: Vec2; hand: 0 | 1; fwd: number; len: number; tipLift: number };
+  /** směr vpřed po zemi v lokálních souřadnicích (jednotkový krok = délka nohy; pro rekvizity) */ fwd?: Vec2;
   /** pád: fáze a kontaktní body (lokálně; slide = klouže) */
   fall?: { ph: FallPhase; contacts: { p: Vec2; slide: boolean; kind: string }[]; /** posun pánve na konci (lokálně) */ end: Vec2 };
 }
@@ -817,7 +818,7 @@ export function skeletonPose(tpl: SkeletonTemplate, view: ViewId, mirror: boolea
     toolOut = { ...sol, held };
     headTilt += -0.05 * fsg * (tool.h < 0.2 ? 1 : 0);
   }
-  const out: SkeletonPose = { view, mirror, root: { x: 0, y: 0 }, hip, neck, shoulder, head, headTilt, torsoAngle, legs, arms, feet: [footAng[0], footAng[1]], feetK: [footProj[0].k, footProj[1].k], handR: arms[1].end, heelPts, cupTilt, snowSink: [sink[0], sink[1]], tool: toolOut, cane: caneOut };
+  const out: SkeletonPose = { fwd: { x: gfx, y: gfy }, view, mirror, root: { x: 0, y: 0 }, hip, neck, shoulder, head, headTilt, torsoAngle, legs, arms, feet: [footAng[0], footAng[1]], feetK: [footProj[0].k, footProj[1].k], handR: arms[1].end, heelPts, cupTilt, snowSink: [sink[0], sink[1]], tool: toolOut, cane: caneOut };
   const kc: KeyCtx = { B, v, L, AH, gfx, gfy, fsg, ns, front, side: opts.footSide ?? 1, sideX };
   const handsLate = a.sit?.kind === 'climb' || !!a.sit?.key; // na štaflích: ruce (háček, vypínač) až po póze nohou
   if (a.hands && a.hands.w > 0 && !handsLate) applyHands(out, a.hands, kc);

@@ -22,6 +22,7 @@ import { towing, hill3, HILL } from '../sim/hillSled';
 import { plowAxis, axisAt, PLOW, bladeAhead, bandHalf } from '../sim/plow';
 import { drawTractor, drawPlowedBand } from './tractor3d';
 import { drawCar, carGeo } from './car3d';
+import { drawCarry } from './carryProps';
 import { drawTruck } from './municipal3d';
 import { drawRoadSnow } from './roadSnowRender';
 import { carScale } from '../sim/street';
@@ -385,6 +386,10 @@ function drawAgentBody(ctx: Ctx, project: ProjectFile, sim: Simulation, a: Agent
     const cane = cv.pose.cane;
     if (cane && cane.hand === 0) drawCane(ctx, cane);
     const heldFn = held && !top ? () => drawHeld(ctx, held, cv, a) : undefined;
+    // rekvizita chodce (složení davu): vzdálená ruka / batoh zepředu za tělem, ostatní navrch
+    const cs = a.carry && (a.anim.hands?.src === 'carry' || a.carry.k === 'backpack' || a.carry.k === 'sled') && !held ? a.carry : null;
+    const tNow = sim.state.step * SIM_DT, cupAt = (x: number, y: number, tilt: number) => drawCup(ctx, x, y, 1, 0, tilt);
+    if (cs) drawCarry(ctx, cv.pose, cs, 'back', tNow, cupAt);
     const nearCane = cane && cane.hand === 1 ? () => drawCane(ctx, cane) : undefined;
     if (cv.vec) {
       // vektorová postava: stejná póza a doplňky; držené předměty a hůl v blízké ruce navrch
@@ -399,6 +404,7 @@ function drawAgentBody(ctx: Ctx, project: ProjectFile, sim: Simulation, a: Agent
       nearCane?.(); heldFn?.();
     } else
     drawRig(ctx, cv.rig, images, m.rigLibraryDir ?? '', softFar(m.rigLibrary.bodyTemplates[0]?.farShade ?? 0.8), heldFn || nearCane ? () => { nearCane?.(); heldFn?.(); } : undefined, snowColor, accessoryDrawer(ctx, project, sim, a, cv));
+    if (cs) drawCarry(ctx, cv.pose, cs, 'front', tNow, cupAt);
     // telefon při pohledu zezadu: displej před hlavou je vidět přes rameno → kreslit navrch
     if (held && top) drawHeld(ctx, held, cv);
   } else if (m.backend === 'procedural-test-figure') {
@@ -872,6 +878,17 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
       return a.pos.y < ty ? a.pos.y - 5000 : Math.max(a.pos.y, K_TRAM + 1);
     };
     for (const a of sim.state.agents) if (!a.hidden && !a.vehicle && a.boarding == null) items.push({ key: keyOf(a), tie: 10000 + sim.state.agents.indexOf(a), draw: () => drawAgent(ctx, project, sim, a, 1, images) });
+    // sáňky za chodcem (složení davu): samostatně podle hloubky, provázek od dlaně k oku saní
+    for (const a of sim.state.agents) {
+      const S = a.carry?.k === 'sled' ? a.carry.sled : undefined; if (!S || a.hidden) continue;
+      const camS = cameraFor(project.scene), sp = toScreen(camS, { X: S.X, Z: S.Z }), ppmS = depthScaleAt(project.scene.depth, sp.y) / Q;
+      items.push({ key: sp.y, tie: 9990, draw: () => {
+        drawVectorSled(ctx, camS, { X: S.X, Z: S.Z }, S.hd, 'sane', S.dist, ppmS, '#a8432f');
+        const oc = sim.characterOf(a.id), om = oc && sim.manifests[oc.assetId]; if (!oc || !om) return;
+        const cv = characterVisual(a, om, oc, project.scene), hand = localToScene(cv, cv.pose.arms[1].end);
+        drawRope(ctx, hand, sledRingScreen(camS, { X: S.X, Z: S.Z }, S.hd, 'sane'), 0.82 + 0.18 * S.taut, ppmS);
+      } });
+    }
     if (tr && trG) items.push({ key: K_TRAM, tie: 9500, draw: () => drawTram(ctx, project, sim, trG, images) });
     if (project.episodes?.length) items.push(...episodeItems(ctx, project, sim, cameraFor(sc)));
     const pst = sim.state.pram;

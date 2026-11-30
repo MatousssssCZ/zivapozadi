@@ -70,6 +70,8 @@ export interface AgentState {
   clipRings?: { x: number; y: number }[][] | null;
   /** mnohoúhelníky, které postavu zakryjí (otevřené dveře před ní) – další ořez po clipRings */
   clipOut?: { x: number; y: number }[][] | null;
+  /** složení davu: co chodec nese (přidělí se při příchodu, platí do odchodu) a pořadí příchodů */
+  carry?: import('./carry').CarryState | null; carryN?: number; /** násobek rychlosti podle rekvizity */ carrySpd?: number;
   /** nastupuje / vystupuje: poloha v lokálních souřadnicích auta (x, z, výška těžiště, m) – kreslí se mezi plochami auta podle hloubky */
   boardAt?: [number, number, number] | null;
   /** nastupuje / vystupuje z auta (id auta): kreslí se po karoserii s ořezem */ boarding?: number | null;
