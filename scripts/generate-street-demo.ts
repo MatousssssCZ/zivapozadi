@@ -182,6 +182,16 @@ export async function generateStreet(dir: string): Promise<ProjectFile> {
       { id: 'g_domek', poly: [{ x: 1215, y: 1030 }, { x: 1325, y: 1030 }, { x: 1325, y: 1062 }, { x: 1215, y: 1062 }], surface: 'snow', food: 0.05 },
     ],
     sky: [{ x: 0, y: 0 }, { x: 1920, y: 0 }, { x: 1920, y: 120 }, { x: 0, y: 120 }],
+    // louže u dětské plochy (v prosinci zamrzlá), hnízdní místa: škvíra pod okapem (vrabec), budka na stromě (koňadra),
+    // keř (kos), krytá římsa (holub), otvor pod střechou (rorýs)
+    waters: [{ id: 'louze', x: 900, y: 1000, r: 0.45 }],
+    nests: [
+      { id: 'n_vrabec', x: 1352, y: 118, gy: 548, sp: 'sparrow', kind: 'crevice' },
+      { id: 'n_konadra', x: 1818, y: 845, gy: 1060, sp: 'great_tit', kind: 'box' },
+      { id: 'n_kos', x: 1872, y: 512, gy: 530, sp: 'blackbird', kind: 'bush' },
+      { id: 'n_holub', x: 1000, y: 150, gy: 548, sp: 'pigeon', kind: 'ledge' },
+      { id: 'n_rorys', x: 640, y: 96, gy: 548, sp: 'swift', kind: 'roofhole' },
+    ],
     feeders: [
       { id: 'tubus', type: 'tubus', x: 1806, y: 772, gy: 1060, fill: 0.85, food: 'sunflower' },
       { id: 'domek', type: 'domek', x: 1270, y: 1046, gy: 1046, fill: 0.7, food: 'mix', seedArea: 'g_domek' },

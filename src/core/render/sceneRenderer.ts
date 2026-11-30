@@ -23,7 +23,8 @@ import { plowAxis, axisAt, PLOW, bladeAhead, bandHalf } from '../sim/plow';
 import { drawTractor, drawPlowedBand } from './tractor3d';
 import { drawCar, carGeo } from './car3d';
 import { drawCarry } from './carryProps';
-import { drawBird, drawFeeder } from './birdRender';
+import { drawBird, drawFeeder, drawPuddle, drawLeaf, drawBerries, drawNestSite } from './birdRender';
+import { birdAlpha, waterFrozen, waterScreen } from '../birds/birdLife';
 import { birdScreen, birdPose, SPEC, FEEDERS, feederUnitsPerPx } from '../birds/birds';
 import { drawTruck } from './municipal3d';
 import { drawRoadSnow } from './roadSnowRender';
@@ -881,21 +882,29 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
     };
     for (const a of sim.state.agents) if (!a.hidden && !a.vehicle && a.boarding == null) items.push({ key: keyOf(a), tie: 10000 + sim.state.agents.indexOf(a), draw: () => drawAgent(ctx, project, sim, a, 1, images) });
     // ptáci (birds.ts): podle hloubky země pod nimi; rorýsi na obloze; krmítka po vrstvách (zadní, pták, přední)
-    if (project.birds && sim.state.birds) {
+    if (project.birds && project.birds.enabled !== false && sim.state.birds) {
       const camB = cameraFor(project.scene), bst = sim.state.birds, tB = sim.time(), winter = (project.birds.month ?? 12) <= 2 || (project.birds.month ?? 12) === 12;
       for (const f of project.birds.feeders ?? []) {
         const fs = bst.feeders[f.id], upp = feederUnitsPerPx(project, f), pv = FEEDERS[f.type].pivot;
         items.push({ key: f.gy - 0.05, tie: 9970, draw: () => drawFeeder(ctx, f.type, f.x, f.y, upp, fs?.fill ?? 0, winter, fs?.swing ?? 0, 'back', pv) });
         items.push({ key: f.gy + 0.05, tie: 9972, draw: () => drawFeeder(ctx, f.type, f.x, f.y, upp, fs?.fill ?? 0, winter, fs?.swing ?? 0, 'front', pv) });
       }
+      // louže (mělká voda / zamrzlá), listy na zemi, bobule na keřích, budky a otvory hnízd
+      const mB = project.birds.month ?? 12;
+      for (const w of project.birds.waters ?? []) { const W = waterScreen(camB, w); items.push({ key: -1e5, tie: 1, draw: () => drawPuddle(ctx, camB, W, w.r ?? 0.35, waterFrozen(w, mB), tB) }); }
+      for (const L of bst.leaves ?? []) items.push({ key: -1e5 + 1, tie: L.id, draw: () => drawLeaf(ctx, camB, project, L, tB) });
+      for (const q of project.birds.perches) { const n = bst.fruit?.[q.id] ?? 0; if (n > 0) items.push({ key: q.gy + 0.2, tie: 9969, draw: () => drawBerries(ctx, q, n, depthScaleAt(project.scene.depth, q.gy) / Q) }); }
+      for (const n of project.birds.nests ?? []) items.push({ key: n.kind === 'box' ? n.gy - 0.1 : -1e5 + 2, tie: 9968, draw: () => drawNestSite(ctx, n, depthScaleAt(project.scene.depth, n.gy) / Q) });
       for (const b of bst.birds) {
         if (b.mode === 'off') continue;
         const S = SPEC[b.sp];
         if (b.mode === 'sky') { const ppmS = depthScaleAt(project.scene.depth, project.scene.depth.yFar) / Q * 1.4; items.push({ key: -9e4, tie: b.id, draw: () => drawBird(ctx, b.m, b.sx!, b.sy!, ppmS, S.len, birdPose(b, tB)) }); continue; }
+        const nestAt = b.at?.startsWith('nest:') ? project.birds.nests?.find((x) => 'nest:' + x.id === b.at) : undefined;
         const sp = birdScreen(camB, project, b), onFeeder = b.at?.startsWith('feeder:'), ft = onFeeder ? project.birds.feeders?.find((x) => 'feeder:' + x.id === b.at)?.type : undefined;
         const hedge = b.mode === 'perch' && b.at ? project.birds.perches.find((q) => q.id === b.at)?.kind === 'hedge' : false;
         items.push({ key: sp.gy + (ft && ft !== 'domek' ? 0.1 : 0), tie: 9971 + (b.id % 7) * 0.001, draw: () => {
-          drawBird(ctx, b.m, sp.x, sp.y, sp.ppm, S.len, birdPose(b, tB));
+          drawBird(ctx, b.m, sp.x, sp.y, sp.ppm, S.len, birdPose(b, tB), birdAlpha(b));
+          if (nestAt?.kind === 'box' && (b.inside ?? 0) > 0.05) drawNestSite(ctx, nestAt, sp.ppm); // přední stěna budky přes zalézajícího ptáka
           if (hedge) {
             // uvnitř keře: přední větvičky a listí v barvě keře částečně zakryjí tělo
             const col = backgroundColorAt(project, images, sp.x + 6, sp.y - 2) ?? '#4a5a46', r = 0.05 * sp.ppm;

@@ -7475,5 +7475,278 @@
     "enabled": true,
     "meanIntervalSec": 210,
     "minGapSec": 120
+  },
+  "birds": {
+    "enabled": true,
+    "density": 1,
+    "max": 14,
+    "month": 12,
+    "daytime": "dusk",
+    "groupSize": 1,
+    "flyby": 1,
+    "species": {
+      "pigeon": 80,
+      "sparrow": 60,
+      "blackbird": 25,
+      "great_tit": 40,
+      "swift": 60
+    },
+    "perches": [
+      {
+        "id": "lampa_l",
+        "x": 127,
+        "y": 100,
+        "gy": 864,
+        "kind": "lamp",
+        "cap": 1
+      },
+      {
+        "id": "lampa_p",
+        "x": 1803,
+        "y": 100,
+        "gy": 864,
+        "kind": "lamp",
+        "cap": 1
+      },
+      {
+        "id": "lampa_ls",
+        "x": 547,
+        "y": 349,
+        "gy": 687,
+        "kind": "lamp",
+        "cap": 1
+      },
+      {
+        "id": "lampa_ps",
+        "x": 1437,
+        "y": 360,
+        "gy": 698,
+        "kind": "lamp",
+        "cap": 1
+      },
+      {
+        "id": "stanek1",
+        "x": 140,
+        "y": 470,
+        "gy": 887,
+        "kind": "roof",
+        "cap": 2
+      },
+      {
+        "id": "stanek1b",
+        "x": 300,
+        "y": 480,
+        "gy": 887,
+        "kind": "roof",
+        "cap": 2
+      },
+      {
+        "id": "stanek2",
+        "x": 433,
+        "y": 513,
+        "gy": 755,
+        "kind": "roof",
+        "cap": 2
+      },
+      {
+        "id": "stanek3",
+        "x": 613,
+        "y": 520,
+        "gy": 678,
+        "kind": "roof",
+        "cap": 2
+      },
+      {
+        "id": "stanek4",
+        "x": 1413,
+        "y": 513,
+        "gy": 692,
+        "kind": "roof",
+        "cap": 2
+      },
+      {
+        "id": "stanek5",
+        "x": 1547,
+        "y": 500,
+        "gy": 778,
+        "kind": "roof",
+        "cap": 2
+      },
+      {
+        "id": "stanek6",
+        "x": 1760,
+        "y": 473,
+        "gy": 874,
+        "kind": "roof",
+        "cap": 2
+      },
+      {
+        "id": "radnice_rimsa1",
+        "x": 867,
+        "y": 440,
+        "gy": 620,
+        "kind": "ledge",
+        "cap": 3,
+        "covered": true
+      },
+      {
+        "id": "radnice_rimsa2",
+        "x": 1040,
+        "y": 440,
+        "gy": 620,
+        "kind": "ledge",
+        "cap": 3,
+        "covered": true
+      },
+      {
+        "id": "radnice_balkon",
+        "x": 960,
+        "y": 507,
+        "gy": 620,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "lavicka_l",
+        "x": 147,
+        "y": 827,
+        "gy": 1024,
+        "kind": "fence",
+        "cap": 2
+      },
+      {
+        "id": "lavicka_p",
+        "x": 1773,
+        "y": 827,
+        "gy": 1024,
+        "kind": "fence",
+        "cap": 2
+      },
+      {
+        "id": "strom1",
+        "x": 1240,
+        "y": 400,
+        "gy": 668,
+        "kind": "branch",
+        "cap": 1
+      },
+      {
+        "id": "strom2",
+        "x": 1200,
+        "y": 560,
+        "gy": 668,
+        "kind": "branch",
+        "cap": 1
+      },
+      {
+        "id": "strom3",
+        "x": 1280,
+        "y": 587,
+        "gy": 668,
+        "kind": "branch",
+        "cap": 1
+      }
+    ],
+    "grounds": [
+      {
+        "id": "g_dlazba",
+        "poly": [
+          {
+            "x": 720,
+            "y": 640
+          },
+          {
+            "x": 1333,
+            "y": 640
+          },
+          {
+            "x": 1560,
+            "y": 1067
+          },
+          {
+            "x": 440,
+            "y": 1067
+          }
+        ],
+        "surface": "paving",
+        "food": 0.55
+      },
+      {
+        "id": "g_snih_l",
+        "poly": [
+          {
+            "x": 40,
+            "y": 1000
+          },
+          {
+            "x": 420,
+            "y": 1000
+          },
+          {
+            "x": 420,
+            "y": 1070
+          },
+          {
+            "x": 40,
+            "y": 1070
+          }
+        ],
+        "surface": "snow",
+        "food": 0.1
+      }
+    ],
+    "sky": [
+      {
+        "x": 250,
+        "y": 0
+      },
+      {
+        "x": 1700,
+        "y": 0
+      },
+      {
+        "x": 1700,
+        "y": 170
+      },
+      {
+        "x": 250,
+        "y": 170
+      }
+    ],
+    "waters": [
+      {
+        "id": "louze",
+        "x": 1010,
+        "y": 905,
+        "r": 0.5
+      }
+    ],
+    "nests": [
+      {
+        "id": "n_rorys",
+        "x": 960,
+        "y": 260,
+        "gy": 620,
+        "sp": "swift",
+        "kind": "roofhole"
+      },
+      {
+        "id": "n_holub",
+        "x": 880,
+        "y": 387,
+        "gy": 620,
+        "sp": "pigeon",
+        "kind": "ledge"
+      },
+      {
+        "id": "n_vrabec",
+        "x": 287,
+        "y": 333,
+        "gy": 627,
+        "sp": "sparrow",
+        "kind": "crevice"
+      }
+    ],
+    "feeders": []
   }
 }

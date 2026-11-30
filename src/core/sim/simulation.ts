@@ -560,7 +560,7 @@ export class Simulation {
     if (this.project.bakery) this.stepBakeryAll(t);
     if (this.project.pram) this.stepPramAll();
     if (this.project.episodes?.length) this.stepEpisodes();
-    if (this.project.birds) stepBirds(this.birdHost(), (this.state.birds ??= initBirds(this.project)), t);
+    if (this.project.birds && (this.project.birds.enabled !== false || this.state.birds)) stepBirds(this.birdHost(), (this.state.birds ??= initBirds(this.project)), t); // vypnutá vrstva nemá stav ani vliv
     if (this.holdPairs.length) this.stepHandHold();
     if (this.state.angels?.length && t - this.state.angels[0].t0 > ANGEL_LIFE) this.state.angels.shift();
     this.stepProps(t);
@@ -759,9 +759,9 @@ export class Simulation {
     });
   }
   /** ptáci: ladicí vynucení akce */
-  birdNow(what: 'spawn' | 'scare' | 'feeder' | 'song' | 'swifts', sp: import('../birds/birds').SpeciesId | null = null): { ok: boolean; msg: string } {
+  birdNow(what: import('../birds/birds').ForceWhat, sp: import('../birds/birds').SpeciesId | null = null): { ok: boolean; msg: string } {
     if (!this.project.birds) return { ok: false, msg: 'Scéna nemá ptáky.' };
-    const msg = forceBirdAction(this.birdHost(), (this.state.birds ??= initBirds(this.project)), sp, what); return { ok: !/Žádný|Nikdo|nemá/.test(msg), msg };
+    const msg = forceBirdAction(this.birdHost(), (this.state.birds ??= initBirds(this.project)), sp, what); return { ok: !/Žádn|Nikdo|nemá|Potřeba|zaneprázdn/.test(msg), msg };
   }
   /** náčiní v rukou (koště jako nástroj) – sdílí pekař i majitel auta */
   private equipAgent(x: AgentState, item: 'broom' | null) {

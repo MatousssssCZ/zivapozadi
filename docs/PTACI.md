@@ -36,9 +36,33 @@ Zapnutí vrstvy, celková hustota, nejvíc jedinců, posuvníky zastoupení druh
 - Červenec: rorýsi na obloze, holubi chodí, koňadra zpívá za soumraku. Květen za svítání: zpěv kosa a koňadry.
 - Výkon (Node, bez GPU, 1920 × 1080): krok simulace medián 0,56 ms / 95. percentil 1,3 ms; snímek s 0 / 11 / 28 ptáky 349 / 314 / 305 ms (medián) – ptáci výkon prakticky neovlivní (kolísání je dáno ostatním děním ve scéně).
 
+## Rozšíření (druhá etapa balíčku)
+Modul `src/core/birds/birdLife.ts`, kreslení v `birdRender.ts`.
+- **Hnízdění** – jedna fáze na celou relaci (`birds.nesting`: podle měsíce – březen a duben stavba, květen stavba nebo krmení, červen krmení nebo vyvedená mláďata, červenec vyvedená mláďata; nebo ručně). Hnízdní místa (`birds.nests`): vrabec škvíra / dutina / budka, koňadra dutina / budka, kos keř, holub krytá římsa, rorýs otvor pod střechou. Pták dostane úlohu, sbírá (stéblo – v keři nebo na zemi; hmyz – zobání na zemi nebo koňadra na větvi, i zavěšená zespodu), a teprve **se skutečně získaným nákladem** letí k hnízdu; rezervuje ho, zaleze (u otvoru se postupně ztratí), chvíli zůstane uvnitř, vyleze a odletí. Bez vhodného místa se nic nespustí.
+- **Vyvedené mládě** – menší, kratší ocas, načepýřené; sedí u krytu, při přiblížení rodiče s potravou žebrá (třese křídly, otevírá zobák), rodič ho nakrmí zobákem do zobáku. Dospělci mláďata nenosí; mládě odletí až s rodičem.
+- **Vrabec čimčará** na jaře u otvoru (zobák, pohyby ocasu a křídel).
+- **Rorýs** v létě občas opustí průlety a obloukem vlétne do označeného otvoru pod střechou (zmizí v něm).
+- **Pití** – mělká voda (`birds.waters`, louže kreslená ve scéně): pták dojde k okraji, ponoří zobák a nasává. **Zamrzlá louže** (výchozí v zimních měsících nebo ručně) pití vypne právě u ní a kreslí se jako led.
+- **Kos** – obrací list (zobák u okraje listu, list odletí stranou, kos nakloní hlavu k odkrytému místu a zobne; jen na ploše s podkladem listí) a trhá bobule (posed s plody: natáhne se, utrhne konkrétní plod – v kresbě ubude – a polkne; v zimě a na podzim častěji). Kos dává přednost listí, trávníku a hlíně před sněhem a dlažbou.
+- **Námluvy holubů** (březen–červen): samec nafoukne krk, ukloní se s rozevřeným ocasem a obchází partnerku; ta se dívá a asi ve 40 % odejde.
+- **Počasí** (`birds.weather`): slabý déšť zpřístupní kosovi vlhkou půdu (víc sestupů na trávník a hlínu); silný déšť a nárazový vítr = méně příletů a přeletů (40 %), méně ptáků a přednost krytým posedům.
+- **Kresba**: rozevřený ocas (dva pootočené vějíře – přistání, brzdění, námluvy), **zadní tříčtvrteční silueta** při odletu od kamery (trup zezadu, ocas k divákovi, zobák skrytý, oba kořeny křídel nad zády), u rorýse **zkrácené vzdálené křídlo** v náklonu zatáčky, mládě, náklad v zobáku (stéblo, hmyz, bobule), otočení koňadry kolem úchytu pod větví.
+- **Let**: oblouk při sestupu je pozvolné klouzání (ne strmý pád), rozjezd po odrazu i zpomalení před přistáním plynulé.
+- **Ptáci se na zemi nepřekrývají** (plynulé odsunutí podle velikosti druhů).
+- **Vypnutá vrstva** nemá stav ani vliv na scénu (nic se nekreslí).
+- **Další scény**: značky pro ptáky mají i **Horské městečko** (kaple, chalupy, lampy, smrk, sněhové pole, louže, hnízda vrabce, kosa, koňadry a rorýse, krmítko) a **Liberec – živý trh** (lampy, střechy stánků, římsy radnice, lavičky, vánoční strom, dlažba, louže, hnízda rorýse, holuba a vrabce). Zdroj: `scripts/birdMarkers.ts` (sdílí ho generátor scény; `npx tsx scripts/birdMarkers.ts` doplní jen pole `birds` do uložených demo projektů). Uložené kopie scén značky převezmou s vypnutou vrstvou.
+- **Ladění** v panelu Ptáci: hnízdo, pití, bobule, list, námluvy, rorýs do otvoru (vedle přílet, vyrušení, krmítko, zpěv, rorýsi).
+
+### Ověření druhé etapy
+- Čtyři situace z přejímky (ukázky): Zasněžená ulice v prosinci za soumraku (holubi na římsách, vrabci u keřů, koňadra u zásobníku, zamrzlá louže, žádný rorýs); Horské městečko v květnu za svítání (zpěv kosa a koňadry, vrabec čimčará, kos a vrabec nosí hmyz do hnízda, rorýs vlétl do otvoru, holubí námluvy); Liberec v červenci navečer (rorýsi v obloucích, holubi na dlažbě v jiné hloubce a tempu); Horské městečko v říjnu po slabém dešti s plochou listí a bobulemi (za 400 s obráceno 7 listů, kosi snědli všech 18 bobulí).
+- Mládě v červenci: rodič nasbíral hmyz, přiletěl, mládě žebralo, nakrmení zobák do zobáku.
+- Determinismus (stejný seed) a žádné dvojí obsazení posedu ve všech třech scénách (400 s); krmítka: poslední porce právě jednou, odebrání během příletu i po dosednutí bez chyby a bez zbylé rezervace; nulová hustota → prázdno.
+- Simulace běží v pevném kroku 60 Hz nezávisle na snímkové frekvenci náhledu a exportu, takže stav ptáků ve stejném čase je při 30 i 60 fps shodný.
+- Největší posun ptáka mezi snímky: 16 px (blízko kamery v Liberci, odpovídá rychlosti letu), na ulici 8 px.
+- `scripts/perf-check.ts`: s vypnutými ptáky Liberec beze změny; reference uložena znovu se zapnutými ptáky (Liberec má nově ptáky).
+
 ## Omezení
 - Projekt nemá mapu sněhu pro celou scénu – plochy země jsou označené ručně (sníh / dlažba); dostupnost potravy podle odklizení funguje jen v úsecích, které odklízí lopata.
 - Nejsou zvuky (zpěv je jen pohyb zobáku a postoj).
-- Hnízdění, vyvedená mláďata, pití z vody, obracení listí a sběr bobulí nejsou implementované (ulice v prosinci je nevyžaduje). Posedy keřů s bobulemi jsou označené, ale kos z nich zatím netrhá plody.
-- Zadní tříčtvrteční silueta při odletu od kamery a rozevřený tvar ocasu nejsou dokreslené; ocas se jen roztáhne.
-- Ostatní demo scény zatím nemají značky pro ptáky.
+- Všechna malovaná pozadí jsou zimní – jarní, letní a podzimní situace se ověřují přepnutím měsíce na zimních scénách; plochu listí v říjnovém testu je potřeba doplnit ručně (žádná scéna listí nemá). Pastelová kluziště a tramvajová ulice zatím značky pro ptáky nemají.
+- Pták v otvoru hnízda se zprůhlední (otvor není ořezový tvar); keř zakrývá ptáka jen několika plochami v barvě keře.

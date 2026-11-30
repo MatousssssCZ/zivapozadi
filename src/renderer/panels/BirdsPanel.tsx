@@ -81,6 +81,30 @@ export function BirdsProps({ p }: { p: ProjectFile }) {
         <div className="actions"><button onClick={() => setB('Přidání krmítka', (x) => { x.feeders = [...(x.feeders ?? []), { id: `krmitko${(x.feeders?.length ?? 0) + 1}`, type: 'domek', x: W / 2, y: H * 0.9, gy: H * 0.9, fill: 0.8 }]; }, true)}>＋ Krmítko</button>
           {(b.feeders?.length ?? 0) > 0 && <button onClick={() => store.set({ selection: { kind: 'path', id: 'birds:feeders' } })}>✎ Polohy</button>}</div>
       </Section>
+      <Section title={`Voda (${b.waters?.length ?? 0}) a hnízda (${b.nests?.length ?? 0})`}>
+        <Row label="Hnízdění v relaci" hint="Jedna fáze na celou relaci; auto = podle měsíce (březen–duben stavba, květen–červen krmení, červen–červenec vyvedená mláďata)"><Select value={b.nesting ?? 'auto'} options={[{ value: 'auto', label: 'podle měsíce' }, { value: 'off', label: 'vypnuto' }, { value: 'material', label: 'stavba (stébla)' }, { value: 'feeding', label: 'krmení mláďat' }, { value: 'fledged', label: 'vyvedená mláďata' }]} onChange={(v) => setB('Hnízdění', (x) => { x.nesting = v as BirdsConfig['nesting']; }, true)} /></Row>
+        <Row label="Počasí pro ptáky" hint="Slabý déšť zpřístupní kosovi vlhkou půdu; silný déšť a vítr = méně přeletů, víc ptáků pod krytem"><Select value={b.weather ?? 'clear'} options={[{ value: 'clear', label: 'jasno / bez srážek' }, { value: 'drizzle', label: 'slabý déšť' }, { value: 'rain', label: 'silný déšť' }, { value: 'wind', label: 'nárazový vítr' }]} onChange={(v) => setB('Počasí pro ptáky', (x) => { x.weather = v as BirdsConfig['weather']; })} /></Row>
+        {(b.waters ?? []).map((w) => (
+          <Row key={w.id} label={`💧 ${w.id}`}>
+            <label className="check" title="Zamrzlá louže – pití vypnuto (bez zaškrtnutí v zimě zamrzá automaticky)"><input type="checkbox" checked={w.frozen ?? ((b.month ?? 12) <= 2 || (b.month ?? 12) === 12)} onChange={(e) => setB('Zamrzlá louže', (x) => { x.waters = (x.waters ?? []).map((r) => (r.id === w.id ? { ...r, frozen: e.target.checked } : r)); })} />zamrzlá</label>
+            <NumField value={w.r ?? 0.35} min={0.1} max={2} step={0.05} onCommit={(v) => setB('Velikost louže', (x) => { x.waters = (x.waters ?? []).map((r) => (r.id === w.id ? { ...r, r: v } : r)); })} />
+            <button className="icon" title="Odebrat" onClick={() => setB('Odebrání vody', (x) => { x.waters = (x.waters ?? []).filter((r) => r.id !== w.id); }, true)}>✕</button>
+          </Row>
+        ))}
+        {(b.nests ?? []).map((n) => (
+          <Row key={n.id} label={`🪺 ${n.id}`}>
+            <Select value={n.sp} options={SPECIES.map((s) => ({ value: s, label: SPECIES_LABEL[s] }))} onChange={(v) => setB('Druh u hnízda', (x) => { x.nests = (x.nests ?? []).map((r) => (r.id === n.id ? { ...r, sp: v as SpeciesId } : r)); }, true)} />
+            <Select value={n.kind} options={[{ value: 'crevice', label: 'škvíra' }, { value: 'cavity', label: 'dutina' }, { value: 'box', label: 'budka' }, { value: 'bush', label: 'keř' }, { value: 'ledge', label: 'krytá římsa' }, { value: 'roofhole', label: 'otvor pod střechou' }]} onChange={(v) => setB('Typ hnízda', (x) => { x.nests = (x.nests ?? []).map((r) => (r.id === n.id ? { ...r, kind: v as typeof n.kind } : r)); }, true)} />
+            <button className="icon" title="Odebrat" onClick={() => setB('Odebrání hnízda', (x) => { x.nests = (x.nests ?? []).filter((r) => r.id !== n.id); }, true)}>✕</button>
+          </Row>
+        ))}
+        <div className="actions">
+          <button onClick={() => setB('Přidání vody', (x) => { x.waters = [...(x.waters ?? []), { id: `voda${(x.waters?.length ?? 0) + 1}`, x: W / 2, y: H * 0.85, r: 0.35 }]; }, true)}>＋ Louže</button>
+          <button onClick={() => setB('Přidání hnízda', (x) => { x.nests = [...(x.nests ?? []), { id: `hnizdo${(x.nests?.length ?? 0) + 1}`, x: W / 2, y: H * 0.4, gy: H * 0.5, sp: 'sparrow', kind: 'crevice' }]; }, true)}>＋ Hnízdo</button>
+          {(b.waters?.length ?? 0) > 0 && <button onClick={() => store.set({ selection: { kind: 'path', id: 'birds:waters' } })}>✎ Voda</button>}
+          {(b.nests?.length ?? 0) > 0 && <button onClick={() => store.set({ selection: { kind: 'path', id: 'birds:nests' } })}>✎ Hnízda</button>}
+        </div>
+      </Section>
       <Section title="Ladění – vynutit akci">
         <div className="actions">
           <button onClick={() => simAct((s) => s.birdNow('spawn'))}>Přílet skupiny</button>
@@ -88,6 +112,12 @@ export function BirdsProps({ p }: { p: ProjectFile }) {
           <button onClick={() => simAct((s) => s.birdNow('feeder'))}>Ke krmítku</button>
           <button onClick={() => simAct((s) => s.birdNow('song'))}>Zpěv</button>
           <button onClick={() => simAct((s) => s.birdNow('swifts'))}>Rorýsi</button>
+          <button onClick={() => simAct((s) => s.birdNow('nest'))}>Hnízdo</button>
+          <button onClick={() => simAct((s) => s.birdNow('drink'))}>Pití</button>
+          <button onClick={() => simAct((s) => s.birdNow('berry'))}>Bobule</button>
+          <button onClick={() => simAct((s) => s.birdNow('leaf'))}>List</button>
+          <button onClick={() => simAct((s) => s.birdNow('court'))}>Námluvy</button>
+          <button onClick={() => simAct((s) => s.birdNow('hole'))}>Rorýs do otvoru</button>
         </div>
         <div className="muted small">V běžném přehrávání mohou celé minuty projít bez mimořádné události.</div>
       </Section>

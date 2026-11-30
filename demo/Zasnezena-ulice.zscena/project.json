@@ -3,8 +3,8 @@
   "formatVersion": 1,
   "meta": {
     "name": "Zasněžená ulice – modrý podvečer",
-    "createdAt": "2026-11-30T19:24:33.165Z",
-    "modifiedAt": "2026-11-30T19:24:33.315Z",
+    "createdAt": "2026-11-30T20:06:10.659Z",
+    "modifiedAt": "2026-11-30T20:06:11.078Z",
     "appVersion": "0.1.0"
   },
   "seed": 8417,
@@ -3169,6 +3169,56 @@
       {
         "x": 0,
         "y": 120
+      }
+    ],
+    "waters": [
+      {
+        "id": "louze",
+        "x": 900,
+        "y": 1000,
+        "r": 0.45
+      }
+    ],
+    "nests": [
+      {
+        "id": "n_vrabec",
+        "x": 1352,
+        "y": 118,
+        "gy": 548,
+        "sp": "sparrow",
+        "kind": "crevice"
+      },
+      {
+        "id": "n_konadra",
+        "x": 1818,
+        "y": 845,
+        "gy": 1060,
+        "sp": "great_tit",
+        "kind": "box"
+      },
+      {
+        "id": "n_kos",
+        "x": 1872,
+        "y": 512,
+        "gy": 530,
+        "sp": "blackbird",
+        "kind": "bush"
+      },
+      {
+        "id": "n_holub",
+        "x": 1000,
+        "y": 150,
+        "gy": 548,
+        "sp": "pigeon",
+        "kind": "ledge"
+      },
+      {
+        "id": "n_rorys",
+        "x": 640,
+        "y": 96,
+        "gy": 548,
+        "sp": "swift",
+        "kind": "roofhole"
       }
     ],
     "feeders": [

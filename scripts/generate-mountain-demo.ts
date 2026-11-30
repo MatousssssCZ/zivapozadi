@@ -6,6 +6,7 @@
  * Spuštění: npx tsx scripts/generate-mountain-demo.ts [cílová složka]
  */
 import path from 'node:path';
+import { MOUNTAIN_BIRDS } from './birdMarkers';
 import { promises as fs } from 'node:fs';
 import { createEmptyProject } from '../src/core/model/defaults';
 import type { ProjectFile, NavNode, NavEdge, CharacterInstance, AssetEntry, SceneObject } from '../src/core/model/types';
@@ -128,6 +129,7 @@ export async function generateMountain(dir: string): Promise<ProjectFile> {
   // traktor s radlicí po silnici (osa podle obou okrajů silnice; začátek i konec mimo obraz)
   p.plow = { path: V([[-320, 968], [300, 965], [800, 960], [1200, 951], [1600, 936], [1950, 918], [2260, 902]]), firstDelay: [60, 120], interval: [240, 420], traversal: [25, 40], bandW: 2.6, enabled: true, driverId: 'ch_traktorista' };
   p.crowd = { walkersN: 6, dogs: 2, walkSpeed: 0.95 };
+  p.birds = structuredClone(MOUNTAIN_BIRDS);
   p.export = { ...p.export, durationSec: 60, chunkSec: 20 };
   await saveProject(dir, p);
   return p;

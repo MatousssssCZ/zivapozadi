@@ -83,8 +83,10 @@ export function sceneActivities(p: ProjectFile): SceneActivity[] {
       ...b.grounds.map((g) => ({ pts: g.poly, closed: true, label: `země: ${g.surface === 'snow' ? 'sníh' : g.surface === 'paving' ? 'dlažba' : g.surface === 'lawn' ? 'trávník' : g.surface === 'soil' ? 'hlína' : 'listí'}` })),
       ...(b.sky ? [{ pts: b.sky, closed: true, label: 'obloha (rorýsi)' }] : []),
       ...(b.feeders?.length ? [{ pts: b.feeders.map((f) => ({ x: f.x, y: f.y })), closed: false, dots: true, label: 'krmítka' }] : []),
+      ...(b.waters?.length ? [{ pts: b.waters.map((w) => ({ x: w.x, y: w.y })), closed: false, dots: true, label: 'voda' }] : []),
+      ...(b.nests?.length ? [{ pts: b.nests.map((n) => ({ x: n.x, y: n.y })), closed: false, dots: true, label: 'hnízda' }] : []),
     ];
-    out.push({ id: 'birds', kind: 'birds', icon: '🐦', name: `Ptáci${b.enabled === false ? ' (vypnuto)' : ''}`, desc: 'Holub, vrabec, kos, sýkora koňadra a rorýs: přílety skupin, hledání potravy na zemi, posedy, krmítka, zpěv za svítání a soumraku, reakce na lidi, psy, kočky a auta. Výskyt podle měsíce a denní doby.', zones, color: '#ffb84d', paths: ['birds:perches', 'birds:feeders', 'birds:sky', ...b.grounds.map((g) => `birds:ground:${g.id}`)] });
+    out.push({ id: 'birds', kind: 'birds', icon: '🐦', name: `Ptáci${b.enabled === false ? ' (vypnuto)' : ''}`, desc: 'Holub, vrabec, kos, sýkora koňadra a rorýs: přílety skupin, hledání potravy na zemi, posedy, krmítka, zpěv za svítání a soumraku, reakce na lidi, psy, kočky a auta. Výskyt podle měsíce a denní doby.', zones, color: '#ffb84d', paths: ['birds:perches', 'birds:feeders', 'birds:waters', 'birds:nests', 'birds:sky', ...b.grounds.map((g) => `birds:ground:${g.id}`)] });
   }
   if (p.bakery) out.push({ id: 'bakery', kind: 'bakery', icon: '🥐', name: 'Pekař', desc: 'Pekař vynáší pečivo, obsluhuje a zavírá dveře pekařství.', zones: [], color: '#fc8' });
   return out;

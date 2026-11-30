@@ -34,6 +34,8 @@ export function editPaths(p: ProjectFile): EditPath[] {
     out.push({ id: 'birds:perches', label: 'Posedy ptáků', icon: '🐦', color: '#ffb84d', round: 0, offscreenEnds: false, style: 'points', fixed: true, hint: 'Body, kde ptáci sedí (parapet, římsa, střecha, větev, keř, plot, lampa). Tažením se posune i bod země pod posedem. Druh, kapacitu a krytí upravíte v panelu Činnosti → Ptáci.' });
     b.grounds.forEach((g) => out.push({ id: `birds:ground:${g.id}`, label: `Země pro ptáky (${g.id})`, icon: '🌾', color: '#9ccf6a', round: 0, offscreenEnds: false, style: 'poly', fixed: true, hint: 'Plocha, kde ptáci hledají potravu; podklad a potravu nastavíte v panelu Ptáci.' }));
     if (b.sky) out.push({ id: 'birds:sky', label: 'Obloha (rorýsi)', icon: '☁', color: '#7fb6ff', round: 0, offscreenEnds: false, style: 'poly', fixed: true, hint: 'Prostor průletů rorýsů nad střechami.' });
+    if (b.waters?.length) out.push({ id: 'birds:waters', label: 'Voda pro ptáky', icon: '💧', color: '#6fb4e8', round: 0, offscreenEnds: false, style: 'points', fixed: true, hint: 'Mělká voda (louže, okraj kašny) – bod na zemi. Zamrzlá louže pití vypne.' });
+    if (b.nests?.length) out.push({ id: 'birds:nests', label: 'Hnízdní místa', icon: '🪺', color: '#c792ea', round: 0, offscreenEnds: false, style: 'points', fixed: true, hint: 'Škvíra, dutina, budka, keř, římsa nebo otvor pod střechou; tažením se posune i bod země pod ním.' });
     if (b.feeders?.length) out.push({ id: 'birds:feeders', label: 'Krmítka', icon: '🏠', color: '#e08a5a', round: 0, offscreenEnds: false, style: 'points', fixed: true, hint: 'Úchyt krmítka (u zavěšeného bod na větvi, u domku pata sloupku).' });
   }
   if (p.sled) out.push({ id: 'sled', label: 'Dráha saní', icon: '🛷', color: '#c9a0ff', round: 0, offscreenEnds: true, hint: 'Rodič táhne sáně od bodu 1 k poslednímu.' });
@@ -49,6 +51,8 @@ export function pathPts(p: ProjectFile, id: string): Vec2[] | undefined {
   if (id === 'birds:perches') return p.birds?.perches;
   if (id === 'birds:feeders') return p.birds?.feeders;
   if (id === 'birds:sky') return p.birds?.sky;
+  if (id === 'birds:waters') return p.birds?.waters;
+  if (id === 'birds:nests') return p.birds?.nests;
   if (id.startsWith('birds:ground:')) return p.birds?.grounds.find((g) => g.id === id.slice(13))?.poly;
   const m = /^ep:(.+):([^:]+)$/.exec(id);
   if (m) return p.episodes?.find((e) => e.id === m[1])?.paths?.[m[2]];
