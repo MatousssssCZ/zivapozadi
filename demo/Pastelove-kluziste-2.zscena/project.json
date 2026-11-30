@@ -7904,5 +7904,409 @@
     "enabled": true,
     "meanIntervalSec": 300,
     "minGapSec": 180
+  },
+  "birds": {
+    "enabled": true,
+    "density": 1,
+    "max": 14,
+    "month": 12,
+    "daytime": "day",
+    "groupSize": 1,
+    "flyby": 1,
+    "species": {
+      "pigeon": 70,
+      "sparrow": 70,
+      "blackbird": 35,
+      "great_tit": 55,
+      "swift": 50
+    },
+    "perches": [
+      {
+        "id": "komin0",
+        "x": 53,
+        "y": 287,
+        "gy": 727,
+        "kind": "roof",
+        "cap": 2
+      },
+      {
+        "id": "komin1",
+        "x": 240,
+        "y": 273,
+        "gy": 727,
+        "kind": "roof",
+        "cap": 2
+      },
+      {
+        "id": "komin2",
+        "x": 420,
+        "y": 273,
+        "gy": 727,
+        "kind": "roof",
+        "cap": 2
+      },
+      {
+        "id": "komin3",
+        "x": 593,
+        "y": 307,
+        "gy": 727,
+        "kind": "roof",
+        "cap": 2
+      },
+      {
+        "id": "komin4",
+        "x": 1193,
+        "y": 320,
+        "gy": 727,
+        "kind": "roof",
+        "cap": 2
+      },
+      {
+        "id": "komin5",
+        "x": 1391,
+        "y": 293,
+        "gy": 727,
+        "kind": "roof",
+        "cap": 2
+      },
+      {
+        "id": "komin6",
+        "x": 1524,
+        "y": 287,
+        "gy": 727,
+        "kind": "roof",
+        "cap": 2
+      },
+      {
+        "id": "stit_l",
+        "x": 340,
+        "y": 327,
+        "gy": 727,
+        "kind": "roof",
+        "cap": 1
+      },
+      {
+        "id": "stit_p1",
+        "x": 1287,
+        "y": 320,
+        "gy": 727,
+        "kind": "roof",
+        "cap": 1
+      },
+      {
+        "id": "stit_p2",
+        "x": 1560,
+        "y": 320,
+        "gy": 727,
+        "kind": "roof",
+        "cap": 1
+      },
+      {
+        "id": "balkon",
+        "x": 1660,
+        "y": 353,
+        "gy": 727,
+        "kind": "ledge",
+        "cap": 3,
+        "covered": true
+      },
+      {
+        "id": "truhlik1",
+        "x": 253,
+        "y": 607,
+        "gy": 727,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "truhlik2",
+        "x": 473,
+        "y": 580,
+        "gy": 727,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "truhlik3",
+        "x": 1200,
+        "y": 607,
+        "gy": 727,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "truhlik4",
+        "x": 1433,
+        "y": 593,
+        "gy": 727,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "lampa1",
+        "x": 330,
+        "y": 603,
+        "gy": 745,
+        "kind": "lamp",
+        "cap": 1
+      },
+      {
+        "id": "lampa2",
+        "x": 700,
+        "y": 603,
+        "gy": 743,
+        "kind": "lamp",
+        "cap": 1
+      },
+      {
+        "id": "lampa3",
+        "x": 1235,
+        "y": 603,
+        "gy": 743,
+        "kind": "lamp",
+        "cap": 1
+      },
+      {
+        "id": "lampa4",
+        "x": 1560,
+        "y": 606,
+        "gy": 747,
+        "kind": "lamp",
+        "cap": 1
+      },
+      {
+        "id": "strom_l1",
+        "x": 80,
+        "y": 160,
+        "gy": 720,
+        "kind": "branch",
+        "cap": 1
+      },
+      {
+        "id": "strom_l2",
+        "x": 200,
+        "y": 213,
+        "gy": 720,
+        "kind": "branch",
+        "cap": 1
+      },
+      {
+        "id": "strom_l3",
+        "x": 120,
+        "y": 307,
+        "gy": 720,
+        "kind": "branch",
+        "cap": 1
+      },
+      {
+        "id": "strom_p1",
+        "x": 1733,
+        "y": 200,
+        "gy": 720,
+        "kind": "branch",
+        "cap": 1
+      },
+      {
+        "id": "strom_p2",
+        "x": 1840,
+        "y": 160,
+        "gy": 720,
+        "kind": "branch",
+        "cap": 1
+      },
+      {
+        "id": "strom_p3",
+        "x": 1680,
+        "y": 307,
+        "gy": 720,
+        "kind": "branch",
+        "cap": 1
+      },
+      {
+        "id": "vanocni1",
+        "x": 907,
+        "y": 440,
+        "gy": 723,
+        "kind": "branch",
+        "cap": 1
+      },
+      {
+        "id": "vanocni2",
+        "x": 1013,
+        "y": 400,
+        "gy": 723,
+        "kind": "branch",
+        "cap": 1
+      },
+      {
+        "id": "vanocni3",
+        "x": 933,
+        "y": 333,
+        "gy": 723,
+        "kind": "branch",
+        "cap": 1
+      },
+      {
+        "id": "kerik1",
+        "x": 360,
+        "y": 707,
+        "gy": 727,
+        "kind": "hedge",
+        "cap": 3
+      },
+      {
+        "id": "kerik2",
+        "x": 1467,
+        "y": 707,
+        "gy": 727,
+        "kind": "hedge",
+        "cap": 3
+      },
+      {
+        "id": "smrcek",
+        "x": 1633,
+        "y": 667,
+        "gy": 727,
+        "kind": "hedge",
+        "cap": 2,
+        "fruit": 0.5
+      },
+      {
+        "id": "stanek",
+        "x": 1787,
+        "y": 613,
+        "gy": 801,
+        "kind": "roof",
+        "cap": 2
+      },
+      {
+        "id": "lavicka",
+        "x": 40,
+        "y": 733,
+        "gy": 765,
+        "kind": "fence",
+        "cap": 2
+      },
+      {
+        "id": "kos",
+        "x": 1660,
+        "y": 763,
+        "gy": 807,
+        "kind": "fence",
+        "cap": 1
+      }
+    ],
+    "grounds": [
+      {
+        "id": "g_nameski",
+        "poly": [
+          {
+            "x": 0,
+            "y": 705
+          },
+          {
+            "x": 1690,
+            "y": 705
+          },
+          {
+            "x": 1690,
+            "y": 765
+          },
+          {
+            "x": 0,
+            "y": 765
+          }
+        ],
+        "surface": "paving",
+        "food": 0.35
+      },
+      {
+        "id": "g_val",
+        "poly": [
+          {
+            "x": 60,
+            "y": 1015
+          },
+          {
+            "x": 1860,
+            "y": 1015
+          },
+          {
+            "x": 1860,
+            "y": 1072
+          },
+          {
+            "x": 60,
+            "y": 1072
+          }
+        ],
+        "surface": "snow",
+        "food": 0.1
+      }
+    ],
+    "sky": [
+      {
+        "x": 260,
+        "y": 0
+      },
+      {
+        "x": 1600,
+        "y": 0
+      },
+      {
+        "x": 1600,
+        "y": 200
+      },
+      {
+        "x": 260,
+        "y": 200
+      }
+    ],
+    "nests": [
+      {
+        "id": "n_vrabec",
+        "x": 1287,
+        "y": 347,
+        "gy": 727,
+        "sp": "sparrow",
+        "kind": "crevice"
+      },
+      {
+        "id": "n_rorys",
+        "x": 340,
+        "y": 360,
+        "gy": 727,
+        "sp": "swift",
+        "kind": "roofhole"
+      },
+      {
+        "id": "n_konadra",
+        "x": 1773,
+        "y": 440,
+        "gy": 720,
+        "sp": "great_tit",
+        "kind": "box"
+      },
+      {
+        "id": "n_kos",
+        "x": 1633,
+        "y": 667,
+        "gy": 727,
+        "sp": "blackbird",
+        "kind": "bush"
+      }
+    ],
+    "feeders": [
+      {
+        "id": "domek",
+        "type": "domek",
+        "x": 150,
+        "y": 1040,
+        "gy": 1040,
+        "fill": 0.7,
+        "food": "mix",
+        "seedArea": "g_val"
+      }
+    ]
   }
 }

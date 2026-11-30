@@ -64,5 +64,6 @@ Modul `src/core/birds/birdLife.ts`, kreslení v `birdRender.ts`.
 ## Omezení
 - Projekt nemá mapu sněhu pro celou scénu – plochy země jsou označené ručně (sníh / dlažba); dostupnost potravy podle odklizení funguje jen v úsecích, které odklízí lopata.
 - Nejsou zvuky (zpěv je jen pohyb zobáku a postoj).
-- Všechna malovaná pozadí jsou zimní – jarní, letní a podzimní situace se ověřují přepnutím měsíce na zimních scénách; plochu listí v říjnovém testu je potřeba doplnit ručně (žádná scéna listí nemá). Pastelová kluziště a tramvajová ulice zatím značky pro ptáky nemají.
+- **Pastelová kluziště** (1, 2, 3 – stejné pozadí) mají také značky: komíny, štíty, balkon, truhlíky nad dveřmi, lampy, holé stromy, vánoční strom, keříky (smrček s bobulemi), stánek, lavička, koš; ušlapaný sníh mezi domy a ledem a sněhový val vpředu (led je jen pro bruslaře), obloha nad střechami, hnízda (vrabec, rorýs, koňadra, kos) a domek-krmítko u lavičky. Determinismus a obsazenost ověřeny (400 s).
+- Všechna malovaná pozadí jsou zimní – jarní, letní a podzimní situace se ověřují přepnutím měsíce na zimních scénách; plochu listí v říjnovém testu je potřeba doplnit ručně (žádná scéna listí nemá). Tramvajová ulice zatím značky pro ptáky nemá.
 - Pták v otvoru hnízda se zprůhlední (otvor není ořezový tvar); keř zakrývá ptáka jen několika plochami v barvě keře.

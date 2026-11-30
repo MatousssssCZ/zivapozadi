@@ -7,6 +7,7 @@
  * Spuštění: npx tsx scripts/generate-pastel-demo.ts [cílová složka]
  */
 import path from 'node:path';
+import { PASTEL_BIRDS } from './birdMarkers';
 import { promises as fs } from 'node:fs';
 import { createEmptyProject } from '../src/core/model/defaults';
 import type { ProjectFile, SceneObject, NavNode, NavEdge, CharacterInstance, AssetEntry, InteractionPoint } from '../src/core/model/types';
@@ -262,6 +263,7 @@ export async function generatePastel(dir: string): Promise<ProjectFile> {
   p.falls = { enabled: true, meanIntervalSec: 300, minGapSec: 180 }; // výjimečné uklouznutí chodce
   p.export = { ...p.export, durationSec: 60, chunkSec: 20 };
   await saveProject(dir, p);
+  p.birds = structuredClone(PASTEL_BIRDS);
   return p;
 }
 

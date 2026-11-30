@@ -62,10 +62,44 @@ export const LIBEREC_BIRDS: BirdsConfig = {
   feeders: [],
 };
 
+/**
+ * Pastelová kluziště (1, 2, 3 – stejné pozadí): řada domů s komíny a štíty, holé stromy vlevo a vpravo,
+ * vánoční strom, lampy, stánek, lavička, koš; ušlapaný sníh mezi domy a ledem, sněhový val vpředu.
+ * Led je jen pro bruslaře (ptáci na něm nepřistávají). y země posedů těsně před patou objektu.
+ */
+export const PASTEL_BIRDS: BirdsConfig = {
+  enabled: true, density: 1, max: 14, month: 12, daytime: 'day', groupSize: 1, flyby: 1,
+  species: { pigeon: 70, sparrow: 70, blackbird: 35, great_tit: 55, swift: 50 },
+  perches: [
+    ...[[53, 287], [240, 273], [420, 273], [593, 307], [1193, 320], [1391, 293], [1524, 287]].map(([x, y], i) => L(`komin${i}`, x, y, 727, 'roof', 2)),
+    L('stit_l', 340, 327, 727, 'roof'), L('stit_p1', 1287, 320, 727, 'roof'), L('stit_p2', 1560, 320, 727, 'roof'),
+    L('balkon', 1660, 353, 727, 'ledge', 3, { covered: true }),
+    L('truhlik1', 253, 607, 727, 'ledge', 2), L('truhlik2', 473, 580, 727, 'ledge', 2), L('truhlik3', 1200, 607, 727, 'ledge', 2), L('truhlik4', 1433, 593, 727, 'ledge', 2),
+    L('lampa1', 330, 603, 745, 'lamp'), L('lampa2', 700, 603, 743, 'lamp'), L('lampa3', 1235, 603, 743, 'lamp'), L('lampa4', 1560, 606, 747, 'lamp'),
+    L('strom_l1', 80, 160, 720, 'branch'), L('strom_l2', 200, 213, 720, 'branch'), L('strom_l3', 120, 307, 720, 'branch'),
+    L('strom_p1', 1733, 200, 720, 'branch'), L('strom_p2', 1840, 160, 720, 'branch'), L('strom_p3', 1680, 307, 720, 'branch'),
+    L('vanocni1', 907, 440, 723, 'branch'), L('vanocni2', 1013, 400, 723, 'branch'), L('vanocni3', 933, 333, 723, 'branch'),
+    L('kerik1', 360, 707, 727, 'hedge', 3), L('kerik2', 1467, 707, 727, 'hedge', 3), L('smrcek', 1633, 667, 727, 'hedge', 2, { fruit: 0.5 }),
+    L('stanek', 1787, 613, 801, 'roof', 2), L('lavicka', 40, 733, 765, 'fence', 2), L('kos', 1660, 763, 807, 'fence'),
+  ],
+  grounds: [
+    { id: 'g_nameski', poly: R(0, 705, 1690, 765), surface: 'paving', food: 0.35 },
+    { id: 'g_val', poly: R(60, 1015, 1860, 1072), surface: 'snow', food: 0.1 },
+  ],
+  sky: R(260, 0, 1600, 200),
+  nests: [
+    { id: 'n_vrabec', x: 1287, y: 347, gy: 727, sp: 'sparrow', kind: 'crevice' },
+    { id: 'n_rorys', x: 340, y: 360, gy: 727, sp: 'swift', kind: 'roofhole' },
+    { id: 'n_konadra', x: 1773, y: 440, gy: 720, sp: 'great_tit', kind: 'box' },
+    { id: 'n_kos', x: 1633, y: 667, gy: 727, sp: 'blackbird', kind: 'bush' },
+  ],
+  feeders: [{ id: 'domek', type: 'domek', x: 150, y: 1040, gy: 1040, fill: 0.7, food: 'mix', seedArea: 'g_val' }],
+};
+
 // doplnění do uložených demo projektů (jen pole birds)
 if (process.argv[1]?.endsWith('birdMarkers.ts')) {
   const fs = await import('node:fs/promises');
-  for (const [dir, cfg] of [['demo/Horske-mestecko.zscena', MOUNTAIN_BIRDS], ['demo/Liberec-zivy-trh.zscena', LIBEREC_BIRDS]] as const) {
+  for (const [dir, cfg] of [['demo/Horske-mestecko.zscena', MOUNTAIN_BIRDS], ['demo/Liberec-zivy-trh.zscena', LIBEREC_BIRDS], ['demo/Pastelove-kluziste.zscena', PASTEL_BIRDS], ['demo/Pastelove-kluziste-2.zscena', PASTEL_BIRDS], ['demo/Pastelove-kluziste-3.zscena', PASTEL_BIRDS]] as const) {
     const f = `${dir}/project.json`, p = JSON.parse(await fs.readFile(f, 'utf8'));
     p.birds = cfg; await fs.writeFile(f, JSON.stringify(p, null, 2));
     console.log('ptáci doplněni:', dir);
