@@ -357,6 +357,8 @@ export interface ProjectFile {
   street?: import('../sim/street').StreetConfig;
   /** Traktor s radlicí: občasný průjezd po silnici, odhrnutý pás a val na bližší krajnici. */
   plow?: import('../sim/plow').PlowConfig;
+  /** Ptáci (holub, vrabec, kos, koňadra, rorýs): značky posedů, plochy země, obloha, krmítka, hustota a druhy. */
+  birds?: import('../birds/birds').BirdsConfig;
   sled?: {
     path: Vec2[]; parentId: string; firstDelay?: number;
     /** dítě na saních (postava s routine „rider“) – pak se kreslí vektorové saně a jezdec z kostry; jinak malovaný sprite */

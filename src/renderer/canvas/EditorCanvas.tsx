@@ -221,7 +221,7 @@ export function EditorCanvas() {
         pt.offset = { x: round(pt.offset.x + (o.flipX ? -dx : dx) / o.scale), y: round(pt.offset.y + dy / o.scale) };
       }); break;
       case 'node': store.live((p) => { const n = p.nav.nodes.find((x) => x.id === h.id); if (n) { n.x = Math.round(n.x + dx); n.y = Math.round(n.y + dy); } }); break;
-      case 'vertex': if (h.owner === 'path') { store.live((p) => mutatePath(p, h.id, (arr) => { arr[h.index] = { x: Math.round(m.x), y: Math.round(m.y) }; })); break; } store.live((p) => { const arr = h.owner === 'area' ? p.areas.find((x) => x.id === h.id)?.polygon : p.zones.find((x) => x.id === h.id)?.bounds; if (arr) arr[h.index] = { x: Math.round(m.x), y: Math.round(m.y) }; }); break;
+      case 'vertex': if (h.owner === 'path') { store.live((p) => mutatePath(p, h.id, (arr) => { const o = arr[h.index] as Vec2 & { gy?: number }, nx = Math.round(m.x), ny = Math.round(m.y); if (o.gy !== undefined) o.gy += ny - o.y; o.x = nx; o.y = ny; })); break; } store.live((p) => { const arr = h.owner === 'area' ? p.areas.find((x) => x.id === h.id)?.polygon : p.zones.find((x) => x.id === h.id)?.bounds; if (arr) arr[h.index] = { x: Math.round(m.x), y: Math.round(m.y) }; }); break;
       case 'area': store.live((p) => { const a = p.areas.find((x) => x.id === h.id); if (a) a.polygon = a.polygon.map((q) => ({ x: q.x + dx, y: q.y + dy })); }); break;
       case 'zone': store.live((p) => { const z = p.zones.find((x) => x.id === h.id); if (z) z.bounds = z.bounds.map((q) => ({ x: q.x + dx, y: q.y + dy })); }); break;
       case 'character': store.live((p) => {

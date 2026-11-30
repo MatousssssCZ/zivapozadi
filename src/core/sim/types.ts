@@ -199,6 +199,7 @@ export interface SimState {
   doorPasses?: number[];
   /** Psi a kočky (samostatné entity). */
   animals?: AnimalState[];
+  /** ptáci (birds.ts) */ birds?: import('../birds/birds').BirdsState;
   /** Pára a kouř (omezený pool, vypuštěné částice zůstávají ve světě). */
   particles?: Particle[];
   /** Cooldowny míst (prohlížení…): klíč → čas, odkdy je místo znovu volné. */

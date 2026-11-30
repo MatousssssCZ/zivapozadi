@@ -1,0 +1,144 @@
+[
+  {
+    "id": "pigeon",
+    "name": "Holub městský",
+    "referenceLengthCm": 33,
+    "gait": "walk",
+    "groupSize": [
+      2,
+      6
+    ],
+    "anchors": [
+      "paving",
+      "ledge",
+      "roof"
+    ],
+    "food": [
+      "seed"
+    ],
+    "seasonWeight": {
+      "winter": 0.9,
+      "spring": 1,
+      "summer": 1,
+      "autumn": 0.9
+    },
+    "models": [
+      "models/pigeon_blue.svg",
+      "models/pigeon_rust.svg"
+    ]
+  },
+  {
+    "id": "sparrow",
+    "name": "Vrabec domácí",
+    "referenceLengthCm": 15,
+    "gait": "hop",
+    "groupSize": [
+      3,
+      7
+    ],
+    "anchors": [
+      "paving",
+      "hedge",
+      "branch",
+      "ledge"
+    ],
+    "food": [
+      "seed",
+      "insect"
+    ],
+    "seasonWeight": {
+      "winter": 0.85,
+      "spring": 1,
+      "summer": 1,
+      "autumn": 0.95
+    },
+    "models": [
+      "models/sparrow_male.svg",
+      "models/sparrow_female.svg"
+    ]
+  },
+  {
+    "id": "blackbird",
+    "name": "Kos černý",
+    "referenceLengthCm": 25,
+    "gait": "hop_run",
+    "groupSize": [
+      1,
+      2
+    ],
+    "anchors": [
+      "soil",
+      "lawn",
+      "hedge",
+      "branch",
+      "roof"
+    ],
+    "food": [
+      "invertebrate",
+      "fruit"
+    ],
+    "seasonWeight": {
+      "winter": 0.7,
+      "spring": 1,
+      "summer": 0.85,
+      "autumn": 0.9
+    },
+    "models": [
+      "models/blackbird_male.svg",
+      "models/blackbird_female.svg"
+    ]
+  },
+  {
+    "id": "great_tit",
+    "name": "Sýkora koňadra",
+    "referenceLengthCm": 14,
+    "gait": "hop_climb",
+    "groupSize": [
+      1,
+      3
+    ],
+    "anchors": [
+      "branch",
+      "feeder",
+      "hedge"
+    ],
+    "food": [
+      "insect",
+      "seed"
+    ],
+    "seasonWeight": {
+      "winter": 1,
+      "spring": 1,
+      "summer": 0.8,
+      "autumn": 0.9
+    },
+    "models": [
+      "models/great_tit_adult.svg"
+    ]
+  },
+  {
+    "id": "swift",
+    "name": "Rorýs obecný",
+    "referenceLengthCm": 17,
+    "gait": "aerial",
+    "groupSize": [
+      2,
+      5
+    ],
+    "anchors": [
+      "open_sky"
+    ],
+    "food": [
+      "air_insect"
+    ],
+    "seasonWeight": {
+      "winter": 0,
+      "spring": 1,
+      "summer": 1,
+      "autumn": 0
+    },
+    "models": [
+      "models/swift_adult.svg"
+    ]
+  }
+]

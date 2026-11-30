@@ -346,7 +346,7 @@ export function HillProps({ p }: { p: ProjectFile }) {
 
 /** Upravitelná trasa (traktor, stopa běžkařů, sáně, kočárek): body v obraze; rohy se zaoblí podle simulace. */
 function PathProps({ p, id }: { p: ProjectFile; id: string }) {
-  const ep = editPaths(p).find((x) => x.id === id) ?? { label: 'Trasa', hint: '', offscreenEnds: false, round: 0 };
+  const ep = editPaths(p).find((x) => x.id === id) ?? { label: 'Trasa', hint: '', offscreenEnds: false, round: 0, fixed: false };
   const pts = pathPts(p, id) ?? [], W = p.scene.width;
   const offL = pts.length > 0 && (pts[0].x < 0 || pts[0].x > W), offR = pts.length > 0 && (pts[pts.length - 1].x > W || pts[pts.length - 1].x < 0);
   const mut = (label: string, fn: (a: typeof pts) => void) => upd(label, (d) => mutatePath(d, id, fn));
@@ -357,13 +357,13 @@ function PathProps({ p, id }: { p: ProjectFile; id: string }) {
         <Row key={i} label={`Bod ${i + 1}`}>
           <NumField value={q.x} onCommit={(v) => mut(`${ep.label}: bod`, (a) => { a[i] = { ...a[i], x: Math.round(v) }; })} />
           <NumField value={q.y} onCommit={(v) => mut(`${ep.label}: bod`, (a) => { a[i] = { ...a[i], y: Math.round(v) }; })} />
-          {i < pts.length - 1 && <button className="icon" title="Vložit bod za tento" onClick={() => mut(`${ep.label}: přidání bodu`, (a) => { const u = a[i], w = a[i + 1]; a.splice(i + 1, 0, { x: Math.round((u.x + w.x) / 2), y: Math.round((u.y + w.y) / 2) }); })}>＋</button>}
-          {pts.length > 2 && <button className="icon" title="Smazat bod" onClick={() => mut(`${ep.label}: smazání bodu`, (a) => { a.splice(i, 1); })}>✕</button>}
+          {!ep.fixed && i < pts.length - 1 && <button className="icon" title="Vložit bod za tento" onClick={() => mut(`${ep.label}: přidání bodu`, (a) => { const u = a[i], w = a[i + 1]; a.splice(i + 1, 0, { x: Math.round((u.x + w.x) / 2), y: Math.round((u.y + w.y) / 2) }); })}>＋</button>}
+          {!ep.fixed && pts.length > 2 && <button className="icon" title="Smazat bod" onClick={() => mut(`${ep.label}: smazání bodu`, (a) => { a.splice(i, 1); })}>✕</button>}
         </Row>
       ))}
       {ep.offscreenEnds && (!offL || !offR) && <div className="muted small" style={{ color: '#e0a040' }}>⚠ {!offL ? 'První bod je v záběru – vozidlo by se objevilo uprostřed obrazu. ' : ''}{!offR ? 'Poslední bod je v záběru – vozidlo by zmizelo v obraze.' : ''}</div>}
       <div className="actions">
-        <button onClick={() => mut(`${ep.label}: obrácení`, (a) => { a.reverse(); })}>Obrátit směr</button>
+        {!ep.fixed && <button onClick={() => mut(`${ep.label}: obrácení`, (a) => { a.reverse(); })}>Obrátit směr</button>}
         <button onClick={() => store.set({ selection: null })}>Hotovo</button>
       </div>
     </Section>

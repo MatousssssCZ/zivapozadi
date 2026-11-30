@@ -6,7 +6,7 @@
  * Export videa: WebCodecs (H.264) + MP4 kontejner; výsledek se stáhne jako soubor (bez zvukové stopy).
  */
 import type { ZsApi, OpenResult } from './api';
-import { refreshDemoBackground } from '../core/model/demoRefresh';
+import { refreshDemoBackground, refreshDemoLayers } from '../core/model/demoRefresh';
 import type { AssetEntry, ProjectFile } from '../core/model/types';
 import type { CharacterManifest } from '../core/anim/manifest';
 import type { PartLibrary } from '../core/anim/partLibrary';
@@ -105,7 +105,8 @@ async function openDir(dir: string): Promise<OpenResult> {
       const b = await fetchBytes(`${BASE}projekty/${encodeURIComponent(rec.origin)}.zscena/project.json`).catch(() => null);
       if (b) {
         const user = JSON.parse(text) as ProjectFile;
-        if (refreshDemoBackground(user, JSON.parse(new TextDecoder().decode(b)) as ProjectFile)) { text = JSON.stringify(user); await putProj(dir, { ...rec, project: text, savedAt: Date.now() }); }
+        const bundled = JSON.parse(new TextDecoder().decode(b)) as ProjectFile, bg = refreshDemoBackground(user, bundled), ly = refreshDemoLayers(user, bundled);
+        if (bg || ly) { text = JSON.stringify(user); await putProj(dir, { ...rec, project: text, savedAt: Date.now() }); }
       }
     }
   }

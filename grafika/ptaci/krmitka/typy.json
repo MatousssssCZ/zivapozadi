@@ -1,0 +1,98 @@
+[
+  {
+    "id": "domek",
+    "name": "Dřevěný domek na sloupku",
+    "model": "krmitka/domek.svg",
+    "pivot": [
+      80,
+      154
+    ],
+    "slots": [
+      {
+        "feet": [
+          38,
+          88
+        ],
+        "beak": [
+          49,
+          85
+        ]
+      },
+      {
+        "feet": [
+          119,
+          88
+        ],
+        "beak": [
+          111,
+          85
+        ]
+      }
+    ],
+    "hanging": false
+  },
+  {
+    "id": "tubus",
+    "name": "Závěsný zásobník",
+    "model": "krmitka/tubus.svg",
+    "pivot": [
+      80,
+      4
+    ],
+    "slots": [
+      {
+        "feet": [
+          53,
+          97
+        ],
+        "beak": [
+          63,
+          86
+        ]
+      },
+      {
+        "feet": [
+          107,
+          86
+        ],
+        "beak": [
+          97,
+          75
+        ]
+      }
+    ],
+    "hanging": true
+  },
+  {
+    "id": "kosik",
+    "name": "Závěsný košík na lojové koule",
+    "model": "krmitka/kosik.svg",
+    "pivot": [
+      80,
+      4
+    ],
+    "slots": [
+      {
+        "feet": [
+          62,
+          72
+        ],
+        "beak": [
+          68,
+          63
+        ]
+      },
+      {
+        "feet": [
+          97,
+          90
+        ],
+        "beak": [
+          91,
+          81
+        ]
+      }
+    ],
+    "hanging": true
+  }
+]

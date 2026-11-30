@@ -40,6 +40,8 @@ import { stepStreet, initStreet, truckNow, type LaneBlock } from './street';
 import { stepOwners, carLocal, type StreetHost, type OwnerJob } from './carOwners';
 import { initTow, stepTow, tractorPose } from './towEvent';
 import { SEAT_ROOT } from './carBoarding';
+import { stepBirds, initBirds, forceBirdAction, type BirdHost } from '../birds/birds';
+import { heightAt } from './snowMaterial';
 import { pickCarry, carryPose, carryBusy } from './carry';
 import { carGeo } from '../render/car3d';
 import { carScale } from './street';
@@ -558,6 +560,7 @@ export class Simulation {
     if (this.project.bakery) this.stepBakeryAll(t);
     if (this.project.pram) this.stepPramAll();
     if (this.project.episodes?.length) this.stepEpisodes();
+    if (this.project.birds) stepBirds(this.birdHost(), (this.state.birds ??= initBirds(this.project)), t);
     if (this.holdPairs.length) this.stepHandHold();
     if (this.state.angels?.length && t - this.state.angels[0].t0 > ANGEL_LIFE) this.state.angels.shift();
     this.stepProps(t);
@@ -738,6 +741,28 @@ export class Simulation {
       },
     });
   }
+  private birdHostC: BirdHost | null = null;
+  /** ptáci: aktéři ve světě (lidé, děti, psi, kočky, vozidla), odklizený sníh */
+  birdHost(): BirdHost {
+    const self = this;
+    return (this.birdHostC ??= {
+      project: this.project, time: () => self.time(), dt: SIM_DT,
+      actors: () => {
+        const cam = self.cam(), out: ReturnType<BirdHost['actors']> = [];
+        for (const a of self.state.agents) { if (a.hidden || a.vehicle) continue; const P = toWorld(cam, a.pos); out.push({ X: P.X, Z: P.Z, vX: a.vel?.X ?? 0, vZ: a.vel?.Z ?? 0, kind: self.isChild(a) ? 'child' : 'person' }); }
+        for (const an of self.state.animals ?? []) { if (an.mode === 'offstage') continue; const P = toWorld(cam, an.pos), hd = worldAngleOfScreen(cam, an.pos, an.facing); out.push({ X: P.X, Z: P.Z, vX: Math.cos(hd) * an.speed, vZ: Math.sin(hd) * an.speed, kind: an.species === 'cat' ? 'cat' : 'dog' }); }
+        for (const c of self.state.street?.cars ?? []) out.push({ X: c.X, Z: c.Z, vX: Math.cos(c.hd) * c.v, vZ: Math.sin(c.hd) * c.v, kind: 'vehicle' });
+        return out;
+      },
+      log: (m) => self.log('info', m),
+      cleared: (X, Z) => { for (const cs of [self.state.clearing, ...(self.state.clearings ?? [])]) { const sn = cs?.snow; if (sn && X >= sn.work.x0 && X <= sn.work.x1 && Z >= sn.work.z0 && Z <= sn.work.z1 && heightAt(sn, X, Z) < 0.01) return true; } return false; },
+    });
+  }
+  /** ptáci: ladicí vynucení akce */
+  birdNow(what: 'spawn' | 'scare' | 'feeder' | 'song' | 'swifts', sp: import('../birds/birds').SpeciesId | null = null): { ok: boolean; msg: string } {
+    if (!this.project.birds) return { ok: false, msg: 'Scéna nemá ptáky.' };
+    const msg = forceBirdAction(this.birdHost(), (this.state.birds ??= initBirds(this.project)), sp, what); return { ok: !/Žádný|Nikdo|nemá/.test(msg), msg };
+  }
   /** náčiní v rukou (koště jako nástroj) – sdílí pekař i majitel auta */
   private equipAgent(x: AgentState, item: 'broom' | null) {
     if (x.holding) { const hid = x.holding; this.state.props = this.state.props.filter((p) => p.id !== hid); x.holding = null; x.holdingKind = null; x.anim.tool = null; }
@@ -869,7 +894,7 @@ export class Simulation {
   /** Hustota davu (0–1, podíl chodců a bruslařů ve scéně) – mění se za běhu bez přestavění simulace. */
   setCrowd(c: { walkers?: number; skaters?: number }) { this.patchProject((p) => { p.crowd = { ...(p.crowd ?? {}), ...c }; }); }
   /** Úprava nastavení, které nemění minulý průběh (hustota, zdroje kouře): bez přestavění simulace. */
-  patchProject(fn: (p: ProjectFile) => void) { const env = this.project.scene.environment; if (env) this.project.scene.environment = structuredClone(env); this.project.crowd = this.project.crowd ? { ...this.project.crowd } : undefined; if (this.project.hill) this.project.hill = { ...this.project.hill }; if (this.project.plow) this.project.plow = { ...this.project.plow }; fn(this.project); }
+  patchProject(fn: (p: ProjectFile) => void) { const env = this.project.scene.environment; if (env) this.project.scene.environment = structuredClone(env); this.project.crowd = this.project.crowd ? { ...this.project.crowd } : undefined; if (this.project.hill) this.project.hill = { ...this.project.hill }; if (this.project.plow) this.project.plow = { ...this.project.plow }; if (this.project.birds) this.project.birds = { ...this.project.birds }; fn(this.project); }
   /** smí postava (podle pořadí ve své skupině a hustoty davu) do scény? */
   private crowdAllows(a: AgentState, kind: 'walkers' | 'skaters'): boolean {
     const cr = this.project.crowd, N = kind === 'walkers' ? cr?.walkersN : cr?.skatersN;

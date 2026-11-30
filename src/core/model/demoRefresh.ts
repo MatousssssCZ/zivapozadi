@@ -6,6 +6,15 @@
  */
 import type { ProjectFile } from './types';
 
+/**
+ * Doplnění nových vrstev přibalené scény do uložené kopie: značky ptáků se převezmou, ale vrstva zůstane
+ * vypnutá (starší scéna se otevře beze změny kompozice; ptáky zapne uživatel). Vrací true při změně.
+ */
+export function refreshDemoLayers(user: ProjectFile, bundled: ProjectFile): boolean {
+  if (bundled.birds && !user.birds) { user.birds = { ...structuredClone(bundled.birds), enabled: false }; return true; }
+  return false;
+}
+
 export function refreshDemoBackground(user: ProjectFile, bundled: ProjectFile): string[] | null {
   const bid = bundled.scene.backgroundAssetId, uid = user.scene.backgroundAssetId;
   if (!bid || bid === uid) return null;

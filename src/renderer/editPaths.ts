@@ -12,6 +12,8 @@ export interface EditPath {
   id: string; label: string; icon: string; color: string; round: number;
   /** první a poslední bod mají být mimo záběr (vozidlo přijede a odjede) */ offscreenEnds: boolean;
   hint: string;
+  /** styl: lomená čára (výchozí), uzavřená plocha, samostatné body (posedy, krmítka) */ style?: 'line' | 'poly' | 'points';
+  /** počet bodů se mění jinde (panel Ptáci) – v panelu trasy jen poloha */ fixed?: boolean;
 }
 const EP_PATH: Record<string, { label: string; icon: string; color: string; round: number; hint: string }> = {
   'ski:track': { label: 'Stopa běžkařů', icon: '⛷', color: '#4fb3ff', round: SKI_ROUND, hint: 'Běžkař jede od bodu 1 k poslednímu (tam i zpět – stopu nakreslete jako smyčku s obratem). Rohy se zaoblí.' },
@@ -27,6 +29,13 @@ export function editPaths(p: ProjectFile): EditPath[] {
     const key = JSON.stringify(e.paths![k]); const dup = seen.has(key); seen.add(key);
     if (!dup) out.push({ id: `ep:${e.id}:${k}`, label: d.label, icon: d.icon, color: d.color, round: d.round, offscreenEnds: false, hint: d.hint });
   }
+  if (p.birds) {
+    const b = p.birds;
+    out.push({ id: 'birds:perches', label: 'Posedy ptáků', icon: '🐦', color: '#ffb84d', round: 0, offscreenEnds: false, style: 'points', fixed: true, hint: 'Body, kde ptáci sedí (parapet, římsa, střecha, větev, keř, plot, lampa). Tažením se posune i bod země pod posedem. Druh, kapacitu a krytí upravíte v panelu Činnosti → Ptáci.' });
+    b.grounds.forEach((g) => out.push({ id: `birds:ground:${g.id}`, label: `Země pro ptáky (${g.id})`, icon: '🌾', color: '#9ccf6a', round: 0, offscreenEnds: false, style: 'poly', fixed: true, hint: 'Plocha, kde ptáci hledají potravu; podklad a potravu nastavíte v panelu Ptáci.' }));
+    if (b.sky) out.push({ id: 'birds:sky', label: 'Obloha (rorýsi)', icon: '☁', color: '#7fb6ff', round: 0, offscreenEnds: false, style: 'poly', fixed: true, hint: 'Prostor průletů rorýsů nad střechami.' });
+    if (b.feeders?.length) out.push({ id: 'birds:feeders', label: 'Krmítka', icon: '🏠', color: '#e08a5a', round: 0, offscreenEnds: false, style: 'points', fixed: true, hint: 'Úchyt krmítka (u zavěšeného bod na větvi, u domku pata sloupku).' });
+  }
   if (p.sled) out.push({ id: 'sled', label: 'Dráha saní', icon: '🛷', color: '#c9a0ff', round: 0, offscreenEnds: true, hint: 'Rodič táhne sáně od bodu 1 k poslednímu.' });
   if (p.pram) out.push({ id: 'pram', label: 'Trasa kočárku', icon: '👶', color: '#ff9ad0', round: 0, offscreenEnds: true, hint: 'Procházka s kočárkem od bodu 1 k poslednímu.' });
   return out;
@@ -37,6 +46,10 @@ export function pathPts(p: ProjectFile, id: string): Vec2[] | undefined {
   if (id === 'plow') return p.plow?.path;
   if (id === 'sled') return p.sled?.path;
   if (id === 'pram') return p.pram?.path;
+  if (id === 'birds:perches') return p.birds?.perches;
+  if (id === 'birds:feeders') return p.birds?.feeders;
+  if (id === 'birds:sky') return p.birds?.sky;
+  if (id.startsWith('birds:ground:')) return p.birds?.grounds.find((g) => g.id === id.slice(13))?.poly;
   const m = /^ep:(.+):([^:]+)$/.exec(id);
   if (m) return p.episodes?.find((e) => e.id === m[1])?.paths?.[m[2]];
   return undefined;

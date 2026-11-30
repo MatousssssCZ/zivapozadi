@@ -54,7 +54,7 @@ export function hitTest(p: ProjectFile, sim: Simulation | null, sel: Selection, 
   if (markers) {
     const nodes = new Map(p.nav.nodes.map((n) => [n.id, n]));
     for (const e of p.nav.edges) { const a = nodes.get(e.a), b = nodes.get(e.b); if (a && b && distPointSegment(m, a, b) <= tol * 0.8) return { kind: 'edge', id: e.id }; }
-    for (const ep of editPaths(p)) { const q = pathPts(p, ep.id) ?? []; for (let i = 0; i < q.length - 1; i++) if (distPointSegment(m, q[i], q[i + 1]) <= tol) return { kind: 'path', id: ep.id }; }
+    for (const ep of editPaths(p)) { const q = pathPts(p, ep.id) ?? []; if (ep.style === 'points') { if (q.some((v) => dist(v, m) <= tol)) return { kind: 'path', id: ep.id }; continue; } const n = ep.style === 'poly' ? q.length : q.length - 1; for (let i = 0; i < n; i++) if (distPointSegment(m, q[i], q[(i + 1) % q.length]) <= tol) return { kind: 'path', id: ep.id }; }
     for (const z of p.zones) for (let i = 0; i < z.bounds.length; i++) if (distPointSegment(m, z.bounds[i], z.bounds[(i + 1) % z.bounds.length]) <= tol) return { kind: 'zone', id: z.id };
     for (const a of [...p.areas].reverse()) if (a.polygon.length >= 3 && pointInPolygon(m, a.polygon)) return { kind: 'area', id: a.id };
   }

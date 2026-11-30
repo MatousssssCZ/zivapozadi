@@ -11,7 +11,7 @@ import { roundCorners } from '../core/math/smooth';
 import { PLOW_ROUND } from '../core/sim/plow';
 import { SKI_ROUND } from '../core/sim/ep/ski';
 
-export type ActivityKind = 'crowd' | 'zone' | 'episode' | 'hill' | 'plow' | 'traffic' | 'truck' | 'tow' | 'clearing' | 'sled' | 'pram' | 'rink' | 'tram' | 'bakery';
+export type ActivityKind = 'birds' | 'crowd' | 'zone' | 'episode' | 'hill' | 'plow' | 'traffic' | 'truck' | 'tow' | 'clearing' | 'sled' | 'pram' | 'rink' | 'tram' | 'bakery';
 /** část zóny působení: plocha (closed) nebo trasa, případně body */
 export interface ZoneShape { pts: Vec2[]; closed: boolean; label?: string; dots?: boolean }
 export interface SceneActivity {
@@ -77,6 +77,15 @@ export function sceneActivities(p: ProjectFile): SceneActivity[] {
   if (p.pram) out.push({ id: 'pram', kind: 'pram', icon: '👶', name: 'Procházka s kočárkem', desc: 'Rodič veze kočárek, u lavičky zastaví a upraví deku.', zones: [{ pts: p.pram.path, closed: false, label: 'trasa' }, { pts: [p.pram.path[p.pram.stopAt]].filter(Boolean), closed: false, dots: true, label: 'zastavení' }], color: '#ff9ad0', paths: ['pram'] });
   if (p.rink) out.push({ id: 'rink', kind: 'rink', icon: '⛸', name: 'Bruslení', desc: 'Bruslaři různé zdatnosti jezdí po ledě, přezouvají se na lavičce; občas pád, skok nebo holubička.', zones: [{ pts: p.rink.ice, closed: true, label: 'led' }, { pts: [p.rink.gate], closed: false, dots: true, label: 'branka' }], color: '#8cf' });
   if (p.tram) out.push({ id: 'tram', kind: 'tram', icon: '🚋', name: 'Tramvaj', desc: 'Tramvaj přijede, zastaví v zastávce, lidé vystoupí a nastoupí, odjede.', zones: [{ pts: p.tram.track, closed: false, label: 'koleje' }, { pts: [{ x: p.tram.stopX, y: p.tram.track[0]?.y ?? 0 }], closed: false, dots: true, label: 'zastávka' }], color: '#f88' });
+  if (p.birds) {
+    const b = p.birds, zones: ZoneShape[] = [
+      { pts: b.perches.map((q) => ({ x: q.x, y: q.y })), closed: false, dots: true, label: 'posedy' },
+      ...b.grounds.map((g) => ({ pts: g.poly, closed: true, label: `země: ${g.surface === 'snow' ? 'sníh' : g.surface === 'paving' ? 'dlažba' : g.surface === 'lawn' ? 'trávník' : g.surface === 'soil' ? 'hlína' : 'listí'}` })),
+      ...(b.sky ? [{ pts: b.sky, closed: true, label: 'obloha (rorýsi)' }] : []),
+      ...(b.feeders?.length ? [{ pts: b.feeders.map((f) => ({ x: f.x, y: f.y })), closed: false, dots: true, label: 'krmítka' }] : []),
+    ];
+    out.push({ id: 'birds', kind: 'birds', icon: '🐦', name: `Ptáci${b.enabled === false ? ' (vypnuto)' : ''}`, desc: 'Holub, vrabec, kos, sýkora koňadra a rorýs: přílety skupin, hledání potravy na zemi, posedy, krmítka, zpěv za svítání a soumraku, reakce na lidi, psy, kočky a auta. Výskyt podle měsíce a denní doby.', zones, color: '#ffb84d', paths: ['birds:perches', 'birds:feeders', 'birds:sky', ...b.grounds.map((g) => `birds:ground:${g.id}`)] });
+  }
   if (p.bakery) out.push({ id: 'bakery', kind: 'bakery', icon: '🥐', name: 'Pekař', desc: 'Pekař vynáší pečivo, obsluhuje a zavírá dveře pekařství.', zones: [], color: '#fc8' });
   return out;
 }

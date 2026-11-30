@@ -1,5 +1,7 @@
 /** Vykreslování v Node (CLI export a testy) přes @napi-rs/canvas (Skia) – tentýž kód rendereru jako v aplikaci. */
-import { createCanvas, loadImage, type Image } from '@napi-rs/canvas';
+import { createCanvas, loadImage, Path2D as NapiPath2D, type Image } from '@napi-rs/canvas';
+// SVG cesty (ptáci, krmítka) – v prohlížeči je Path2D vestavěný
+(globalThis as { Path2D?: unknown }).Path2D ??= NapiPath2D;
 import { setCanvasFactory, rigImageKey } from '../core/render/rigRenderer';
 setCanvasFactory((w, h) => createCanvas(w, h) as never);
 import type { LoadedProject } from './projectIO';

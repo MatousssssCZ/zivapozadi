@@ -153,6 +153,40 @@ export async function generateStreet(dir: string): Promise<ProjectFile> {
   p.characters.unshift({ id: 'ch_maminka', name: 'Maminka Petra', assetId: 'builtin_postava_cg', startNodeId: 'n8', baseScale: 1, walkSpeed: 52, palette: pal, wander: true, appearance: famApp, routine: 'visitor', activities: {} });
   kApps.forEach((app, i) => p.characters.splice(1 + i, 0, { id: `kid_${i + 1}`, name: ['Toník', 'Rozárka'][i], assetId: 'builtin_postava_dite', startNodeId: 'n8', baseScale: 1, walkSpeed: 50, palette: pal, wander: true, appearance: app, routine: 'visitor', activities: {}, companionId: 'ch_maminka', companionSide: i ? -1 : 1 }));
   p.crowd = { walkersN: 9, dogs: 1, walkSpeed: 0.95 };
+  // ptáci (prosinec, soumrak): kryté římsy a parapety (holubi), keře u domů a s bobulemi (vrabci, kos),
+  // větve stromu se zásobníkem (koňadra), domek na sloupku u dětské plochy, chodníky a sníh jako země
+  const L = (id: string, x: number, y: number, gy: number, kind: import('../src/core/birds/birds').PerchKind, cap = 1, extra: Partial<import('../src/core/birds/birds').BirdPerch> = {}) => ({ id, x, y, gy, kind, cap, ...extra });
+  p.birds = {
+    enabled: true, density: 1, max: 14, month: 12, daytime: 'dusk', groupSize: 1, flyby: 1,
+    species: { pigeon: 60, sparrow: 60, blackbird: 40, great_tit: 55, swift: 50 },
+    perches: [
+      ...[105, 205, 305, 450, 545, 640].map((x, i) => L(`sill_a${i}`, x, 246, 548, 'ledge', 2)),
+      ...[780, 885, 985].map((x, i) => L(`sill_r${i}`, x, 259, 548, 'ledge', 2)),
+      ...[1110, 1205, 1295, 1430, 1520, 1610].map((x, i) => L(`sill_c${i}`, x, 250, 548, 'ledge', 2)),
+      ...[760, 880, 1000].map((x, i) => L(`cornice_r${i}`, x, 152, 548, 'ledge', 2, { covered: true })),
+      ...[470, 600, 1430, 1560].map((x, i) => L(`cornice_c${i}`, x, 139, 548, 'ledge', 2, { covered: true })),
+      ...[780, 900, 1010].map((x, i) => L(`awning${i}`, x, 384, 548, 'ledge', 2)),
+      ...[[95, 28], [530, 25], [720, 22], [985, 22], [1320, 32], [1600, 15]].map(([x, y], i) => L(`chimney${i}`, x, y, 548, 'roof')),
+      ...[[60, 528], [395, 526], [470, 530], [705, 536], [1075, 536], [1340, 534], [1625, 534]].map(([x, y], i) => L(`hedge${i}`, x, y, 548, 'hedge', 3)),
+      L('hedge_r1', 1790, 486, 500, 'hedge', 3), L('hedge_r2', 1870, 515, 530, 'hedge', 3),
+      ...[[60, 965, 1000], [170, 975, 1010], [330, 1010, 1040], [520, 1020, 1050]].map(([x, y, gy], i) => L(`berry${i}`, x, y, gy, 'hedge', 2, { fruit: 1 })),
+      ...[[1772, 722], [1835, 700], [1790, 830], [1850, 800], [1745, 880]].map(([x, y], i) => L(`branch${i}`, x, y, 1060, 'branch')),
+      ...[1340, 1395, 1630, 1690].map((x, i) => L(`fence${i}`, x, 904, 915, 'fence')),
+      L('lamp_near', 1015, 727, 935, 'lamp'),
+    ],
+    grounds: [
+      { id: 'g_far', poly: [{ x: 0, y: 552 }, { x: 1690, y: 552 }, { x: 1700, y: 600 }, { x: 0, y: 600 }], surface: 'snow', food: 0.15 },
+      { id: 'g_near', poly: [{ x: 0, y: 862 }, { x: 930, y: 862 }, { x: 950, y: 810 }, { x: 1920, y: 810 }, { x: 1920, y: 895 }, { x: 1000, y: 895 }, { x: 985, y: 905 }, { x: 0, y: 905 }], surface: 'paving', food: 0.4 },
+      { id: 'g_kids', poly: [{ x: 640, y: 935 }, { x: 1880, y: 935 }, { x: 1880, y: 1060 }, { x: 640, y: 1060 }], surface: 'snow', food: 0.08 },
+      { id: 'g_berry', poly: [{ x: 0, y: 995 }, { x: 600, y: 1005 }, { x: 600, y: 1072 }, { x: 0, y: 1072 }], surface: 'snow', food: 0.3 },
+      { id: 'g_domek', poly: [{ x: 1215, y: 1030 }, { x: 1325, y: 1030 }, { x: 1325, y: 1062 }, { x: 1215, y: 1062 }], surface: 'snow', food: 0.05 },
+    ],
+    sky: [{ x: 0, y: 0 }, { x: 1920, y: 0 }, { x: 1920, y: 120 }, { x: 0, y: 120 }],
+    feeders: [
+      { id: 'tubus', type: 'tubus', x: 1806, y: 772, gy: 1060, fill: 0.85, food: 'sunflower' },
+      { id: 'domek', type: 'domek', x: 1270, y: 1046, gy: 1046, fill: 0.7, food: 'mix', seedArea: 'g_domek' },
+    ],
+  };
   p.export = { ...p.export, durationSec: 60, chunkSec: 20 };
   await saveProject(dir, p);
   return p;

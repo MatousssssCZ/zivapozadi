@@ -34,8 +34,21 @@ function arrowAt(ctx: Ctx, pts: Vec2[], f: number, size: number, color: string) 
 export function drawEditPaths(ctx: Ctx, p: ProjectFile, sel: Selection, px: number, all: boolean) {
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   for (const ep of editPaths(p)) {
-    const raw = pathPts(p, ep.id); if (!raw || raw.length < 2) continue;
+    const raw = pathPts(p, ep.id); if (!raw || raw.length < (ep.style === 'points' ? 1 : 2)) continue;
     const on = sel?.kind === 'path' && sel.id === ep.id; if (!on && !all) continue;
+    if (ep.style === 'points') {
+      // posedy / krmítka: body (s čarou k zemi, je-li známá) a popisek u prvního
+      raw.forEach((q, i) => { const g = (q as Vec2 & { gy?: number }).gy; if (g !== undefined && on) { ctx.strokeStyle = rgba(ep.color, 0.35); ctx.lineWidth = px; ctx.setLineDash([3 * px, 3 * px]); line(ctx, [q, { x: q.x, y: g }]); ctx.stroke(); ctx.setLineDash([]); }
+        ctx.fillStyle = rgba(ep.color, on ? 0.95 : 0.7); ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = px; ctx.beginPath(); ctx.arc(q.x, q.y, (on ? 5 : 3.5) * px, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); if (on) tag(ctx, String(i + 1), q.x, q.y - 8 * px, px, 'rgba(20,24,40,0.7)'); });
+      if (on || all) tag(ctx, `${ep.icon} ${ep.label}`, raw[0].x, raw[0].y - 14 * px, px, rgba(ep.color, 0.8));
+      continue;
+    }
+    if (ep.style === 'poly') {
+      line(ctx, raw, true); ctx.fillStyle = rgba(ep.color, on ? 0.18 : 0.08); ctx.fill(); ctx.strokeStyle = rgba(ep.color, on ? 0.95 : 0.5); ctx.lineWidth = (on ? 2.5 : 1.5) * px; ctx.setLineDash([8 * px, 5 * px]); ctx.stroke(); ctx.setLineDash([]);
+      const c = raw.reduce((a, q) => ({ x: a.x + q.x / raw.length, y: a.y + q.y / raw.length }), { x: 0, y: 0 }); tag(ctx, `${ep.icon} ${ep.label}`, c.x, c.y, px, rgba(ep.color, 0.8));
+      if (on) raw.forEach((q, i) => { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#333'; ctx.lineWidth = px; ctx.beginPath(); ctx.arc(q.x, q.y, 5 * px, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); tag(ctx, String(i + 1), q.x, q.y - 9 * px, px, 'rgba(20,24,40,0.7)'); });
+      continue;
+    }
     const curve = ep.round > 0 ? roundCorners(raw, ep.round, 4) : raw;
     if (on) { ctx.strokeStyle = rgba(ep.color, 0.45); ctx.lineWidth = 1.2 * px; ctx.setLineDash([4 * px, 4 * px]); line(ctx, raw); ctx.stroke(); }
     ctx.strokeStyle = rgba(ep.color, on ? 0.95 : 0.55); ctx.lineWidth = (on ? 3 : 2) * px; ctx.setLineDash([12 * px, 7 * px]);

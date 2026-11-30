@@ -3,8 +3,8 @@
   "formatVersion": 1,
   "meta": {
     "name": "Zasněžená ulice – modrý podvečer",
-    "createdAt": "2026-11-30T18:47:51.320Z",
-    "modifiedAt": "2026-11-30T18:47:54.615Z",
+    "createdAt": "2026-11-30T19:24:33.165Z",
+    "modifiedAt": "2026-11-30T19:24:33.315Z",
     "appVersion": "0.1.0"
   },
   "seed": 8417,
@@ -2559,5 +2559,638 @@
     "walkersN": 9,
     "dogs": 1,
     "walkSpeed": 0.95
+  },
+  "birds": {
+    "enabled": true,
+    "density": 1,
+    "max": 14,
+    "month": 12,
+    "daytime": "dusk",
+    "groupSize": 1,
+    "flyby": 1,
+    "species": {
+      "pigeon": 60,
+      "sparrow": 60,
+      "blackbird": 40,
+      "great_tit": 55,
+      "swift": 50
+    },
+    "perches": [
+      {
+        "id": "sill_a0",
+        "x": 105,
+        "y": 246,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "sill_a1",
+        "x": 205,
+        "y": 246,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "sill_a2",
+        "x": 305,
+        "y": 246,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "sill_a3",
+        "x": 450,
+        "y": 246,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "sill_a4",
+        "x": 545,
+        "y": 246,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "sill_a5",
+        "x": 640,
+        "y": 246,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "sill_r0",
+        "x": 780,
+        "y": 259,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "sill_r1",
+        "x": 885,
+        "y": 259,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "sill_r2",
+        "x": 985,
+        "y": 259,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "sill_c0",
+        "x": 1110,
+        "y": 250,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "sill_c1",
+        "x": 1205,
+        "y": 250,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "sill_c2",
+        "x": 1295,
+        "y": 250,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "sill_c3",
+        "x": 1430,
+        "y": 250,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "sill_c4",
+        "x": 1520,
+        "y": 250,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "sill_c5",
+        "x": 1610,
+        "y": 250,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "cornice_r0",
+        "x": 760,
+        "y": 152,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2,
+        "covered": true
+      },
+      {
+        "id": "cornice_r1",
+        "x": 880,
+        "y": 152,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2,
+        "covered": true
+      },
+      {
+        "id": "cornice_r2",
+        "x": 1000,
+        "y": 152,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2,
+        "covered": true
+      },
+      {
+        "id": "cornice_c0",
+        "x": 470,
+        "y": 139,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2,
+        "covered": true
+      },
+      {
+        "id": "cornice_c1",
+        "x": 600,
+        "y": 139,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2,
+        "covered": true
+      },
+      {
+        "id": "cornice_c2",
+        "x": 1430,
+        "y": 139,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2,
+        "covered": true
+      },
+      {
+        "id": "cornice_c3",
+        "x": 1560,
+        "y": 139,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2,
+        "covered": true
+      },
+      {
+        "id": "awning0",
+        "x": 780,
+        "y": 384,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "awning1",
+        "x": 900,
+        "y": 384,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "awning2",
+        "x": 1010,
+        "y": 384,
+        "gy": 548,
+        "kind": "ledge",
+        "cap": 2
+      },
+      {
+        "id": "chimney0",
+        "x": 95,
+        "y": 28,
+        "gy": 548,
+        "kind": "roof",
+        "cap": 1
+      },
+      {
+        "id": "chimney1",
+        "x": 530,
+        "y": 25,
+        "gy": 548,
+        "kind": "roof",
+        "cap": 1
+      },
+      {
+        "id": "chimney2",
+        "x": 720,
+        "y": 22,
+        "gy": 548,
+        "kind": "roof",
+        "cap": 1
+      },
+      {
+        "id": "chimney3",
+        "x": 985,
+        "y": 22,
+        "gy": 548,
+        "kind": "roof",
+        "cap": 1
+      },
+      {
+        "id": "chimney4",
+        "x": 1320,
+        "y": 32,
+        "gy": 548,
+        "kind": "roof",
+        "cap": 1
+      },
+      {
+        "id": "chimney5",
+        "x": 1600,
+        "y": 15,
+        "gy": 548,
+        "kind": "roof",
+        "cap": 1
+      },
+      {
+        "id": "hedge0",
+        "x": 60,
+        "y": 528,
+        "gy": 548,
+        "kind": "hedge",
+        "cap": 3
+      },
+      {
+        "id": "hedge1",
+        "x": 395,
+        "y": 526,
+        "gy": 548,
+        "kind": "hedge",
+        "cap": 3
+      },
+      {
+        "id": "hedge2",
+        "x": 470,
+        "y": 530,
+        "gy": 548,
+        "kind": "hedge",
+        "cap": 3
+      },
+      {
+        "id": "hedge3",
+        "x": 705,
+        "y": 536,
+        "gy": 548,
+        "kind": "hedge",
+        "cap": 3
+      },
+      {
+        "id": "hedge4",
+        "x": 1075,
+        "y": 536,
+        "gy": 548,
+        "kind": "hedge",
+        "cap": 3
+      },
+      {
+        "id": "hedge5",
+        "x": 1340,
+        "y": 534,
+        "gy": 548,
+        "kind": "hedge",
+        "cap": 3
+      },
+      {
+        "id": "hedge6",
+        "x": 1625,
+        "y": 534,
+        "gy": 548,
+        "kind": "hedge",
+        "cap": 3
+      },
+      {
+        "id": "hedge_r1",
+        "x": 1790,
+        "y": 486,
+        "gy": 500,
+        "kind": "hedge",
+        "cap": 3
+      },
+      {
+        "id": "hedge_r2",
+        "x": 1870,
+        "y": 515,
+        "gy": 530,
+        "kind": "hedge",
+        "cap": 3
+      },
+      {
+        "id": "berry0",
+        "x": 60,
+        "y": 965,
+        "gy": 1000,
+        "kind": "hedge",
+        "cap": 2,
+        "fruit": 1
+      },
+      {
+        "id": "berry1",
+        "x": 170,
+        "y": 975,
+        "gy": 1010,
+        "kind": "hedge",
+        "cap": 2,
+        "fruit": 1
+      },
+      {
+        "id": "berry2",
+        "x": 330,
+        "y": 1010,
+        "gy": 1040,
+        "kind": "hedge",
+        "cap": 2,
+        "fruit": 1
+      },
+      {
+        "id": "berry3",
+        "x": 520,
+        "y": 1020,
+        "gy": 1050,
+        "kind": "hedge",
+        "cap": 2,
+        "fruit": 1
+      },
+      {
+        "id": "branch0",
+        "x": 1772,
+        "y": 722,
+        "gy": 1060,
+        "kind": "branch",
+        "cap": 1
+      },
+      {
+        "id": "branch1",
+        "x": 1835,
+        "y": 700,
+        "gy": 1060,
+        "kind": "branch",
+        "cap": 1
+      },
+      {
+        "id": "branch2",
+        "x": 1790,
+        "y": 830,
+        "gy": 1060,
+        "kind": "branch",
+        "cap": 1
+      },
+      {
+        "id": "branch3",
+        "x": 1850,
+        "y": 800,
+        "gy": 1060,
+        "kind": "branch",
+        "cap": 1
+      },
+      {
+        "id": "branch4",
+        "x": 1745,
+        "y": 880,
+        "gy": 1060,
+        "kind": "branch",
+        "cap": 1
+      },
+      {
+        "id": "fence0",
+        "x": 1340,
+        "y": 904,
+        "gy": 915,
+        "kind": "fence",
+        "cap": 1
+      },
+      {
+        "id": "fence1",
+        "x": 1395,
+        "y": 904,
+        "gy": 915,
+        "kind": "fence",
+        "cap": 1
+      },
+      {
+        "id": "fence2",
+        "x": 1630,
+        "y": 904,
+        "gy": 915,
+        "kind": "fence",
+        "cap": 1
+      },
+      {
+        "id": "fence3",
+        "x": 1690,
+        "y": 904,
+        "gy": 915,
+        "kind": "fence",
+        "cap": 1
+      },
+      {
+        "id": "lamp_near",
+        "x": 1015,
+        "y": 727,
+        "gy": 935,
+        "kind": "lamp",
+        "cap": 1
+      }
+    ],
+    "grounds": [
+      {
+        "id": "g_far",
+        "poly": [
+          {
+            "x": 0,
+            "y": 552
+          },
+          {
+            "x": 1690,
+            "y": 552
+          },
+          {
+            "x": 1700,
+            "y": 600
+          },
+          {
+            "x": 0,
+            "y": 600
+          }
+        ],
+        "surface": "snow",
+        "food": 0.15
+      },
+      {
+        "id": "g_near",
+        "poly": [
+          {
+            "x": 0,
+            "y": 862
+          },
+          {
+            "x": 930,
+            "y": 862
+          },
+          {
+            "x": 950,
+            "y": 810
+          },
+          {
+            "x": 1920,
+            "y": 810
+          },
+          {
+            "x": 1920,
+            "y": 895
+          },
+          {
+            "x": 1000,
+            "y": 895
+          },
+          {
+            "x": 985,
+            "y": 905
+          },
+          {
+            "x": 0,
+            "y": 905
+          }
+        ],
+        "surface": "paving",
+        "food": 0.4
+      },
+      {
+        "id": "g_kids",
+        "poly": [
+          {
+            "x": 640,
+            "y": 935
+          },
+          {
+            "x": 1880,
+            "y": 935
+          },
+          {
+            "x": 1880,
+            "y": 1060
+          },
+          {
+            "x": 640,
+            "y": 1060
+          }
+        ],
+        "surface": "snow",
+        "food": 0.08
+      },
+      {
+        "id": "g_berry",
+        "poly": [
+          {
+            "x": 0,
+            "y": 995
+          },
+          {
+            "x": 600,
+            "y": 1005
+          },
+          {
+            "x": 600,
+            "y": 1072
+          },
+          {
+            "x": 0,
+            "y": 1072
+          }
+        ],
+        "surface": "snow",
+        "food": 0.3
+      },
+      {
+        "id": "g_domek",
+        "poly": [
+          {
+            "x": 1215,
+            "y": 1030
+          },
+          {
+            "x": 1325,
+            "y": 1030
+          },
+          {
+            "x": 1325,
+            "y": 1062
+          },
+          {
+            "x": 1215,
+            "y": 1062
+          }
+        ],
+        "surface": "snow",
+        "food": 0.05
+      }
+    ],
+    "sky": [
+      {
+        "x": 0,
+        "y": 0
+      },
+      {
+        "x": 1920,
+        "y": 0
+      },
+      {
+        "x": 1920,
+        "y": 120
+      },
+      {
+        "x": 0,
+        "y": 120
+      }
+    ],
+    "feeders": [
+      {
+        "id": "tubus",
+        "type": "tubus",
+        "x": 1806,
+        "y": 772,
+        "gy": 1060,
+        "fill": 0.85,
+        "food": "sunflower"
+      },
+      {
+        "id": "domek",
+        "type": "domek",
+        "x": 1270,
+        "y": 1046,
+        "gy": 1046,
+        "fill": 0.7,
+        "food": "mix",
+        "seedArea": "g_domek"
+      }
+    ]
   }
 }
