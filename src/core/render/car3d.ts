@@ -13,6 +13,12 @@ import { roundCorners } from '../math/smooth';
 type Ctx = CanvasRenderingContext2D;
 export type CarBody = 'sedan' | 'hatch' | 'wagon' | 'truck';
 export interface CarLook { body: CarBody; color: string }
+/**
+ * Sedadlo řidiče (kořen postavy, lokálně x vpřed): 0,85 m za patou čelního skla – pánev pak asi 1,4–1,5 m
+ * za přední nápravou jako u skutečných aut, volant ~0,33 m za patou skla, pedály ~0,25 m. Řidič vlevo (z > 0).
+ */
+export const seatX = (g: CarGeo) => g.wsBase[0] - 0.85;
+export const SEAT_Z = 0.34;
 /** sníh po buňkách (0 = čisto, 1 = plná vrstva) */
 export interface CarSnow { roof: number[]; hood: number[]; trunk: number[]; ws: number[]; rw: number[]; winL: number[]; winR: number[]; lowL: number[]; lowR: number[] }
 export const SNOW_CELLS: Record<keyof CarSnow, number> = { roof: 4, hood: 3, trunk: 2, ws: 3, rw: 2, winL: 4, winR: 4, lowL: 6, lowR: 6 };
@@ -35,6 +41,7 @@ export interface CarDraw {
   /** hromádky smetaného sněhu vedle auta */ pile?: { kerb: number; road: number };
   /** po karoserii (nastupující postava s ořezem) */ after?: () => void;
   /** kreslení postavy uvnitř (mezi vzdálenými a bližšími plochami) */ inside?: () => void;
+  /** projíždějící auto bez postavy ze simulace: jednoduchý řidič (trup, ruce k volantu, hlava); číslo = vzhled */ dummy?: number;
   /** nastupující / vystupující postava: zařadí se mezi plochy auta podle své polohy (lokálně x, z, h) */ board?: { at: V3; draw: () => void };
 }
 const SNOW = '#f3eff6', SNOW_SH = '#dcd5e6', FROST = '#dfe6f2', SLUSH = '#cdc7d0', GLASS = '#3c4a63', DARKG = '#1c1c22', RIM = '#a7abb4', TIRE = '#1f1f23';
@@ -121,7 +128,7 @@ export function carFaces(g: CarGeo, look: CarLook, d: CarDraw): Face[] {
     for (let j = 0; j < 5; j++) {
       const gl = glassAt(xm, j), c = gl ? GLASS : col;
       for (const s of [1, -1]) {
-        F.push({ pts: [[x0, s * A[j][0], A[j][1]], [x1, s * B[j][0], B[j][1]], [x1, s * B[j + 1][0], B[j + 1][1]], [x0, s * A[j + 1][0], A[j + 1][1]]], color: c, o, stroke: false, alpha: gl && (d.inside || d.board) ? 0.45 : undefined });
+        F.push({ pts: [[x0, s * A[j][0], A[j][1]], [x1, s * B[j][0], B[j][1]], [x1, s * B[j + 1][0], B[j + 1][1]], [x0, s * A[j + 1][0], A[j + 1][1]]], color: c, o, stroke: false, ...(gl ? { alpha: d.inside || d.board ? 0.45 : 0.62, noCull: true, noSeam: true } : {}) }); // skla průsvitná – interiér je vidět
       }
     }
   }
@@ -157,10 +164,69 @@ export function carFaces(g: CarGeo, look: CarLook, d: CarDraw): Face[] {
     const x = g.wsBase[0] - 0.12, b = g.wsBase[1];
     F.push(...box(x - 0.08, x + 0.02, s > 0 ? zB - 0.01 : -zB - 0.11, s > 0 ? zB + 0.11 : -zB + 0.01, b + 0.03, b + 0.11, col, col, { stroke: false }));
   }
+  F.push(...interiorFaces(g, look));
+  if (d.dummy !== undefined && !d.inside && !d.board) F.push(...dummyDriver(g, d.dummy));
   if (d.door && d.door > 0.01) F.push(...doorFaces(S, col, d.door));
   if (d.snow) F.push(...snowFaces(S, d.snow));
   if (d.board) { const b = d.board; F.push({ pts: [b.at, b.at, b.at], color: DARKG, noCull: true, post: () => b.draw() }); }
   if (d.inside) { const xi = (g.wsBase[0] + g.roofBack[0]) / 2; F.push({ pts: [[xi, 0.25, 0.9], [xi, 0.25, 0.9], [xi, 0.25, 0.9]], color: DARKG, noCull: true, post: () => d.inside!() }); }
+  return F;
+}
+
+/**
+ * Interiér: přední sedadla (sedák, sklopené opěradlo, opěrka hlavy), zadní lavice (u čtyřdveřových a
+ * kombi), palubní deska s přístrojovým štítem, volant na sloupku a tmavá podlaha. Barva čalounění podle
+ * barvy auta (světlé auto → béžové, jinak tmavé). Vidět je skly; dolní část zakryje bok karoserie.
+ */
+function interiorFaces(g: CarGeo, look: CarLook): Face[] {
+  const F: Face[] = [], n = parseInt(look.color.slice(1), 16), lum = ((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.55 + (n & 255) * 0.15;
+  const UP = lum > 150 ? '#9c8a72' : '#3b3638', UP2 = lum > 150 ? '#8a7962' : '#312d2f', DASH = '#2a292d', zi = g.zB - 0.1, sx = seatX(g), hx = sx - 0.11;
+  const seat = (xh: number, z: number, w: number, tall: number) => {
+    // sedák (mírně skloněný dozadu), opěradlo sklopené ~22°, opěrka hlavy
+    F.push(...box(xh - 0.06, xh + 0.42, z - w / 2, z + w / 2, 0.36, 0.5, UP2, UP, { stroke: false }));
+    const b0 = xh - 0.06, bt = 0.12, rec = 0.38 * tall, top = 0.5 + 0.62 * tall, zz = [z - w / 2 + 0.02, z + w / 2 - 0.02];
+    const P = (x: number, zq: number, h: number): V3 => [x, zq, h], o: V3 = [b0 - rec / 2 - bt / 2, z, (0.5 + top) / 2];
+    const fr = [P(b0, zz[0], 0.48), P(b0 - rec, zz[0], top), P(b0 - rec, zz[1], top), P(b0, zz[1], 0.48)], bk = fr.map((q) => P(q[0] - bt, q[1], q[2]));
+    F.push({ pts: fr, color: UP, o, stroke: false }, { pts: [...bk].reverse(), color: UP2, o, stroke: false });
+    for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0]]) F.push({ pts: [fr[a], fr[b], bk[b], bk[a]], color: UP2, o, stroke: false });
+    if (tall > 0.9) F.push(...box(b0 - rec - 0.1, b0 - rec + 0.02, z - 0.13, z + 0.13, top + 0.04, top + 0.2, UP2, UP, { stroke: false }));
+  };
+  seat(hx, SEAT_Z, 0.5, 1); seat(hx, -SEAT_Z, 0.5, 1);
+  if (g.doors === 4 || g.L > 4.4) seat(hx - 0.92, 0, 2 * zi - 0.1, 0.9); // zadní lavice
+  // podlaha, palubní deska (přístrojový štít nad volantem), volant na sloupku
+  F.push({ pts: [[g.wsBase[0] - 0.1, zi, 0.3], [hx - 1.1, zi, 0.3], [hx - 1.1, -zi, 0.3], [g.wsBase[0] - 0.1, -zi, 0.3]], color: '#1e1d21', noCull: true, stroke: false, bias: 0.3 });
+  const xd = g.wsBase[0];
+  F.push(...box(xd - 0.36, xd - 0.02, -zi, zi, 0.62, g.wsBase[1] + 0.02, DASH, '#323136', { stroke: false }));
+  F.push(...box(xd - 0.4, xd - 0.33, SEAT_Z - 0.17, SEAT_Z + 0.17, 0.82, 0.92, '#1d1c20', '#262529', { stroke: false }));
+  const wc: V3 = [sx + 0.5, SEAT_Z, 0.97], R = 0.18, tilt = 0.45, ring: V3[] = [];
+  for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, u = Math.cos(a) * R, v = Math.sin(a) * R; ring.push([wc[0] + v * Math.sin(tilt), wc[1] + u, wc[2] + v * Math.cos(tilt)]); }
+  F.push({ pts: ring, color: '#18171b', noCull: true, stroke: false, post: (Pj) => {
+    // věnec (tmavý obrys) a sloupek k palubní desce
+    const ctx = CTX!; ctx.strokeStyle = '#111014'; ctx.lineWidth = Math.max(0.8, 0.035 * PPM); ctx.beginPath(); ring.forEach((q, i) => { const p = Pj(q); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); }); ctx.closePath(); ctx.stroke();
+    const a = Pj(wc), b = Pj([xd - 0.3, SEAT_Z, 0.82]); ctx.lineWidth = Math.max(0.8, 0.05 * PPM); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  } });
+  // volant se kreslí se středem kola (plocha věnce je průhledná výplní – jen tmavý obrys)
+  F[F.length - 1].alpha = 0.25;
+  return F;
+}
+
+const COATS = ['#2d3a55', '#4a2f33', '#3b4a3c', '#5b4a3a', '#2f2f36', '#6a5a48', '#3a3550'], HAIR = ['#2b211c', '#4a3526', '#7a5b3a', '#b9a38a', '#1f1c1b'], HATS = ['#8c2f2f', '#2f4f6f', '#d8d0c0', '#3e5a46'];
+/** jednoduchý řidič projíždějícího auta: opřený trup v kabátě, ruce k volantu, hlava (vlasy / čepice) */
+function dummyDriver(g: CarGeo, v: number): Face[] {
+  const F: Face[] = [], sx = seatX(g), hx = sx - 0.11, z = SEAT_Z, coat = COATS[v % COATS.length], skin = ['#e8c4a8', '#d9ac8a', '#b98762', '#f0d2bc'][v % 4];
+  const tP = (x: number, zz: number, h: number): V3 => [x, zz, h];
+  // trup: opřený ~18° dozadu (od pánve k ramenům)
+  const r0 = hx + 0.02, r1 = hx - 0.15, b = 0.17, sh = 1.08, o: V3 = [hx - 0.08, z, 0.8];
+  const fr = [tP(r0 + 0.1, z - b, 0.55), tP(r1 + 0.1, z - b, sh), tP(r1 + 0.1, z + b, sh), tP(r0 + 0.1, z + b, 0.55)], bk = fr.map((q) => tP(q[0] - 0.2, q[1], q[2]));
+  F.push({ pts: fr, color: coat, o, stroke: false }, { pts: [...bk].reverse(), color: coat, o, stroke: false });
+  for (const [a, c] of [[0, 1], [1, 2], [2, 3], [3, 0]]) F.push({ pts: [fr[a], fr[c], bk[c], bk[a]], color: coat, o, stroke: false });
+  // ruce k volantu (rameno → volant) jako tenké hranoly
+  for (const s of [-1, 1]) F.push(...box(r1 + 0.02, sx + 0.44, z + s * 0.17 - 0.04, z + s * 0.17 + 0.04, 0.9, 0.98, coat, coat, { stroke: false }));
+  // krk, hlava, vlasy nebo čepice
+  F.push(...box(r1 - 0.02, r1 + 0.06, z - 0.05, z + 0.05, sh, sh + 0.06, skin, skin, { stroke: false }));
+  F.push(...box(r1 - 0.06, r1 + 0.11, z - 0.08, z + 0.08, sh + 0.06, sh + 0.27, skin, skin, { stroke: false }));
+  const hat = v % 3 === 0;
+  F.push(...box(r1 - 0.08, r1 + 0.06, z - 0.09, z + 0.09, sh + (hat ? 0.2 : 0.22), sh + (hat ? 0.33 : 0.29), hat ? HATS[v % HATS.length] : HAIR[v % HAIR.length], hat ? HATS[v % HATS.length] : HAIR[v % HAIR.length], { stroke: false }));
   return F;
 }
 

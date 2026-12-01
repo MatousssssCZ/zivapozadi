@@ -22,7 +22,7 @@ import type { AgentState } from './types';
 import type { Camera } from '../scene/camera';
 import type { FallKey, P3 } from '../anim/fallPoses';
 import { directionFromAngle } from './movement';
-import { carGeo, carShape } from '../render/car3d';
+import { carGeo, carShape, seatX, SEAT_Z } from '../render/car3d';
 import type { Car } from './street';
 import type { StreetHost } from './carOwners';
 
@@ -48,13 +48,17 @@ function mixKey(a: FallKey, b: FallKey, k: number): FallKey {
 const STAND = (pitch = 3, head = 0, step = 0): FallKey => ({ t: 0, ph: 'pause', hip: W(0, 1.04), pitch, head, feet: [W(-0.05 - step, 0, -0.08), W(0.06 + step, 0, 0.08)], hands: [W(-0.04, 1.0, -0.12), W(0.06, 1.0, 0.12)], c: ['f0', 'f1'] });
 /** sed na kraji sedačky čelem ven: kořen ve výšce sedadla, chodidla dole na zemi před autem */
 const SIT_OUT = (pitch = 14, head = 10): FallKey => ({ t: 0, ph: 'pause', hip: W(-0.1, 0.56), pitch, head, feet: [W(0.36, -SEAT_H / LEG, -0.1), W(0.42, -SEAT_H / LEG, 0.1)], hands: [W(0.18, 0.62, -0.18), W(0.22, 0.62, 0.18)], c: ['s', 'f0', 'f1'] });
-/** řidič: sed, nohy u pedálů, ruce na volantu */
-const DRIVE = (pitch = 6, head = 2): FallKey => ({ t: 0, ph: 'pause', hip: W(-0.12, 0.56), pitch, head, feet: [W(0.52, 0.06, -0.1), W(0.56, 0.06, 0.1)], hands: [W(0.5, 1.02, -0.14), W(0.52, 1.02, 0.14)], c: ['s'] });
+/**
+ * řidič: sed opřený o sklopené opěradlo (trup ~18° dozadu, hlava za pánví u předního okraje sloupku B),
+ * chodidla u pedálů s mírně pokrčenými koleny, ruce na volantu. `pitch` = náklon vůči opřenému sedu.
+ */
+const RECLINE = 18;
+const DRIVE = (pitch = 6, head = 2): FallKey => ({ t: 0, ph: 'pause', hip: W(-0.12, 0.56), pitch: pitch - RECLINE, head: head + 6, feet: [W(0.6, 0.07, -0.1), W(0.64, 0.07, 0.1)], hands: [W(0.55, 1.0, -0.15), W(0.57, 1.0, 0.15)], c: ['s'] });
 
 interface Geo { xd0: number; xd1: number; D: number; zB: number; SX: number; SZ: number; hs: (x: number) => number; q3: (x: number) => [number, number] }
 function geo(c: Car): Geo {
   const g = carGeo(c.body), S = carShape(c.body), xd0 = g.wsBase[0] - 0.05, xd1 = g.doors === 4 ? (g.wsTop[0] + g.roofBack[0]) / 2 + 0.05 : g.roofBack[0] + 0.25;
-  return { xd0, xd1, D: xd0 - xd1, zB: g.zB, SX: g.wsBase[0] - 0.75, SZ: 0.32, hs: (x) => S.sec(x)[0][1], q3: (x) => S.sec(x)[3] };
+  return { xd0, xd1, D: xd0 - xd1, zB: g.zB, SX: seatX(g), SZ: SEAT_Z, hs: (x) => S.sec(x)[0][1], q3: (x) => S.sec(x)[3] };
 }
 /** bod na dveřích: d = vzdálenost od pantu podél dveří, n = odsazení ven (+) / dovnitř (−), h výška */
 function doorPt(G: Geo, door: number, d: number, n: number, h: number): [number, number, number] {
@@ -135,7 +139,7 @@ export function stepBoard(B: BoardCtx, run: BoardRun, canOpen = true): boolean {
   const inner = (door: number) => doorPt(G, door, G.D * 0.42, -0.05, 0.86); // vnitřní klika
   const corner = (door: number) => doorPt(G, door, G.D - 0.1, 0.02, G.q3(G.xd1 + 0.15)[1] - 0.06); // horní zadní roh dveří (rám okna)
   const roofRail = (): [number, number, number] => { const q = G.q3(G.SX + 0.3); return [G.SX + 0.3, q[0] + 0.03, q[1] - 0.04]; };
-  const wheel: [number, number, number] = [G.SX + 0.52, G.SZ, 0.98];
+  const wheel: [number, number, number] = [G.SX + 0.5, G.SZ, 0.97];
   const beltTop: [number, number, number] = [G.SX - 0.32, G.zB - 0.22, G.q3(G.SX - 0.32)[1] - 0.12];
   const buckle: [number, number, number] = [G.SX - 0.05, G.SZ - 0.36, 0.58];
   const A = { x: G.xd1 - 0.24, z: G.zB + 0.5 }, C = { x: G.SX + 0.1, z: G.zB + 0.44 }, E = { x: G.SX + 0.04, z: G.zB - 0.12 }, Sx = G.SX, Sz = G.SZ;

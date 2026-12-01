@@ -44,7 +44,7 @@ import { SEAT_ROOT } from './carBoarding';
 import { stepBirds, initBirds, forceBirdAction, type BirdHost } from '../birds/birds';
 import { heightAt } from './snowMaterial';
 import { pickCarry, carryPose, carryBusy } from './carry';
-import { carGeo } from '../render/car3d';
+import { carGeo, seatX, SEAT_Z } from '../render/car3d';
 import { carScale } from './street';
 import { stepPlow, newPlowState, plowAxis, axisAt, bladeAhead, bandHalf } from './plow';
 import { tractorScale, DRIVER_SEAT } from '../render/tractor3d';
@@ -652,7 +652,7 @@ export class Simulation {
     for (const c of st.cars) if (c.justParked) {
       c.justParked = false;
       const own = this.freeOwner(); if (!own) continue;
-      const g = carGeo(c.body), k = carScale(cam, this.project, c.X, c.Z), seat = carLocal(cam, c, k, g.wsBase[0] - 0.75, 0.32, SEAT_ROOT);
+      const g = carGeo(c.body), k = carScale(cam, this.project, c.X, c.Z), seat = carLocal(cam, c, k, seatX(g), SEAT_Z, SEAT_ROOT);
       h.show(own, seat.s); own.vehicle = true; c.driver = own.id;
       st.jobs.push({ car: c.id, owner: own.id, kind: 'arrive', ph: 'exitCar', t0: t, stops: [], si: 0 });
     }

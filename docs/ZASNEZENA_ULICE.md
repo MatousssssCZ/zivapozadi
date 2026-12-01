@@ -59,3 +59,17 @@ Kolizní půdorysy jen u paty (lampa, koš, kmen, lavička, plůtek) – průhle
 - Galerie aktivit: **U01 Ometání auta a odjezd**, **U02 Shrnovák s posypem**, **U03 Zapadnutí a vyproštění**, **U04 Úklid chodníku**, **U05 Sněhulák s maminkou** – spustí se hned (bez čekání na náhodný interval).
 - Simulace 900 s: žádný překryv aut v pruhu (nejmenší odstup 1,9 m), plynulé brzdění, žádné zaseknutí.
 - `scripts/perf-check.ts`: ostatní scény beze změny (otisk stavu shodný).
+
+## Sedadlo řidiče a interiér auta
+
+- **Poloha řidiče** (`seatX` v `car3d.ts`, sdílí nástup, jízdu, vlečení i interiér): kořen 0,85 m za patou
+  čelního skla, 0,34 m od osy na straně řidiče. Pánev je pak asi 1,4–1,5 m za přední nápravou a hlava
+  u předního okraje sloupku B (≈ 48 % délky vozu od přídě) – jako u skutečných aut. Dřív seděl řidič
+  předkloněný (+6°) s hlavou asi o 0,3 m vepředu.
+- **Póza** (`DRIVE` v `carBoarding.ts`): trup opřený o sklopené opěradlo (~18° dozadu), chodidla
+  u pedálů (~0,25 m za patou skla) s mírně pokrčenými koleny, ruce na volantu (0,33 m za patou skla).
+- **Interiér**: přední sedadla (sedák, sklopené opěradlo, opěrka hlavy), zadní lavice, palubní deska
+  s přístrojovým štítem, volant na sloupku, tmavá podlaha; čalounění béžové u světlých aut, jinak tmavé.
+  Skla jsou trvale poloprůhledná (tónovaná), interiér je vidět; spodek zakryje bok karoserie.
+- **Projíždějící auta bez postavy ze simulace** mají jednoduchého řidiče (trup v kabátě, ruce
+  k volantu, hlava s vlasy nebo čepicí) – s průhlednými skly by jinak jezdila prázdná.

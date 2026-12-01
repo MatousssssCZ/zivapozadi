@@ -17,7 +17,7 @@ import type { AgentState } from './types';
 import { SIM_DT } from './types';
 import { cameraFor, toWorld, toScreen, type Camera, type World } from '../scene/camera';
 import { hashNoise } from '../math/rng';
-import { carGeo, newCarSnow, CAR_COLORS, type CarBody } from '../render/car3d';
+import { carGeo, seatX, SEAT_Z, newCarSnow, CAR_COLORS, type CarBody } from '../render/car3d';
 import { carScale, type Car, type StreetState } from './street';
 import { SEAT_ROOT, stepBoard, newBoard, boardApproach, type BoardRun } from './carBoarding';
 import { carLocal, placeDriver, enterClip, type StreetHost } from './carOwners';
@@ -282,7 +282,7 @@ export function stepTow(h: StreetHost, st: StreetState, ts: TowState, t: number)
     if (ts.s <= 2.61) {
       c.reversing = false; c.brake = false; c.drivewayIn = false; c.snow = newCarSnow(0.15); h.log('Auto zacouvalo na vjezd.');
       // řidič (majitel) sedí uvnitř – vystoupí a odejde po chodníku
-      if (a) { const seat = carLocal(cam, c, k, g.wsBase[0] - 0.75, 0.32, SEAT_ROOT); h.show(a, seat.s); a.vehicle = true; c.driver = a.id; }
+      if (a) { const seat = carLocal(cam, c, k, seatX(g), SEAT_Z, SEAT_ROOT); h.show(a, seat.s); a.vehicle = true; c.driver = a.id; }
       go('arrExit');
     }
   }

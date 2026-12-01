@@ -19,7 +19,7 @@ import { SIM_DT } from './types';
 import type { ProjectFile } from '../model/types';
 import { cameraFor, toScreen, toWorld, type Camera } from '../scene/camera';
 import { hashNoise } from '../math/rng';
-import { carGeo, type CarSnow } from '../render/car3d';
+import { carGeo, seatX, SEAT_Z, type CarSnow } from '../render/car3d';
 import { carScale, type Car, type StreetState } from './street';
 import { stepBoard, newBoard, boardApproach, SEAT_ROOT, type BoardRun } from './carBoarding';
 
@@ -258,7 +258,7 @@ function cellPoint(g: ReturnType<typeof carGeo>, key: keyof CarSnow, i: number, 
 }
 /** řidič na sedadle (poloha a sed), kreslí se uvnitř auta */
 export function placeDriver(cam: Camera, c: Car, k: number, a: AgentState, t: number) {
-  const g = carGeo(c.body), seat = carLocal(cam, c, k, g.wsBase[0] - 0.75, 0.32, SEAT_ROOT);
+  const g = carGeo(c.body), seat = carLocal(cam, c, k, seatX(g), SEAT_Z, SEAT_ROOT);
   const ahead = carLocal(cam, c, k, g.wsBase[0] + 2, 0.32, 0);
   a.hidden = false; a.vehicle = true; a.pos = seat.s; a.lift = seat.g.y - seat.s.y; a.off = undefined; a.speed = 0;
   a.facing = Math.atan2(ahead.g.y - seat.g.y, ahead.g.x - seat.g.x); a.groundHeading = c.hd;
