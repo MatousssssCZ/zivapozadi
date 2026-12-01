@@ -9,8 +9,9 @@ import { drawFacade } from './facade';
 import { SPECIES } from '../sim/animals';
 import { ballAt } from '../activities/snowballFight';
 import { particleAt, snowDensityFactor, windIntegral } from '../sim/environment';
+import { airOn, drawHaze, drawBreath, drawNearFlakes, flakeGlow, type LightPt } from './atmosphere';
 import { drawCozyWindows, drawCozyGround, drawDusk, drawDuskWindows, drawTreeLights } from './cozyRender';
-import { drawGroundIntegration, drawObjectIntegration, gradedImage, characterLightAt } from './integration';
+import { drawGroundIntegration, drawObjectIntegration, gradedImage, characterLightAt, lightPoints } from './integration';
 import type { ProjectFile, SceneObject, AssetEntry } from '../model/types';
 import type { Simulation } from '../sim/simulation';
 import type { AgentState, PropState } from '../sim/types';
@@ -370,10 +371,18 @@ function drawAgent(ctx: Ctx, project: ProjectFile, sim: Simulation, a: AgentStat
   if (lit.g > 0.006) {
     const H = 150 * cv.scale, W = 90 * cv.scale;
     const rect = { x: cv.x - W / 2, y: cv.y - H, w: W, h: H + 6 * cv.scale };
-    if (drawLitROI(ctx, rect, (c) => drawAgentBody(c, project, sim, a, cv, m, images), (c) => warmOverlay(c, rect, lit.g, lit.color, lit.dx, 0.55))) return;
+    if (drawLitROI(ctx, rect, (c) => drawAgentBody(c, project, sim, a, cv, m, images), (c) => warmOverlay(c, rect, lit.g, lit.color, lit.dx, 0.55))) { agentBreath(ctx, project, a, cv); return; }
   }
   drawAgentBody(ctx, project, sim, a, cv, m, images);
+  agentBreath(ctx, project, a, cv);
   void cupScaleFallback;
+}
+const BREATH_DIR: Record<string, number> = { E: 1, W: -1, SE: 0.5, SW: -0.5, NE: 0.6, NW: -0.6, N: 0, S: 0 };
+/** pára z dechu (útulnost – vzduch); mluvící a smějící se postavy mají vlastní obláčky ze simulace */
+function agentBreath(ctx: Ctx, project: ProjectFile, a: AgentState, cv: ReturnType<typeof characterVisual>) {
+  if (!airOn(project, 'breath') || a.vehicle || a.boardAt || a.anim.speaking || a.anim.gestures?.some((g) => g.fam === 'laugh') || !litCtx) return;
+  const mouth = localToScene(cv, { x: cv.pose.head.x + 4.5, y: cv.pose.head.y + 3 });
+  drawBreath(ctx, project, a.id, mouth, cv.scale, BREATH_DIR[a.anim.dir as string] ?? 0, Math.cos(a.facing) * (a.speed ?? 0), litCtx.t);
 }
 function drawAgentBody(ctx: Ctx, project: ProjectFile, sim: Simulation, a: AgentState, cv: ReturnType<typeof characterVisual>, m: Simulation['manifests'][string], images: AssetImages) {
   const c = sim.characterOf(a.id)!;
@@ -857,6 +866,10 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
   const worldObjs = visible.filter(({ o }) => o.layer === 'world').map(({ o }) => o);
   drawGroundIntegration(ctx, project, worldObjs, assets, opts.time);
   if (project.cozy) drawCozyGround(ctx, project, opts.time);
+  if (project.cozy?.air?.haze) drawHaze(ctx, project, opts.time);
+  const airL: LightPt[] = airOn(project, 'flakeGlow') && sc.snowfall.enabled ? lightPoints(project, worldObjs, assets, opts.time) : [];
+  const layered = airOn(project, 'snowLayers') && sc.snowfall.enabled;
+  if (layered) drawSnowfall(ctx, project, opts.time, opts.reducedMotion ? 0.4 : 1, { layer: 'back', lights: airL });
   litCtx = { objects: worldObjs.filter((o) => o.integration), assets, t: opts.time };
   spriteSrc = images;
 
@@ -1145,7 +1158,8 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
 
   for (const { o } of fixed('foreground')) drawObject(ctx, o, assets.get(o.assetId), images.get(o.assetId));
   if (project.cozy) { drawDusk(ctx, project, opts.time); drawDuskWindows(ctx, project, (sc.backgroundAssetId ? images.get(sc.backgroundAssetId) : null) as never, opts.time); }
-  if (sc.snowfall.enabled) drawSnowfall(ctx, project, opts.time, opts.reducedMotion ? 0.4 : 1);
+  if (sc.snowfall.enabled) drawSnowfall(ctx, project, opts.time, opts.reducedMotion ? 0.4 : 1, layered ? { layer: 'front', lights: airL } : { lights: airL });
+  if (layered && !opts.reducedMotion) drawNearFlakes(ctx, project, opts.time, airL);
 }
 
 /**
@@ -1290,7 +1304,8 @@ function propY(p: PropState): number {
 }
 
 /** Deterministické sněžení: poloha vločky je čistá funkce (seed, index, čas). */
-export function drawSnowfall(ctx: Ctx, project: ProjectFile, t: number, densityK = 1) {
+export function drawSnowfall(ctx: Ctx, project: ProjectFile, t: number, densityK = 1, air: { layer?: 'back' | 'front'; lights?: LightPt[] } = {}) {
+  const glowI = air.lights?.length ? (project.cozy?.intensity ?? 0.6) / 0.6 : 0;
   const { width: W, height: H } = project.scene;
   const env = project.scene.environment;
   const df = snowDensityFactor(project.seed, t, !!env?.variableSnow);
@@ -1303,6 +1318,7 @@ export function drawSnowfall(ctx: Ctx, project: ProjectFile, t: number, densityK
     const vis = env?.variableSnow ? Math.max(0, Math.min(1, ((df / 1.15) - hashNoise(seed, i, 9)) / 0.04 + 0.5)) : 1;
     if (vis <= 0) continue;
     const depth = hashNoise(seed, i, 1); // 0 = daleko, 1 = blízko
+    if (air.layer && (air.layer === 'back') !== (depth < 0.4)) continue; // vrstvy: daleké vločky za postavami
     const size = 1.2 + depth * 3.2;
     const speed = 22 + depth * 55;
     const y0 = hashNoise(seed, i, 2) * (H + 40);
@@ -1313,6 +1329,7 @@ export function drawSnowfall(ctx: Ctx, project: ProjectFile, t: number, densityK
     x = ((x % (W + 20)) + W + 20) % (W + 20) - 10;
     ctx.fillStyle = `rgba(255,255,255,${((0.45 + depth * 0.45) * vis).toFixed(3)})`;
     ctx.beginPath(); ctx.arc(x, y, size, 0, Math.PI * 2); ctx.fill();
+    if (glowI) flakeGlow(ctx, air.lights!, x, y, size, glowI * vis);
   }
 }
 

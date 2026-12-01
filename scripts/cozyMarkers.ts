@@ -10,7 +10,7 @@ import type { CozyConfig, CozyWindow } from '../src/core/cozy/cozy';
 
 const DATA = new URL('./data/cozy-windows.json', import.meta.url);
 type Kind = 'street' | 'pastel' | 'tree';
-const BASE = { enabled: true, intensity: 0.6, dusk: { enabled: true, seconds: 300, strength: 0.5 }, lampIgnite: true, treeLights: true, silhouettes: true };
+const BASE = { enabled: true, intensity: 0.6, dusk: { enabled: true, seconds: 300, strength: 0.5 }, lampIgnite: true, treeLights: true, silhouettes: true, air: { snowLayers: true, flakeGlow: true, breath: true, haze: 0.6 } };
 /** ručně doplněná okna, která detekce nenajde (pekařství na ulici má výlohu jiné barvy) */
 const EXTRA: Record<string, CozyWindow[]> = {
   street: [{ id: 'vyloha_pekarstvi', x: 812, y: 442, w: 212, h: 80, kind: 'shop' }],
@@ -22,7 +22,8 @@ type Data = { street?: CozyWindow[]; pastel?: CozyWindow[]; bulbs?: Record<strin
 const readData = (): Data => (existsSync(DATA) ? JSON.parse(readFileSync(DATA, 'utf8')) : {});
 export function cozyFor(kind: Kind): CozyConfig {
   if (kind === 'tree') return { enabled: true, intensity: 0.6, windows: [], treeLights: true };
-  return { ...structuredClone(BASE), windows: [...(readData()[kind] ?? []), ...EXTRA[kind]], groundY: GROUND_Y[kind] };
+  const base = structuredClone(BASE); if (kind === 'street') base.air.haze = 0.3; // domy ulice jsou blízko – jen slabý opar
+  return { ...base, windows: [...(readData()[kind] ?? []), ...EXTRA[kind]], groundY: GROUND_Y[kind] };
 }
 /** body světýlek vánočního stromu (klíč: 'tree' = Liberec, 'strom-radnice' = náměstí s radnicí) */
 export const treeBulbs = (key: string): [number, number][] => readData().bulbs?.[key] ?? [];

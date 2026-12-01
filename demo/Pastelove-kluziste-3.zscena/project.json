@@ -9859,6 +9859,12 @@
     "lampIgnite": true,
     "treeLights": true,
     "silhouettes": true,
+    "air": {
+      "snowLayers": true,
+      "flakeGlow": true,
+      "breath": true,
+      "haze": 0.6
+    },
     "windows": [
       {
         "id": "o1",

@@ -15,6 +15,8 @@ export interface CozyConfig {
   /** lampy se na začátku postupně rozsvítí s krátkým bliknutím */ lampIgnite?: boolean;
   /** světýlka na vánočním stromku (stromy se body světýlek) */ treeLights?: boolean;
   /** siluety za záclonou */ silhouettes?: boolean;
+  /** vzduch (etapa D): dvě vrstvy sněžení, třpyt vloček ve světle lamp, pára z dechu, opar v dálce */
+  air?: { snowLayers?: boolean; flakeGlow?: boolean; breath?: boolean; haze?: number };
 }
 export const cozyIntensity = (c?: CozyConfig) => (c && c.enabled !== false ? Math.max(0, Math.min(1, c.intensity ?? 0.6)) : 0);
 

@@ -1,4 +1,4 @@
-# Útulnost scény (etapa A)
+# Útulnost scény (etapy A a D)
 
 Jemné světelné efekty, které dělají malovaná pozadí „živými“ a útulnými. Vše je čistá funkce času
 a semínka scény (žádný stav simulace) – náhled i export dají stejný obraz, simulace se nemění.
@@ -21,6 +21,18 @@ dostat tlačítkem „＋ Přidat útulnost“ v seznamu činností.
 Efekty se kreslí jen na **teplé svítící sklo** okna v pozadí (maska z barvy pixelů), takže rám
 a kámen kolem zůstávají; stín postavy se kreslí na celou tabuli (sklo i záclonu) bez rámu.
 Při omezeném pohybu (reduced motion) se vypne svíčka, televize, vlna a třpyt světýlek.
+
+## Vzduch (etapa D)
+
+| Efekt | Popis |
+|---|---|
+| Sníh ve dvou vrstvách | Drobné vzdálené vločky padají za lidmi a objekty, střední a velké před nimi; navíc pár velkých měkkých (neostrých) vloček těsně před kamerou. |
+| Třpyt vloček ve světle | Vločka, která proletí kuželem rozsvícené lampy, se teple rozzáří (síla podle vzdálenosti od lucerny a podle rozsvícení lampy). |
+| Pára z dechu | Každá venkovní postava zhruba každé 3–5 s vydechne krátký obláček od úst ve směru pohledu; obláček zůstává ve vzduchu (jdoucí postava z něj odchází), stoupá, roste a vítr ho unáší. Mluvící a smějící se postavy mají dál své obláčky ze simulace. |
+| Opar v dálce | Světlý namodralý závoj nejsilnější těsně nad obzorem (pata vzdálených domů) a dvě pomalu plující mlžné lavice; při stmívání tmavne. |
+
+Panel Útulnost → oddíl **Vzduch** (přepínače a síla oparu 0–1). Kluziště: opar 0,6, ulice 0,3
+(domy jsou blízko). Vzduch je jen kresba – simulace ani její stav se nemění.
 
 ## Nastavení
 
@@ -46,5 +58,6 @@ generátory scén je v `scripts/data/cozy-windows.json`).
 ## Soubory
 
 - `src/core/cozy/cozy.ts` – konfigurace, stmívání, rozsvěcení lamp, stav okna v čase, hledání oken.
+- `src/core/render/atmosphere.ts` – opar, pára z dechu, třpyt vloček, velké vločky v popředí.
 - `src/core/render/cozyRender.ts` – kreslení oken, záře na zemi, stmívání, světýlek, nerozsvícené lucerny.
 - `src/renderer/panels/CozyPanel.tsx` – panel v editoru.

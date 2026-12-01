@@ -310,3 +310,15 @@ function rectOf(o: SceneObject, a: AssetEntry): Rect {
   const ax = o.flipX ? 1 - an.x : an.x;
   return { x: o.x - ax * w, y: o.y - an.y * h, w, h };
 }
+
+/** Obrazové body svítících luceren (pro třpyt vloček v jejich světle): poloha, dosah, jas (s rozsvěcením). */
+export function lightPoints(project: ProjectFile, objects: SceneObject[], assets: Map<string, AssetEntry>, t: number): { x: number; y: number; R: number; g: number }[] {
+  const cam = cameraFor(project.scene), out: { x: number; y: number; R: number; g: number }[] = [];
+  for (const o of objects) {
+    const I = o.integration, a = assets.get(o.assetId);
+    if (!I?.lights.enabled || !a?.shape?.lights?.length) continue;
+    const r = rectOf(o, a), on = lampOn(project.cozy, project.seed, o.id, t); if (on < 0.02) continue;
+    a.shape.lights.forEach((l, i) => { const { s } = lightPos(o, l, r, cam); out.push({ x: s.x, y: s.y, R: Math.max(30, r.h * 0.32 * Math.min(1.6, l.radiusM / 1.6)), g: I.lights.gain * on * flickerAt(l, seedOf(o) + i, t) }); });
+  }
+  return out;
+}

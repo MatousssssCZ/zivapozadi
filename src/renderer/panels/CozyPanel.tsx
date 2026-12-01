@@ -9,7 +9,7 @@ import type { ProjectFile } from '../../core/model/types';
 import { detectWindows, type CozyConfig } from '../../core/cozy/cozy';
 import { live, upd } from './RightPanel';
 
-export const NEW_COZY = (): CozyConfig => ({ enabled: true, intensity: 0.6, windows: [], dusk: { enabled: true, seconds: 300, strength: 0.5 }, lampIgnite: true, treeLights: true, silhouettes: true });
+export const NEW_COZY = (): CozyConfig => ({ enabled: true, intensity: 0.6, windows: [], dusk: { enabled: true, seconds: 300, strength: 0.5 }, lampIgnite: true, treeLights: true, silhouettes: true, air: { snowLayers: true, flakeGlow: true, breath: true, haze: 0.4 } });
 
 function findWindows(p: ProjectFile) {
   const id = p.scene.backgroundAssetId, im = id ? (store.images.get(id) as (CanvasImageSource & { width: number; height: number }) | null | undefined) : null;
@@ -44,6 +44,13 @@ export function CozyProps({ p }: { p: ProjectFile }) {
         <Check label="Rozmazané postavy za záclonou" value={c.silhouettes !== false} onChange={(v) => set('Siluety v oknech', (x) => { x.silhouettes = v; })} />
         <Row label="Pata fasád (y)" hint="Výška chodníku u domů – záře z oken přízemí a výloh dopadá sem; prázdné = bez záře na zemi"><NumField value={c.groundY ?? 0} min={0} max={H} step={1} onCommit={(v) => set('Pata fasád', (x) => { x.groundY = v > 0 ? v : undefined; })} /></Row>
         <div className="muted small">Světýlka se kreslí na stromech, jejichž obrázek má body světýlek (vlastnost „sparkle“ assetu).</div>
+      </Section>
+      <Section title="Vzduch">
+        <Check label="Sníh ve dvou vrstvách (vzdálené vločky za lidmi, velké měkké vločky v popředí)" value={!!c.air?.snowLayers} onChange={(v) => set('Vrstvy sněžení', (x) => { x.air = { ...x.air, snowLayers: v }; })} />
+        <Check label="Vločky se třpytí ve světle lamp" value={!!c.air?.flakeGlow} onChange={(v) => set('Třpyt vloček', (x) => { x.air = { ...x.air, flakeGlow: v }; })} />
+        <Check label="Pára z dechu kolemjdoucích" value={!!c.air?.breath} onChange={(v) => set('Pára z dechu', (x) => { x.air = { ...x.air, breath: v }; })} />
+        <Row label="Opar v dálce (0–1)" hint="Světlý závoj nad obzorem a pomalu plující mlžné lavice; 0 = vypnuto"><NumField value={c.air?.haze ?? 0} min={0} max={1} step={0.05} onCommit={(v) => set('Opar v dálce', (x) => { x.air = { ...x.air, haze: v }; })} /></Row>
+        <div className="muted small">Vrstvy a třpyt se projeví jen při zapnutém sněžení.</div>
       </Section>
       <Section title={`Okna (${c.windows.length})`}>
         <div className="muted small">Okno = obdélník svítícího skla. Efekty se kreslí jen na teplé sklo v pozadí, rám zůstane. Na plátně se táhne levý horní roh.</div>
