@@ -1,4 +1,4 @@
-# Útulnost scény (etapy A a D)
+# Útulnost scény (etapy A, D a B)
 
 Jemné světelné efekty, které dělají malovaná pozadí „živými“ a útulnými. Vše je čistá funkce času
 a semínka scény (žádný stav simulace) – náhled i export dají stejný obraz, simulace se nemění.
@@ -33,6 +33,22 @@ Při omezeném pohybu (reduced motion) se vypne svíčka, televize, vlna a třpy
 
 Panel Útulnost → oddíl **Vzduch** (přepínače a síla oparu 0–1). Kluziště: opar 0,6, ulice 0,3
 (domy jsou blízko). Vzduch je jen kresba – simulace ani její stav se nemění.
+
+## Klidné tempo (etapa B)
+
+Na rozdíl od světla a vzduchu mění tempo **simulaci** (chování postav a ptáků) – proto je jen ve scénách,
+kde je zapnuté (ulice, kluziště); ostatní scény se chovají přesně jako dřív.
+
+| Chování | Popis |
+|---|---|
+| Zastavení na trase | Procházející se občas (zhruba u 40 % průchodů) na 2,5–6 s zastaví: podívá se do rozsvíceného okna nad sebou, na vánoční strom, nebo nahoru do sněžení – pak plynule pokračuje po své trase. Jen sám (ne s dítětem, psem ani přítelem) a ve vnitřní části obrazu. |
+| Lavičky | Kolemjdoucí si občas zajdou sednout (ulice: lavička u lampy se 2 místy; kluziště: lavička u branky, vždy 2 místa zůstanou bruslařům). |
+| Krmení ptáků | Asi polovina sedících krmí ptáky: dívá se před sebe, každé ~4,6 s sáhne do klína a švihem ruky rozhodí drobky; před lavičkou přibývají drobky (nejvýš 18). Holubi a vrabci (i kos) se k drobkům slétnou, zobou a chodí mezi nimi; krmící je neplaší, ostatní kolemjdoucí ano. |
+| Pomalejší chůze | Ve sněžení a za soumraku chodí lidé klidněji (až o ~15 %); bruslaři beze změny. |
+
+Panel Útulnost → oddíl **Tempo a lavičky** (šance zastavení, sednutí, krmení; pomalejší chůze; výběr laviček).
+Ověřeno: deterministické (dva běhy shodné), nikdo nezůstane stát déle než trvá zastavení; za 15 min
+na ulici ~35 zastavení a 5× krmení (až 7 ptáků u drobků), na kluzišti ~47 zastavení a 4× krmení.
 
 ## Nastavení
 

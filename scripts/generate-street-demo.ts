@@ -17,7 +17,7 @@ import { generateGroup } from '../src/core/anim/appearanceGenerator';
 import { createProjectDir, saveProject, importAssetFile } from '../src/node/projectIO';
 import { defaultIntegration } from '../src/core/render/integration';
 import { importBreeds } from './generate-liberec-demo';
-import { cozyFor } from './cozyMarkers';
+import { cozyFor, STREET_BENCH_SEATS } from './cozyMarkers';
 import { cameraFor, toWorld } from '../src/core/scene/camera';
 
 const G = 'grafika/zasnezena-ulice';
@@ -81,7 +81,7 @@ export async function generateStreet(dir: string): Promise<ProjectFile> {
   p.objects = [
     obj({ id: 'obj_lampa_far', name: 'Lampa (vzdálená)', assetId: lamp.id, x: P.lampFar.at[0], y: P.lampFar.at[1], scale: kLf, integration: lampI(), footprint: fp(kLf, 9, 4) }),
     obj({ id: 'obj_lampa_near', name: 'Lampa (blízká)', assetId: lamp.id, x: P.lampNear.at[0], y: P.lampNear.at[1], scale: kLn, integration: lampI(), footprint: fp(kLn, 12, 5) }),
-    obj({ id: 'obj_lavicka', name: 'Lavička', assetId: bench.id, x: P.bench.at[0], y: P.bench.at[1], scale: kB, footprint: fp(kB, 62, 10) }),
+    obj({ id: 'obj_lavicka', name: 'Lavička', assetId: bench.id, x: P.bench.at[0], y: P.bench.at[1], scale: kB, footprint: fp(kB, 62, 10), interaction: STREET_BENCH_SEATS() }),
     obj({ id: 'obj_kos', name: 'Koš', assetId: bin.id, x: P.bin.at[0], y: P.bin.at[1], scale: kK, footprint: fp(kK, 18, 8) }),
     obj({ id: 'obj_plotek1', name: 'Plůtek 1', assetId: fence.id, x: P.fence1.at[0], y: P.fence1.at[1], scale: kF, footprint: fp(kF, 58, 3) }),
     obj({ id: 'obj_plotek2', name: 'Plůtek 2', assetId: fence.id, x: P.fence2.at[0], y: P.fence2.at[1], scale: kF, footprint: fp(kF, 58, 3) }),

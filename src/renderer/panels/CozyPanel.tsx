@@ -52,6 +52,19 @@ export function CozyProps({ p }: { p: ProjectFile }) {
         <Row label="Opar v dálce (0–1)" hint="Světlý závoj nad obzorem a pomalu plující mlžné lavice; 0 = vypnuto"><NumField value={c.air?.haze ?? 0} min={0} max={1} step={0.05} onCommit={(v) => set('Opar v dálce', (x) => { x.air = { ...x.air, haze: v }; })} /></Row>
         <div className="muted small">Vrstvy a třpyt se projeví jen při zapnutém sněžení.</div>
       </Section>
+      <Section title="Tempo a lavičky">
+        <Check label="Klidné tempo (zastavení, lavičky, pomalejší chůze)" value={!!c.pace && c.pace.enabled !== false} onChange={(v) => upd('Tempo', (d) => { d.cozy = { ...d.cozy!, pace: { pauses: 0.4, feed: 0.5, sit: 0.2, slow: true, benches: [], ...(d.cozy!.pace ?? {}), enabled: v } }; })} />
+        {c.pace && c.pace.enabled !== false && <>
+          <Row label="Zastavení na trase (0–1)" hint="Šance, že se procházející po cestě zastaví (podívá se do okna, na strom, do sněžení)"><NumField value={c.pace.pauses ?? 0.4} min={0} max={1} step={0.05} onCommit={(v) => upd('Zastavení na trase', (d) => { d.cozy = { ...d.cozy!, pace: { ...d.cozy!.pace!, pauses: v } }; })} /></Row>
+          <Row label="Zajít si sednout (0–1)"><NumField value={c.pace.sit ?? 0.2} min={0} max={1} step={0.05} onCommit={(v) => upd('Sednutí na lavičku', (d) => { d.cozy = { ...d.cozy!, pace: { ...d.cozy!.pace!, sit: v } }; })} /></Row>
+          <Row label="Krmení ptáků z lavičky (0–1)" hint="Šance, že sedící rozhazuje drobky – holubi a vrabci se slétnou; jen s vrstvou ptáků"><NumField value={c.pace.feed ?? 0.5} min={0} max={1} step={0.05} onCommit={(v) => upd('Krmení ptáků', (d) => { d.cozy = { ...d.cozy!, pace: { ...d.cozy!.pace!, feed: v } }; })} /></Row>
+          <Check label="Ve sněžení a za soumraku pomalejší chůze" value={!!c.pace.slow} onChange={(v) => upd('Pomalejší chůze', (d) => { d.cozy = { ...d.cozy!, pace: { ...d.cozy!.pace!, slow: v } }; })} />
+          <Row label="Lavičky" hint="Objekty s místy k sezení (body „seat“); lavička kluziště se používá vždy">
+            <Select value="" options={[{ value: '', label: `${(c.pace.benches ?? []).length} vybráno – přidat…` }, ...p.objects.filter((o) => o.interaction?.points.some((q) => q.kind === 'seat') && !(c.pace!.benches ?? []).includes(o.id) && o.id !== p.rink?.entry?.benchId).map((o) => ({ value: o.id, label: o.name }))]} onChange={(v) => v && upd('Lavička', (d) => { d.cozy = { ...d.cozy!, pace: { ...d.cozy!.pace!, benches: [...(d.cozy!.pace!.benches ?? []), v] } }; })} />
+          </Row>
+          {(c.pace.benches ?? []).map((id) => <Row key={id} label={p.objects.find((o) => o.id === id)?.name ?? id}><button className="icon" title="Odebrat lavičku" onClick={() => upd('Odebrání lavičky', (d) => { d.cozy = { ...d.cozy!, pace: { ...d.cozy!.pace!, benches: (d.cozy!.pace!.benches ?? []).filter((x) => x !== id) } }; })}>✕</button></Row>)}
+        </>}
+      </Section>
       <Section title={`Okna (${c.windows.length})`}>
         <div className="muted small">Okno = obdélník svítícího skla. Efekty se kreslí jen na teplé sklo v pozadí, rám zůstane. Na plátně se táhne levý horní roh.</div>
         <div className="actions">

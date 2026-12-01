@@ -90,3 +90,23 @@ export function drawNearFlakes(ctx: Ctx, p: ProjectFile, t: number, L: LightPt[]
     if (L.length) flakeGlow(ctx, L, x, y, r * 0.5, I * 0.6);
   }
 }
+
+/**
+ * Drobky před lavičkou krmícího člověka: s každým hodem (~4,6 s) přibudou 3 drobky v rozhozu, nejvýš 18;
+ * světlé teplé tečky na zemi (velikost podle hloubky).
+ */
+export function drawCrumbs(ctx: Ctx, p: ProjectFile, agents: { id: string; visit?: { feed?: boolean; crumbs?: { x: number; y: number } | null } | null; anim: { sit?: { t: number; kind: string } | null } }[]) {
+  for (const a of agents) {
+    const c = a.visit?.feed ? a.visit.crumbs : null, s = a.anim.sit; if (!c || !s || s.kind !== 'feed' || s.t < 1.2) continue;
+    const h = idn(a.id) % 100003, n = Math.min(18, 3 * (1 + Math.floor((s.t - 1.2) / 4.6))), k = p.scene.depth.enabled ? Math.max(0.3, (c.y - p.scene.depth.yFar) / (p.scene.depth.yNear - p.scene.depth.yFar)) : 1;
+    const sc = 0.7 + 0.6 * k;
+    ctx.save();
+    for (let i = 0; i < n; i++) {
+      const ang = hashNoise(h, 16301, i) * Math.PI * 2, d = Math.sqrt(hashNoise(h, 16302, i)) * 38 * sc;
+      const x = c.x + Math.cos(ang) * d, y = c.y + Math.sin(ang) * d * 0.35, r = (0.9 + 0.8 * hashNoise(h, 16303, i)) * sc;
+      ctx.fillStyle = i % 3 ? 'rgba(214,176,120,0.95)' : 'rgba(236,206,150,0.95)';
+      ctx.beginPath(); ctx.ellipse(x, y, r * 1.2, r * 0.8, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+}

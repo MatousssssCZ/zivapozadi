@@ -63,7 +63,7 @@ export interface AnimState {
   /** Bruslení: póza celého těla z cílů (rink.ts → skatePose), přebírá chůzi. */
   skate?: import('./fallPoses').FallKey | null;
   /** Sed na lavičce: odpočinek nebo přezouvání bruslí (čas, délka, váha prolnutí 0–1). */
-  sit?: { kind: 'rest' | 'change' | 'kneel' | 'bend' | 'squat' | 'sled' | 'lift' | 'tuck' | 'angel' | 'climb' | 'ski' | 'drive'; r?: number; t: number; dur: number; w: number; from?: { x: number; y: number }; to?: { x: number; y: number }; /** póza zadaná přímo simulací (nástup do auta) – má přednost před `kind`; ruce se pak skládají až po ní */ key?: import('./fallPoses').FallKey } | null;
+  sit?: { kind: 'rest' | 'feed' | 'change' | 'kneel' | 'bend' | 'squat' | 'sled' | 'lift' | 'tuck' | 'angel' | 'climb' | 'ski' | 'drive'; r?: number; t: number; dur: number; w: number; from?: { x: number; y: number }; to?: { x: number; y: number }; /** póza zadaná přímo simulací (nástup do auta) – má přednost před `kind`; ruce se pak skládají až po ní */ key?: import('./fallPoses').FallKey } | null;
   /** Poklus (0–1): vrstva nad chůzí – vyšší zvedání kolen, pokrčené kmitající paže, předklon, víc pérování. */
   run?: number;
   /** Na nohou jsou brusle (chůze po sněhu k brance / od ní) – kreslí se nůž. */

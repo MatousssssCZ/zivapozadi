@@ -17,7 +17,11 @@ export interface CozyConfig {
   /** siluety za záclonou */ silhouettes?: boolean;
   /** vzduch (etapa D): dvě vrstvy sněžení, třpyt vloček ve světle lamp, pára z dechu, opar v dálce */
   air?: { snowLayers?: boolean; flakeGlow?: boolean; breath?: boolean; haze?: number };
+  /** tempo (etapa B): zastavení na trase, lavičky (krmení ptáků), pomalejší chůze ve sněhu a za soumraku */
+  pace?: { enabled?: boolean; /** šance zastavit se při průchodu 0–1 */ pauses?: number; /** objekty laviček s místy k sezení (kromě lavičky kluziště) */ benches?: string[]; /** šance, že sedící krmí ptáky 0–1 */ feed?: number; /** šance zajít si sednout 0–1 */ sit?: number; slow?: boolean };
 }
+/** nastavení tempa, je-li zapnuté (jinak null – scéna se chová jako dřív) */
+export const paceOf = (c?: CozyConfig) => (c && c.enabled !== false && c.pace && c.pace.enabled !== false ? c.pace : null);
 export const cozyIntensity = (c?: CozyConfig) => (c && c.enabled !== false ? Math.max(0, Math.min(1, c.intensity ?? 0.6)) : 0);
 
 const ss = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };

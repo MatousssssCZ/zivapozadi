@@ -104,7 +104,17 @@ export interface BirdHost {
   /** pohybující se aktéři (svět, m): lidé, děti, psi, kočky, vozidla */ actors(): { X: number; Z: number; vX: number; vZ: number; kind: 'person' | 'child' | 'dog' | 'cat' | 'vehicle' }[];
   log(m: string): void;
   /** dosažené místo sněhu je odklizené (lopatou) */ cleared?(X: number, Z: number): boolean;
+  /** drobky od krmícího člověka na lavičce (svět, m; r = poloměr rozhozu) – holubi a vrabci se slétnou */ crumbs?(): { X: number; Z: number; r: number }[];
 }
+/** bod mezi drobky (nebo null, když nikdo nekrmí); druh: holub, vrabec, kos */
+export function crumbPoint(h: BirdHost, b: { id: number; n: number; sp: SpeciesId }): W3 | null {
+  if (b.sp !== 'pigeon' && b.sp !== 'sparrow' && b.sp !== 'blackbird') return null;
+  const cs = h.crumbs?.() ?? []; if (!cs.length) return null;
+  const c = cs[Math.floor(rnd(h.project, b) * cs.length)], a = rnd(h.project, b) * Math.PI * 2, d = Math.sqrt(rnd(h.project, b)) * c.r;
+  return { X: c.X + Math.cos(a) * d, Z: c.Z + Math.sin(a) * d * 0.6, H: 0 };
+}
+/** je pták u drobků? */
+const nearCrumbs = (h: BirdHost, b: { X: number; Z: number }) => (h.crumbs?.() ?? []).some((c) => Math.hypot(b.X - c.X, b.Z - c.Z) < c.r + 0.35);
 
 // ------------------------------------------------------------------ pomocné
 export const ss = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
@@ -233,7 +243,9 @@ function spawnGroup(h: BirdHost, st: BirdsState, cam: Camera, t: number) {
     const b: Bird = { id: st.nextId++, sp, m: S.models[Math.floor(hashNoise(p.seed, 13100 + st.nextId) * S.models.length)], g, mode: 'fly', act: 'fly', t0: t, until: 0, X: 0, Z: 0, H: 0, dir: fromLeft ? 1 : -1, turn: fromLeft ? 1 : -1, alert: 0, scared: -99, calm: 0, n: 0, ph: hashNoise(p.seed, 13200 + st.nextId), flapPh: hashNoise(p.seed, 13300 + st.nextId), stay: 0, dist: 0, headT: 0, head: 0 };
     b.stay = t + 70 + 160 * rnd(p, b);
     let to: W3 | null = null;
-    if (ground) { to = groundPoint(h, cam, ground, b, first); if (to) b.tgt = { k: 'ground', X: to.X, Z: to.Z, area: ground.id }; }
+    const cr = (sp === 'pigeon' || sp === 'sparrow') && rnd(p, tmp) < 0.7 ? crumbPoint(h, b) : null; // někdo krmí – skupina letí k lavičce
+    if (cr) { to = cr; b.tgt = { k: 'ground', X: cr.X, Z: cr.Z, area: cfg.grounds[0]?.id ?? 'drobky' }; }
+    else if (ground) { to = groundPoint(h, cam, ground, b, first); if (to) b.tgt = { k: 'ground', X: to.X, Z: to.Z, area: ground.id }; }
     if (!to) { const pk = pickPerch(h, st, b, (q) => (cfg.daytime === 'night' && q.covered ? 3 : 1) * (sp === 'sparrow' && q.kind === 'hedge' ? 2 : 1)); if (pk) { reserve(st, pk.key, b); to = perchSpot(cam, p, pk.q, pk.key); b.tgt = { k: 'perch', id: pk.q.id }; } }
     if (!to) { st.nextId--; continue; }
     first ??= to;
@@ -411,14 +423,17 @@ function stepGround(h: BirdHost, st: BirdsState, cam: Camera, b: Bird, t: number
   if (lifeGround(h, st, cam, b, t)) return;
   // nová fráze (při dokončení předchozí)
   const area = cfg.grounds.find((g) => pointInPolygon(toScreen(cam, { X: b.X, Z: b.Z }), g.poly)) ?? cfg.grounds.find((g) => S.surfaces.includes(g.surface));
-  const food = area ? groundFood(h, st, area, b) : 0, r = rnd(p, b);
+  const atCr = nearCrumbs(h, b), food = atCr ? 1.3 : area ? groundFood(h, st, area, b) : 0, r = rnd(p, b);
   if (b.act === 'peck' && (b.pecks ?? 0) > 0) { b.pecks!--; b.act = 'peck'; b.t0 = t; b.until = t + (b.sp === 'pigeon' ? 0.32 : 0.26); return; }
   if (b.act === 'peck' || b.act === 'settle' || r < 0.18) { b.act = 'look'; b.t0 = t; b.until = t + (b.sp === 'blackbird' ? 1.2 + 1.5 * rnd(p, b) : 0.5 + 1.2 * rnd(p, b)); b.head = (rnd(p, b) - 0.5) * 0.8; return; }
   if (r < 0.18 + food * 0.5 && b.act !== 'peck') { b.act = 'peck'; b.pecks = 1 + Math.floor(rnd(p, b) * (b.sp === 'pigeon' ? 5 : 3)); b.t0 = t; b.until = t + 0.3; return; }
   if (r > 0.96) { b.act = 'preen'; b.t0 = t; b.until = t + 1.6 + 1.5 * rnd(p, b); return; }
   // přesun po ploše (krátký): holub chůze, vrabec poskok, kos skoky / krátký běh
   if (r > 0.965 && b.sp !== 'pigeon') { escape(h, st, cam, b, t); return; } // přelet do keře / na posed
-  const g2 = area ? groundPoint(h, cam, area, b, { X: b.X, Z: b.Z, H: 0 }) : null; if (!g2) { b.act = 'look'; b.until = t + 1; return; }
+  // u drobků: přesun k dalšímu drobku (ne pryč po ploše); jinak drobky jinde – dojít / doletět k nim
+  const crTo = atCr || ((b.sp === 'pigeon' || b.sp === 'sparrow') && r < 0.6) ? crumbPoint(h, b) : null;
+  if (crTo && !atCr && Math.hypot(crTo.X - b.X, crTo.Z - b.Z) > 3) { b.tgt = { k: 'ground', X: crTo.X, Z: crTo.Z, area: cfg.grounds[0]?.id ?? 'drobky' }; startFlight(h, b, crTo, t); return; }
+  const g2 = crTo ?? (area ? groundPoint(h, cam, area, b, { X: b.X, Z: b.Z, H: 0 }) : null); if (!g2) { b.act = 'look'; b.until = t + 1; return; }
   const dx = g2.X - b.X, dz = g2.Z - b.Z, d = Math.hypot(dx, dz) || 1;
   if (b.sp === 'pigeon') { const L = Math.min(d, 0.25 + 0.6 * rnd(p, b)); b.act = 'walk'; b.step = { a: { X: b.X, Z: b.Z, H: 0 }, b: { X: b.X + dx / d * L, Z: b.Z + dz / d * L, H: 0 }, t0: t, T: L / 0.42, hop: false }; }
   else if (b.sp === 'blackbird' && rnd(p, b) < 0.35) { const L = Math.min(d, 0.5 + 0.5 * rnd(p, b)); b.act = 'run'; b.step = { a: { X: b.X, Z: b.Z, H: 0 }, b: { X: b.X + dx / d * L, Z: b.Z + dz / d * L, H: 0 }, t0: t, T: L / 1.1, hop: false }; }
@@ -460,6 +475,8 @@ function stepPerch(h: BirdHost, st: BirdsState, cam: Camera, b: Bird, t: number,
   const singer = (b.sp === 'blackbird' || b.sp === 'great_tit') && (dt2 === 'dawn' || dt2 === 'dusk') && m >= 2 && m <= 7 && b.H > 2;
   if (singer && r < 0.35) { b.act = 'song'; b.t0 = t; b.until = t + 3 + 4 * rnd(p, b); return; }
   // sestup na zem (k potravě) – po zklidnění, delší prodleva než odlet
+  // drobky u lavičky: holubi a vrabci se slétnou dřív a častěji než k běžnému hledání potravy
+  if (t - b.scared > 5 && r < 0.35 && dt2 !== 'night') { const cr = crumbPoint(h, b); if (cr) { release(st, b); b.at = undefined; b.tgt = { k: 'ground', X: cr.X, Z: cr.Z, area: cfg.grounds[0]?.id ?? 'drobky' }; startFlight(h, b, cr, t); return; } }
   const grounds = cfg.grounds.filter((g) => SPEC[b.sp].surfaces.includes(g.surface));
   const wet = cfg.weather === 'drizzle' && b.sp === 'blackbird' ? 2 : cfg.weather === 'rain' || cfg.weather === 'wind' ? 0.4 : 1;
   if (grounds.length && t - b.scared > 12 && t - b.calm > 6 && r < 0.15 * wet && dt2 !== 'night') {

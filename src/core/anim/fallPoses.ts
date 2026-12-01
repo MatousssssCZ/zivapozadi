@@ -113,7 +113,7 @@ export const fallPhaseAt = (v: FallVariant, t: number): FallPhase => sampleFall(
  * `change`: předklon, jedna noha zvednutá, obě ruce u boty (šněrování), v polovině druhá noha.
  * Klíč je vůči bodu na zemi pod pánví (místo k sezení); prolíná se vahou (sednutí / vstávání).
  */
-export function benchPose(kind: 'rest' | 'change' | 'kneel' | 'bend' | 'squat' | 'sled' | 'lift' | 'tuck' | 'angel' | 'climb' | 'ski' | 'drive', t: number, dur: number, r?: number): FallKey {
+export function benchPose(kind: 'rest' | 'feed' | 'change' | 'kneel' | 'bend' | 'squat' | 'sled' | 'lift' | 'tuck' | 'angel' | 'climb' | 'ski' | 'drive', t: number, dur: number, r?: number): FallKey {
   if (kind === 'ski') return skiPose(t, r ?? 0);
   if (kind === 'climb') return climbPose(t, r ?? 0);
   if (kind === 'angel') return sampleKeys(ANGEL_KEYS, t);
@@ -124,6 +124,14 @@ export function benchPose(kind: 'rest' | 'change' | 'kneel' | 'bend' | 'squat' |
   const SEAT = 0.56; // pánev na sedáku (0,45 m + stehna) v délkách nohy
   const base: FallKey = { t: 0, ph: 'pause', hip: W(-0.12, SEAT), pitch: -4, head: 4, feet: [W(0.38, 0, -0.1), W(0.44, 0, 0.1)], hands: [W(0.22, 0.6, -0.15), W(0.26, 0.6, 0.15)], c: ['s', 'f0', 'f1'] };
   if (kind === 'rest') { base.head = 4 + Math.sin(t * 0.4) * 3; return base; }
+  if (kind === 'feed') {
+    // krmení ptáků z lavičky: pohled dolů před sebe, blízká ruka každé ~4–5 s sáhne do sáčku na klíně,
+    // zvedne se a švihem zápěstí rozhodí drobky před lavičku; mezi hody klidně sedí (r = fáze)
+    const P = 4.6, u = (((t + (r ?? 0) * P) % P) + P) % P / 1.5, k = (q: number, a: number, b: number) => Math.max(0, Math.min(1, (q - a) / (b - a)));
+    const s = (x: number) => x * x * (3 - 2 * x), lift = u < 1 ? s(k(u, 0.1, 0.45)) * (1 - s(k(u, 0.75, 1))) : 0, fl = u < 1 ? s(k(u, 0.45, 0.62)) * (1 - s(k(u, 0.62, 0.95))) : 0;
+    const hands: [P3, P3] = [W(0.2, 0.6, -0.1), W(0.26 + 0.14 * lift + 0.22 * fl, 0.6 + 0.22 * lift - 0.1 * fl, 0.14)];
+    return { ...base, pitch: 2 + 6 * lift, head: 16 + Math.sin(t * 0.7) * 4 - 4 * fl, hands };
+  }
   if (kind === 'drive') {
     // řidič traktoru: sed, nohy vpředu na pedálech, obě ruce na volantu před hrudí; drobné pootáčení
     // volantem a pohled střídavě vpřed a k radlici (r = natočení volantu −1…1)

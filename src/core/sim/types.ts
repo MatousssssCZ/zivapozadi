@@ -56,6 +56,10 @@ export interface VisitState {
   goalZone?: string | null;
   /** Čekání na přítele: kdy se znovu rozhlédne. */
   lookAt?: number;
+  /** Zastavení na trase (útulnost – tempo): do kdy stojí, uložená trasa, zastavil se už na tomto průchodu */
+  pauseUntil?: number; pauseRoute?: RouteState | null; paused?: boolean;
+  /** Na lavičce krmí ptáky (drobky před lavičkou, obraz) */
+  feed?: boolean; crumbs?: { x: number; y: number } | null;
 }
 
 export interface AgentState {

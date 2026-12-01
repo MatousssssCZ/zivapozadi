@@ -9,7 +9,7 @@ import { drawFacade } from './facade';
 import { SPECIES } from '../sim/animals';
 import { ballAt } from '../activities/snowballFight';
 import { particleAt, snowDensityFactor, windIntegral } from '../sim/environment';
-import { airOn, drawHaze, drawBreath, drawNearFlakes, flakeGlow, type LightPt } from './atmosphere';
+import { airOn, drawHaze, drawCrumbs, drawBreath, drawNearFlakes, flakeGlow, type LightPt } from './atmosphere';
 import { drawCozyWindows, drawCozyGround, drawDusk, drawDuskWindows, drawTreeLights } from './cozyRender';
 import { drawGroundIntegration, drawObjectIntegration, gradedImage, characterLightAt, lightPoints } from './integration';
 import type { ProjectFile, SceneObject, AssetEntry } from '../model/types';
@@ -867,6 +867,7 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
   drawGroundIntegration(ctx, project, worldObjs, assets, opts.time);
   if (project.cozy) drawCozyGround(ctx, project, opts.time);
   if (project.cozy?.air?.haze) drawHaze(ctx, project, opts.time);
+  if (sim && project.cozy?.pace) drawCrumbs(ctx, project, sim.state.agents);
   const airL: LightPt[] = airOn(project, 'flakeGlow') && sc.snowfall.enabled ? lightPoints(project, worldObjs, assets, opts.time) : [];
   const layered = airOn(project, 'snowLayers') && sc.snowfall.enabled;
   if (layered) drawSnowfall(ctx, project, opts.time, opts.reducedMotion ? 0.4 : 1, { layer: 'back', lights: airL });

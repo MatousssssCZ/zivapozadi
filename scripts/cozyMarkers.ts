@@ -10,7 +10,7 @@ import type { CozyConfig, CozyWindow } from '../src/core/cozy/cozy';
 
 const DATA = new URL('./data/cozy-windows.json', import.meta.url);
 type Kind = 'street' | 'pastel' | 'tree';
-const BASE = { enabled: true, intensity: 0.6, dusk: { enabled: true, seconds: 300, strength: 0.5 }, lampIgnite: true, treeLights: true, silhouettes: true, air: { snowLayers: true, flakeGlow: true, breath: true, haze: 0.6 } };
+const BASE = { enabled: true, intensity: 0.6, dusk: { enabled: true, seconds: 300, strength: 0.5 }, lampIgnite: true, treeLights: true, silhouettes: true, air: { snowLayers: true, flakeGlow: true, breath: true, haze: 0.6 }, pace: { enabled: true, pauses: 0.4, feed: 0.5, sit: 0.2, slow: true, benches: [] as string[] } };
 /** ručně doplněná okna, která detekce nenajde (pekařství na ulici má výlohu jiné barvy) */
 const EXTRA: Record<string, CozyWindow[]> = {
   street: [{ id: 'vyloha_pekarstvi', x: 812, y: 442, w: 212, h: 80, kind: 'shop' }],
@@ -20,9 +20,11 @@ const GROUND_Y: Record<string, number> = { street: 548, pastel: 727 };
 
 type Data = { street?: CozyWindow[]; pastel?: CozyWindow[]; bulbs?: Record<string, [number, number][]> };
 const readData = (): Data => (existsSync(DATA) ? JSON.parse(readFileSync(DATA, 'utf8')) : {});
+/** místa k sezení na lavičce ulice (offset v pixelech obrázku lavičky, pohled k divákovi) */
+export const STREET_BENCH_SEATS = () => ({ kind: 'generic' as const, points: [-300, 300].map((x, i) => ({ id: `seat${i + 1}`, kind: 'seat' as const, offset: { x, y: 13 }, facing: Math.PI / 2, label: `Místo ${i + 1}` })) });
 export function cozyFor(kind: Kind): CozyConfig {
   if (kind === 'tree') return { enabled: true, intensity: 0.6, windows: [], treeLights: true };
-  const base = structuredClone(BASE); if (kind === 'street') base.air.haze = 0.3; // domy ulice jsou blízko – jen slabý opar
+  const base = structuredClone(BASE); if (kind === 'street') { base.air.haze = 0.3; base.pace.benches = ['obj_lavicka']; } // domy ulice jsou blízko – jen slabý opar; lavička u lampy
   return { ...base, windows: [...(readData()[kind] ?? []), ...EXTRA[kind]], groundY: GROUND_Y[kind] };
 }
 /** body světýlek vánočního stromu (klíč: 'tree' = Liberec, 'strom-radnice' = náměstí s radnicí) */
@@ -75,6 +77,7 @@ if (process.argv[1]?.endsWith('cozyMarkers.ts')) {
     const f = `${dir}/project.json`, p = JSON.parse(await fs.readFile(f, 'utf8'));
     p.cozy = cozyFor(kind);
     for (const a of p.assets) if (BULB_KEY[a.id]) a.sparkle = found.bulbs![BULB_KEY[a.id]];
+    if (kind === 'street') { const b = p.objects.find((o: { id: string }) => o.id === 'obj_lavicka'); if (b && !b.interaction) b.interaction = STREET_BENCH_SEATS(); }
     await fs.writeFile(f, JSON.stringify(p, null, 2));
     console.log('útulnost doplněna:', dir);
   }

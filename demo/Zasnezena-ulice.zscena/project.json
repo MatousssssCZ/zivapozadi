@@ -840,7 +840,32 @@
           "x": -692,
           "y": 112
         }
-      ]
+      ],
+      "interaction": {
+        "kind": "generic",
+        "points": [
+          {
+            "id": "seat1",
+            "kind": "seat",
+            "offset": {
+              "x": -300,
+              "y": 13
+            },
+            "facing": 1.5707963267948966,
+            "label": "Místo 1"
+          },
+          {
+            "id": "seat2",
+            "kind": "seat",
+            "offset": {
+              "x": 300,
+              "y": 13
+            },
+            "facing": 1.5707963267948966,
+            "label": "Místo 2"
+          }
+        ]
+      }
     },
     {
       "layer": "world",
@@ -3259,6 +3284,16 @@
       "flakeGlow": true,
       "breath": true,
       "haze": 0.3
+    },
+    "pace": {
+      "enabled": true,
+      "pauses": 0.4,
+      "feed": 0.5,
+      "sit": 0.2,
+      "slow": true,
+      "benches": [
+        "obj_lavicka"
+      ]
     },
     "windows": [
       {

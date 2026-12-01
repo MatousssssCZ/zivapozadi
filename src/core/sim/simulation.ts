@@ -4,6 +4,7 @@ import type { ProjectFile, SceneObject, ActivityZone, CharacterInstance } from '
 import { buildNavGraph, findPath, nearestAccessibleNode, type NavGraph } from '../nav/navGraph';
 import { interactionPointWorld } from '../scene/geometry';
 import { seedRng, rand, randRange, pickWeighted, hashString, hashNoise } from '../math/rng';
+import { paceOf, duskAt } from '../cozy/cozy';
 import { canonicalJson, fingerprint } from '../model/hash';
 import { ALL_DIRECTIONS, resolveDirection, resolveClip, type CharacterManifest } from '../anim/manifest';
 import { initialAnimState, playAction, stepAnimator, stopAction } from '../anim/animator';
@@ -749,12 +750,13 @@ export class Simulation {
       project: this.project, time: () => self.time(), dt: SIM_DT,
       actors: () => {
         const cam = self.cam(), out: ReturnType<BirdHost['actors']> = [];
-        for (const a of self.state.agents) { if (a.hidden || a.vehicle) continue; const P = toWorld(cam, a.pos); out.push({ X: P.X, Z: P.Z, vX: a.vel?.X ?? 0, vZ: a.vel?.Z ?? 0, kind: self.isChild(a) ? 'child' : 'person' }); }
+        for (const a of self.state.agents) { if (a.hidden || a.vehicle || (a.visit?.feed && a.anim.sit)) continue; /* krmící na lavičce ptáky neplaší */ const P = toWorld(cam, a.pos); out.push({ X: P.X, Z: P.Z, vX: a.vel?.X ?? 0, vZ: a.vel?.Z ?? 0, kind: self.isChild(a) ? 'child' : 'person' }); }
         for (const an of self.state.animals ?? []) { if (an.mode === 'offstage') continue; const P = toWorld(cam, an.pos), hd = worldAngleOfScreen(cam, an.pos, an.facing); out.push({ X: P.X, Z: P.Z, vX: Math.cos(hd) * an.speed, vZ: Math.sin(hd) * an.speed, kind: an.species === 'cat' ? 'cat' : 'dog' }); }
         for (const c of self.state.street?.cars ?? []) out.push({ X: c.X, Z: c.Z, vX: Math.cos(c.hd) * c.v, vZ: Math.sin(c.hd) * c.v, kind: 'vehicle' });
         return out;
       },
       log: (m) => self.log('info', m),
+      crumbs: () => { const cam = self.cam(), out: { X: number; Z: number; r: number }[] = []; for (const a of self.state.agents) if (a.visit?.feed && a.visit.crumbs && a.anim.sit && a.anim.sit.t > 3) { const P = toWorld(cam, a.visit.crumbs); out.push({ X: P.X, Z: P.Z, r: 0.75 }); } return out; },
       cleared: (X, Z) => { for (const cs of [self.state.clearing, ...(self.state.clearings ?? [])]) { const sn = cs?.snow; if (sn && X >= sn.work.x0 && X <= sn.work.x1 && Z >= sn.work.z0 && Z <= sn.work.z1 && heightAt(sn, X, Z) < 0.01) return true; } return false; },
     });
   }
@@ -923,7 +925,44 @@ export class Simulation {
     return m;
   }
   /** Násobek rychlosti chůze ze scény (chodci; bruslaři a pracovníci mají vlastní tempo). */
-  private walkK(a: AgentState): number { const k = this.project.crowd?.walkSpeed, cs = a.carry ? (a.carrySpd ?? 1) : 1; return (k && this.chars.get(a.id)?.routine === 'visitor' && !a.anim.skate ? k : 1) * cs; }
+  private walkK(a: AgentState): number { const k = this.project.crowd?.walkSpeed, cs = a.carry ? (a.carrySpd ?? 1) : 1; return (k && this.chars.get(a.id)?.routine === 'visitor' && !a.anim.skate ? k : 1) * cs * this.slowK(a); }
+  /** útulnost – tempo: ve sněžení a za soumraku se chodí klidněji (až o ~15 %); bruslaři a děti při hře beze změny */
+  private slowK(a: AgentState): number {
+    const pc = paceOf(this.project.cozy); if (!pc?.slow || a.anim.skate || a.onIce || a.anim.run) return 1;
+    const sf = this.project.scene.snowfall, snow = sf.enabled ? Math.min(1, sf.density) : 0;
+    return 1 - 0.09 * snow - 0.07 * duskAt(this.project.cozy, this.time()) / Math.max(0.01, this.project.cozy?.dusk?.strength ?? 0.5);
+  }
+  /**
+   * Útulnost – zastavení na trase: procházející se občas (deterministicky, ~jednou za průchod podle
+   * nastavení) na 2,5–6 s zastaví – podívá se do rozsvíceného okna, na strom nebo k nebi na padající
+   * sníh – a pak pokračuje po své trase. Jen ve vnitřní části obrazu, sám (bez dítěte, psa, přítele).
+   */
+  private maybePause(a: AgentState, v: NonNullable<AgentState['visit']>, t: number): boolean {
+    if (v.pauseUntil !== undefined) {
+      if (t < v.pauseUntil) { a.status = 'Zastavil se a rozhlíží se'; return true; }
+      v.pauseUntil = undefined; a.look = null;
+      if (!a.route && v.pauseRoute) a.route = v.pauseRoute;
+      v.pauseRoute = undefined; a.status = 'Pokračuje v cestě';
+      return !!a.route;
+    }
+    const pc = paceOf(this.project.cozy); if (!pc || v.paused || !a.route || (pc.pauses ?? 0.4) <= 0) return false;
+    if (Math.floor(t * 2) === Math.floor((t - SIM_DT) * 2)) return false; // rozhodnutí 2× za s
+    const W = this.project.scene.width, h = hashString(a.id) % 100003;
+    if (a.pos.x < W * 0.14 || a.pos.x > W * 0.86 || a.follow || a.rejoin || a.activity || a.holding || a.anim.sit || a.anim.fall || a.hidden || a.speed < 0.2) return false;
+    if (this.state.agents.some((x) => x.follow?.leaderId === a.id || x.rejoin?.leaderId === a.id) || this.state.animals?.some((x) => x.ownerId === a.id && !x.hidden)) return false;
+    // průchod obrazem ≈ 20–30 s → ~50 rozhodnutí; šance na jedno zastavení ≈ pauses
+    if (hashNoise(this.project.seed, 17000 + Math.floor(t * 2), h) >= (pc.pauses ?? 0.4) / 40) return false;
+    v.paused = true; v.pauseRoute = a.route; a.route = null;
+    const r = hashNoise(this.project.seed, 17100 + Math.floor(t), h), dur = 2.5 + 3.5 * hashNoise(this.project.seed, 17200 + Math.floor(t), h);
+    v.pauseUntil = t + dur;
+    // kam se dívá: rozsvícené okno nad ním, strom, nebo nahoru do sněžení
+    const wins = (this.project.cozy?.windows ?? []).filter((w) => Math.abs(w.x + w.w / 2 - a.pos.x) < 260 && w.y < a.pos.y);
+    const tree = this.project.objects.find((o) => /strom|tree/i.test(o.id) && o.visible && Math.abs(o.x - a.pos.x) < 600);
+    if (wins.length && r < 0.55) { const w = wins[Math.floor(hashNoise(this.project.seed, 17300 + Math.floor(t), h) * wins.length)]; a.look = { x: w.x + w.w / 2, y: w.y + w.h / 2 }; a.status = 'Zastavil se, dívá se do okna'; }
+    else if (tree && r < 0.8) { a.look = { x: tree.x, y: tree.y - 200 }; a.status = 'Zastavil se, dívá se na strom'; }
+    else { a.look = { x: a.pos.x + (r < 0.9 ? 60 : -60), y: a.pos.y - 600 }; a.status = 'Zastavil se, dívá se do sněžení'; }
+    return true;
+  }
   // ---------------------------------------------------------------- složení davu (carry.ts)
   /** při příchodu: přidělí typ rekvizity (dítě, pes na vodítku, držení za ruce = jen bez úchopu v ruce) */
   private assignCarry(a: AgentState) {
@@ -1113,7 +1152,7 @@ export class Simulation {
     else if (!this.sessionHost().goTo(a, free.pos, 'k lavičce')) { this.sessionHost().walkPath(a, [free.pos], 'k lavičce'); a.speedFactor = 0.8; }
     void t; return true;
   }
-  private sitDown(a: AgentState, kind: 'rest' | 'change', dur: number) {
+  private sitDown(a: AgentState, kind: 'rest' | 'feed' | 'change', dur: number) {
     const seat = this.state.rink?.life?.[a.id]?.seat ?? (a.visit?.seat ?? null), pt = seat ? this.pointsOf(seat.split('#')[0]).find((p) => p.key === seat) : undefined;
     if (pt && pt.facing !== undefined) { a.facing = pt.facing; a.anim.dir = directionFromAngle(a.facing, a.anim.dir); }
     a.anim.sit = { kind, t: 0, dur, w: 0, ...(pt ? { from: { ...a.pos }, to: { ...pt.pos } } : {}) }; a.anim.walkBlend = 0; a.anim.settle = null; a.speed = 0; a.vel = { X: 0, Z: 0 }; a.look = null;
@@ -1919,6 +1958,7 @@ export class Simulation {
       a.benchStall = a.speed < 4 * k && d < 110 * k ? (a.benchStall ?? 0) + SIM_DT : 0;
       if ((a.route.idx >= a.route.wps.length - 1 && d < 36 * k) || (a.benchStall ?? 0) > 1.2) { a.route = null; a.arrived = true; a.benchStall = 0; }
     }
+    if (c.routine === 'visitor' && a.visit?.mode === 'leave' && !a.pendingActivity && this.maybePause(a, a.visit, t)) return; // útulnost: zastavení na trase
     if (a.route) { if (!mv.waitingNarrow) a.status = a.pendingActivity ? 'Jde k činnosti' : this.routeStatus(a); return; }
     if (c.routine === 'shovel') { if (a.hidden) a.status = 'Mimo scénu'; return; } // řídí stepClearing
     if (c.routine === 'driver') return; // řídí carOwners.ts
@@ -2183,10 +2223,13 @@ export class Simulation {
           return;
         }
         // odpočinek na lavičce (jen když zůstanou volná místa pro přezouvání bruslařů)
-        const bench = this.project.rink?.entry?.benchId;
-        if (bench && !this.state.agents.some((x) => x.follow?.leaderId === a.id) && !this.isChild(a) && !a.anim.elder && rand(a.rng) < 0.12) {
+        const pcB = paceOf(this.project.cozy), rinkB = this.project.rink?.entry?.benchId;
+        // útulnost: další lavičky scény (ulice) – vybere se ze seedu; lavička kluziště nechává 2 místa bruslařům
+        const extraB = (pcB?.benches ?? []).filter((id) => this.project.objects.some((o) => o.id === id && o.visible));
+        const bench = rinkB && (!extraB.length || hashNoise(this.project.seed, 17400 + Math.floor(t), hashString(a.id) % 9973) < 0.5) ? rinkB : extraB[Math.floor(hashNoise(this.project.seed, 17500 + Math.floor(t), hashString(a.id) % 9973) * extraB.length)] ?? rinkB;
+        if (bench && !this.state.agents.some((x) => x.follow?.leaderId === a.id) && !this.isChild(a) && !a.anim.elder && rand(a.rng) < (pcB ? pcB.sit ?? 0.2 : 0.12)) {
           const seats = this.pointsOf(bench).filter((q) => q.point.kind === 'seat' && this.res.isFree(q.key));
-          if (seats.length >= 2) {
+          if (seats.length >= (bench === rinkB ? 2 : 1)) {
             const q = seats[seats.length - 1];
             if (this.res.tryReserve(q.key, a.id) && (this.sessionHost().goTo(a, q.pos, 'k lavičce') || (this.sessionHost().walkPath(a, [q.pos], 'k lavičce'), true))) {
               a.speedFactor = 1; a.visit = { mode: 'rest', until: 0, since: t, seat: q.key }; a.status = 'Jde si sednout na lavičku'; return;
@@ -2211,12 +2254,20 @@ export class Simulation {
         if (!a.anim.sit) {
           if (v.until > 0) { this.res.release(seat.key, a.id); v.seat = null; this.standAway(a, seat.key); v.mode = 'choose'; v.until = t + 0.1; v.leaveNext = true; return; } // vstal
           if (Math.hypot(a.pos.x - seat.pos.x, a.pos.y - seat.pos.y) > 112 * depthScaleAt(this.project.scene.depth, a.pos.y + (a.lift ?? 0))) { this.sessionHost().walkPath(a, [seat.pos], 'k lavičce'); a.speedFactor = 0.8; return; }
-          this.sitDown(a, 'rest', randRange(a.rng, 15, 45)); v.until = t; a.status = 'Odpočívá na lavičce'; return;
+          const pcF = paceOf(this.project.cozy), feed = !!pcF && !!this.project.birds && this.project.birds.enabled !== false && hashNoise(this.project.seed, 17600 + Math.floor(t), hashString(a.id) % 9973) < (pcF.feed ?? 0.5);
+          if (feed) {
+            // krmí ptáky: drobky dopadají před lavičku (ve směru pohledu sedícího)
+            const sc = depthScaleAt(this.project.scene.depth, seat.pos.y), fx = Math.cos(seat.facing ?? Math.PI / 2), fy = Math.sin(seat.facing ?? Math.PI / 2);
+            v.feed = true; v.crumbs = { x: seat.pos.x + fx * 40 * sc + (hashNoise(this.project.seed, 17700, hashString(a.id) % 9973) - 0.5) * 30 * sc, y: seat.pos.y + fy * 26 * sc };
+            this.sitDown(a, 'feed', randRange(a.rng, 35, 75)); a.anim.sit!.r = hashNoise(this.project.seed, 17800, hashString(a.id) % 9973);
+          } else this.sitDown(a, 'rest', randRange(a.rng, 15, 45));
+          v.until = t; a.status = feed ? 'Krmí ptáky na lavičce' : 'Odpočívá na lavičce'; return;
         }
-        this.stepSit(a); a.status = 'Odpočívá na lavičce';
+        this.stepSit(a); a.status = v.feed ? 'Krmí ptáky na lavičce' : 'Odpočívá na lavičce';
         return;
       }
       case 'leave': {
+        if (this.maybePause(a, v, t)) return;
         if (a.route) return;
         if (v.target && this.anchorOf(a) === v.target) {
           if (this.graph.nodes.get(v.target)?.door) { this.passDoor(t); this.goOffstage(a, t); return; }

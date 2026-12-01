@@ -80,7 +80,7 @@ export function sceneActivities(p: ProjectFile): SceneActivity[] {
   if (p.cozy) {
     const c = p.cozy, zones: ZoneShape[] = c.windows.map((w, i) => ({ pts: [{ x: w.x, y: w.y }, { x: w.x + w.w, y: w.y }, { x: w.x + w.w, y: w.y + w.h }, { x: w.x, y: w.y + w.h }], closed: true, label: i === 0 ? 'okna' : undefined }));
     if (c.groundY !== undefined) zones.push({ pts: [{ x: 0, y: c.groundY }, { x: p.scene.width, y: c.groundY }], closed: false, label: 'pata fasád (záře z oken)' });
-    out.push({ id: 'cozy', kind: 'cozy', icon: '🕯', name: `Útulnost${c.enabled === false ? ' (vypnuto)' : ''}`, desc: 'Dýchající okna (rozsvěcení a zhasínání, svíčka, televize, rozmazané postavy za záclonou), teplá záře pod okny a výlohami, postupné stmívání, rozsvícení lamp s bliknutím a světýlka na vánočním stromku.', zones, color: '#ffcf70', paths: c.windows.length ? ['cozy:windows'] : [] });
+    out.push({ id: 'cozy', kind: 'cozy', icon: '🕯', name: `Útulnost${c.enabled === false ? ' (vypnuto)' : ''}`, desc: 'Dýchající okna (rozsvěcení a zhasínání, svíčka, televize, rozmazané postavy za záclonou), teplá záře pod okny a výlohami, postupné stmívání, rozsvícení lamp s bliknutím, světýlka na vánočním stromku; vzduch (vrstvy sněžení, třpyt vloček, pára z dechu, opar) a klidné tempo (zastavení na trase, lavičky s krmením ptáků, pomalejší chůze ve sněžení).', zones, color: '#ffcf70', paths: c.windows.length ? ['cozy:windows'] : [] });
   }
   if (p.birds) {
     const b = p.birds, zones: ZoneShape[] = [

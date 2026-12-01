@@ -9865,6 +9865,14 @@
       "breath": true,
       "haze": 0.6
     },
+    "pace": {
+      "enabled": true,
+      "pauses": 0.4,
+      "feed": 0.5,
+      "sit": 0.2,
+      "slow": true,
+      "benches": []
+    },
     "windows": [
       {
         "id": "o1",
