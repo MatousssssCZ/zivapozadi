@@ -157,8 +157,8 @@ export function carFaces(g: CarGeo, look: CarLook, d: CarDraw): Face[] {
     bot.push([S.cxF, z, archH(g, S.cxF)]);
     pts.push(...bot);
     F.push({ pts, color: col, o, post: (Pj) => sideDetail(Pj, S, s, d, col) });
-    // obložení dveří zevnitř (vidět skly na vzdálené straně)
-    { const xa = doorX(g).x3, xbb = doorX(g).x0, ins: V3[] = []; for (let x = xa; x <= xbb + 1e-6; x += 0.1) ins.push([x, z * 0.985, hs(x) - 0.01]); for (let x = xbb; x >= xa - 1e-6; x -= 0.1) ins.push([x, z * 0.985, 0.4]); F.push({ pts: ins, color: TRIM, o: [0, s * (zB + 3), 0.6], stroke: false, bias: 0.02 }); }
+    // obložení boku zevnitř – dveře i zadní blatník u kufru (vidět skly na vzdálené straně)
+    { const xa = Math.max(g.tail[0] + 0.15, g.rwBase[0] - 0.05), xbb = doorX(g).x0, ins: V3[] = []; /* celá kabina vč. zavazadlového prostoru */ for (let x = xa; x <= xbb + 1e-6; x += 0.1) ins.push([x, z * 0.985, hs(x) - 0.01]); for (let x = xbb; x >= xa - 1e-6; x -= 0.1) ins.push([x, z * 0.985, 0.4]); F.push({ pts: ins, color: TRIM, o: [0, s * (zB + 3), 0.6], stroke: false, bias: 0.02 }); }
     for (const [cx, dir] of [[S.cxF, 1], [S.cxR, -1]] as const) for (let i = 0; i < 4; i++) {
       const a0 = (i / 4) * Math.PI / 2, a1 = ((i + 1) / 4) * Math.PI / 2;
       const p0: [number, number] = [cx + dir * S.rc * Math.cos(a0), zB - S.rc + S.rc * Math.sin(a0)], p1: [number, number] = [cx + dir * S.rc * Math.cos(a1), zB - S.rc + S.rc * Math.sin(a1)];
@@ -209,6 +209,12 @@ function interiorFaces(g: CarGeo, look: CarLook): Face[] {
   };
   seat(hx, SEAT_Z, 0.5, 1); seat(hx, -SEAT_Z, 0.5, 1);
   if (g.doors === 4 || g.L > 4.4) seat(hx - 0.92, 0, 2 * zi - 0.1, 0.9); // zadní lavice
+  // zavazadlový prostor: podlaha kufru a vnitřek pátých dveří / zadní stěny (bez nich je zadním oknem vidět skrz)
+  const xr = Math.max(g.tail[0] + 0.12, g.rwBase[0] - 0.02), xs = hx - 0.92 - 0.2;
+  if (xs > xr) {
+    F.push({ pts: [[xs, zi, 0.52], [xr, zi, 0.52], [xr, -zi, 0.52], [xs, -zi, 0.52]], color: '#252328', noCull: true, stroke: false });
+    F.push({ pts: [[xr, zi, 0.4], [xr, -zi, 0.4], [xr, -zi, g.rwBase[1] - 0.02], [xr, zi, g.rwBase[1] - 0.02]], color: UP2, noCull: true, stroke: false });
+  }
   // podlaha, palubní deska (přístrojový štít nad volantem), volant na sloupku
   F.push({ pts: [[g.wsBase[0] - 0.1, zi, 0.3], [hx - 1.1, zi, 0.3], [hx - 1.1, -zi, 0.3], [g.wsBase[0] - 0.1, -zi, 0.3]], color: '#1e1d21', noCull: true, stroke: false, bias: 0.3 });
   const xd = g.wsBase[0];
