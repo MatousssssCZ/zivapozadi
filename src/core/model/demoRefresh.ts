@@ -16,6 +16,7 @@ export function refreshDemoLayers(user: ProjectFile, bundled: ProjectFile): bool
   if (bundled.birds && !user.birds) { user.birds = { ...structuredClone(bundled.birds), enabled: false }; ch = true; }
   // útulnost (okna, stmívání, světýlka) se převezme zapnutá – nemění kompozici, jen světlo
   if (bundled.cozy && !user.cozy) { user.cozy = structuredClone(bundled.cozy); ch = true; }
+  else if (bundled.cozy?.air && user.cozy && !user.cozy.air) { user.cozy.air = structuredClone(bundled.cozy.air); ch = true; } // vzduch (etapa D) do starší kopie
   // body světýlek u stejného obrázku stromu
   for (const a of user.assets) { const b = bundled.assets.find((x) => x.id === a.id); if (b?.sparkle?.length && !a.sparkle?.length) { a.sparkle = structuredClone(b.sparkle); ch = true; } }
   return ch;
