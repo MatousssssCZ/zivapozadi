@@ -959,6 +959,12 @@ export class Simulation {
     const sitDog = !dog && !kid && !this.isChild(a) ? this.state.animals?.find((x) => x.species === 'dog' && !x.hidden && x.mode === 'sit' && x.ownerId !== a.id && (() => { const D = toWorld(cam, x.pos); return Math.hypot(D.X - P.X, D.Z - P.Z) < 2.2; })()) : undefined;
     const want = sitDog ? hashNoise(this.project.seed, 17050 + Math.floor(t), h) < 0.6 : hashNoise(this.project.seed, 17000 + Math.floor(t * 2), h) < (pc.pauses ?? 0.4) / 40 * (kid || dog ? 1.4 : 1);
     if (!want) return false;
+    // tichý režisér: zastavení se nekupí – nejvýš `maxPauses` naráz a mezi začátky aspoň `gap` s,
+    // aby scéna dýchala (setkání u cizího psa je výjimka – je to reakce, ne plánovaná chvilka)
+    const dirS = (this.state.cozyDir ??= { lastPause: -99 });
+    const nowP = this.state.agents.filter((x) => !x.hidden && x.visit?.pauseUntil !== undefined && x.visit.pauseUntil > t).length;
+    if (!sitDog && (nowP >= (pc.maxPauses ?? 2) || t - dirS.lastPause < (pc.gap ?? 4))) return false;
+    dirS.lastPause = t;
     v.paused = true; v.pauseRoute = a.route; a.route = null;
     const r = hashNoise(this.project.seed, 17100 + Math.floor(t), h), u = hashNoise(this.project.seed, 17200 + Math.floor(t), h);
     v.pauseUntil = t + (sitDog ? 7 + 2 * u : dog ? 7 + 4 * u : kid ? 7 + 2 * u : 2.5 + 3.5 * u);

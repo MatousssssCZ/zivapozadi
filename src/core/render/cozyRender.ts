@@ -119,6 +119,16 @@ export function drawCozyGround(ctx: Ctx, p: ProjectFile, t: number) {
 
 /** stmívání: studený modrý závoj přes scénu (pod světly, která se pak přičtou zvlášť) */
 export function drawDusk(ctx: Ctx, p: ProjectFile, t: number) {
+  const mo = p.cozy && p.cozy.enabled !== false ? p.cozy.morning ?? 0 : 0;
+  if (mo > 0.005) {
+    // ranní světlo: chladně světlý závoj (obloha a horní část nejvíc), mírné vybělení barev
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    const g = ctx.createLinearGradient(0, 0, 0, p.scene.height);
+    g.addColorStop(0, `rgba(196,206,222,${(0.55 * mo).toFixed(3)})`); g.addColorStop(0.5, `rgba(186,192,204,${(0.3 * mo).toFixed(3)})`); g.addColorStop(1, `rgba(176,180,190,${(0.18 * mo).toFixed(3)})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, p.scene.width, p.scene.height);
+    ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = `rgba(128,128,128,${(0.22 * mo).toFixed(3)})`; ctx.fillRect(0, 0, p.scene.width, p.scene.height);
+    ctx.restore();
+  }
   const d = duskAt(p.cozy, t) * cozyIntensity(p.cozy) / 0.6; if (d < 0.005) return;
   ctx.save(); ctx.globalCompositeOperation = 'multiply';
   const g = ctx.createLinearGradient(0, 0, 0, p.scene.height);

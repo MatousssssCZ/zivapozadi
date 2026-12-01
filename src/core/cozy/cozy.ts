@@ -22,7 +22,12 @@ export interface CozyConfig {
   cats?: { window: string; u?: number; dir?: 1 | -1; breed?: string }[];
   /** vizuální jednota (etapa E): barevné sladění postav s pozadím (0–1), měkké kontaktní stíny, změkčení vzdálených obrysů */
   unity?: { grade?: number; shadows?: boolean; soft?: boolean };
-  pace?: { enabled?: boolean; /** šance zastavit se při průchodu 0–1 */ pauses?: number; /** objekty laviček s místy k sezení (kromě lavičky kluziště) */ benches?: string[]; /** šance, že sedící krmí ptáky 0–1 */ feed?: number; /** šance zajít si sednout 0–1 */ sit?: number; slow?: boolean };
+  /** podíl obytných oken, která celou dobu nesvítí (0–1; ráno většina lidí už odešla / ještě spí) */ offShare?: number;
+  /** ranní světlo 0–1: světlý chladný závoj (hlavně obloha), nižší sytost */ morning?: number;
+  /** zvolená nálada (etapa F) a původní hodnoty scény před první volbou */
+  mood?: import('./moods').MoodId;
+  moodBase?: { cozy?: Partial<CozyConfig>; walkersN?: number; walkers?: number; walkSpeed?: number; snow?: { enabled: boolean; density: number; wind: number }; gusts?: boolean; variableSnow?: boolean };
+  pace?: { /** tichý režisér: nejvýš tolik zastavených naráz a rozestup jejich začátků (s) */ maxPauses?: number; gap?: number; enabled?: boolean; /** šance zastavit se při průchodu 0–1 */ pauses?: number; /** objekty laviček s místy k sezení (kromě lavičky kluziště) */ benches?: string[]; /** šance, že sedící krmí ptáky 0–1 */ feed?: number; /** šance zajít si sednout 0–1 */ sit?: number; slow?: boolean };
 }
 /** nastavení tempa, je-li zapnuté (jinak null – scéna se chová jako dřív) */
 export const paceOf = (c?: CozyConfig) => (c && c.enabled !== false && c.pace && c.pace.enabled !== false ? c.pace : null);
@@ -39,6 +44,7 @@ export function duskAt(c: CozyConfig | undefined, t: number): number {
 
 /** rozsvícení lampy (0–1): v čase 3–25 s s krátkým bliknutím (zap, vyp, zap); bez nastavení vždy 1 */
 export function lampOn(c: CozyConfig | undefined, seed: number, key: string, t: number): number {
+  if (c && c.enabled !== false && (c.morning ?? 0) > 0.5) return 0; // ráno lampy zhasnuté
   if (!c || c.enabled === false || !c.lampIgnite) return 1;
   const t0 = 3 + 22 * hashNoise(seed, 15001, idn(key) % 100000), d = t - t0;
   if (d < 0) return 0;
@@ -58,6 +64,7 @@ export function windowState(c: CozyConfig, seed: number, w: CozyWindow, t: numbe
   // rozsvícení během stmívání: část oken (18 %) je zpočátku tmavá a rozsvítí se v čase 15–80 % stmívání
   const dur = Math.max(10, c.dusk?.seconds ?? 300), dusk = c.dusk && c.dusk.enabled !== false;
   let lit = 1;
+  if (w.kind === 'room' && (c.offShare ?? 0) > 0 && r(10) < (c.offShare ?? 0)) return { lit: 0, fx, fxV, sil: null };
   if (dusk && w.kind === 'room' && r(3) < 0.18) { const tOn = dur * (0.15 + 0.65 * r(4)); lit = ss((t - tOn) / 1.2); }
   // občasné zhasnutí na pár minut (segmenty 3–9 min, 15 %), nikdy hromadně
   if (w.kind === 'room') {

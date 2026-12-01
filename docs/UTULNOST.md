@@ -1,4 +1,4 @@
-# Útulnost scény (etapy A, D, B, C a E)
+# Útulnost scény (etapy A–F)
 
 Jemné světelné efekty, které dělají malovaná pozadí „živými“ a útulnými. Vše je čistá funkce času
 a semínka scény (žádný stav simulace) – náhled i export dají stejný obraz, simulace se nemění.
@@ -80,6 +80,27 @@ malovaná lavička na ulici má vyšší sedák (0,72).
 
 Jen kresba (simulace beze změny); panel Útulnost → Vizuální jednota. Ulice a kluziště: síla 0,6.
 Náklad: asi +15 % času vykreslení snímku (každá postava se kreslí izolovaně, jako dosud postavy u lamp).
+
+## Tichý režisér a nálady (etapa F)
+
+**Tichý režisér** hlídá rytmus klidných chvilek: naráz je zastavených nejvýš `maxPauses` lidí (výchozí 2)
+a mezi začátky zastavení uplyne aspoň `gap` sekund (výchozí 4) – scéna nikdy nezamrzne v hromadném
+postávání. Výjimka: zastavení u cizího sedícího psa (reakce na situaci). Panel Útulnost → Tempo a lavičky.
+
+**Nálady** (panel Útulnost → Nálada) – jedním výběrem nastaví světlo, stmívání, okna, vzduch, sněžení,
+tempo, režiséra a počet lidí (poměrem k původní hodnotě scény, uložené při první volbě; tlačítko
+„Původní nastavení scény“ vše vrátí):
+
+| Nálada | Co nastaví |
+|---|---|
+| Klidný večer | hlubší modrá hodina (síla 0,85), všechna okna svítí, lehké sněžení, častá zastavení a sezení, až 3 zastavení naráz, o 20 % méně lidí, pomalejší chůze |
+| Rušný trh | jen mírné stmívání, o 40 % víc lidí, svižnější chůze, málo zastavení (nejvýš 1 naráz), slabý opar |
+| Ospalé ráno | bez stmívání, ranní světlý chladný závoj a nižší sytost, 55 % obytných oken zhasnuto, lampy nesvítí, hustý opar, málo lidí, pomalá chůze |
+| Sněhová vánice | husté sněžení (1,6) se silným větrem a poryvy, silný opar, vločky září u lamp, lidé spěchají (zastavení vzácně) |
+
+Ověřeno na ulici (10 min): výchozí 25 zastavení / ~12 lidí; Klidný večer 25 / 11; Rušný trh 19 / 16;
+Ospalé ráno 15 / 9; Sněhová vánice 8 / 11. Na kluzišti se počet lidí mění méně (většinu tvoří bruslaři
+s pevným počtem).
 
 ## Nastavení
 

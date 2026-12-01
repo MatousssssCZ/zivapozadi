@@ -8,6 +8,7 @@ import { Row, NumField, Section, Check, Select } from './fields';
 import type { ProjectFile } from '../../core/model/types';
 import { detectWindows, type CozyConfig } from '../../core/cozy/cozy';
 import { live, upd } from './RightPanel';
+import { MOODS, applyMood, resetMood, type MoodId } from '../../core/cozy/moods';
 
 export const NEW_COZY = (): CozyConfig => ({ enabled: true, intensity: 0.6, windows: [], dusk: { enabled: true, seconds: 300, strength: 0.5 }, lampIgnite: true, treeLights: true, silhouettes: true, air: { snowLayers: true, flakeGlow: true, breath: true, haze: 0.4 } });
 
@@ -31,6 +32,13 @@ export function CozyProps({ p }: { p: ProjectFile }) {
   const dusk = c.dusk ?? { enabled: false };
   return (
     <>
+      <Section title="Nálada">
+        <Row label="Předvolba" hint="Jedním výběrem nastaví světlo, stmívání, okna, vzduch, sněžení, tempo a počet lidí (vůči původní hodnotě scény)">
+          <Select value={c.mood ?? ''} options={[{ value: '', label: '— vlastní —' }, ...MOODS.map((m) => ({ value: m.id, label: m.label }))]} onChange={(v) => { if (v) upd(`Nálada: ${MOODS.find((m) => m.id === v)?.label}`, (d) => applyMood(d, v as MoodId)); }} />
+        </Row>
+        {c.mood && <div className="muted small">{MOODS.find((m) => m.id === c.mood)?.desc}</div>}
+        {c.moodBase && <div className="actions"><button onClick={() => upd('Původní nálada scény', (d) => resetMood(d))} title="Vrátí světlo, sněžení, tempo a počet lidí na hodnoty před první volbou nálady">↺ Původní nastavení scény</button></div>}
+      </Section>
       <Section title="Nastavení">
         <Check label="Útulnost zapnuta" value={c.enabled !== false} onChange={(v) => set('Útulnost zapnuto', (x) => { x.enabled = v; })} />
         <Row label="Síla efektů (0–1)" hint="0,6 = jemné; ovlivní záři oken, svíčky, televize, siluety, stmívání i světýlka"><NumField value={c.intensity ?? 0.6} min={0} max={1} step={0.05} onCommit={(v) => set('Síla útulnosti', (x) => { x.intensity = v; })} /></Row>
@@ -63,6 +71,8 @@ export function CozyProps({ p }: { p: ProjectFile }) {
           <Row label="Zastavení na trase (0–1)" hint="Šance, že se procházející po cestě zastaví (podívá se do okna, na strom, do sněžení)"><NumField value={c.pace.pauses ?? 0.4} min={0} max={1} step={0.05} onCommit={(v) => upd('Zastavení na trase', (d) => { d.cozy = { ...d.cozy!, pace: { ...d.cozy!.pace!, pauses: v } }; })} /></Row>
           <Row label="Zajít si sednout (0–1)"><NumField value={c.pace.sit ?? 0.2} min={0} max={1} step={0.05} onCommit={(v) => upd('Sednutí na lavičku', (d) => { d.cozy = { ...d.cozy!, pace: { ...d.cozy!.pace!, sit: v } }; })} /></Row>
           <Row label="Krmení ptáků z lavičky (0–1)" hint="Šance, že sedící rozhazuje drobky – holubi a vrabci se slétnou; jen s vrstvou ptáků"><NumField value={c.pace.feed ?? 0.5} min={0} max={1} step={0.05} onCommit={(v) => upd('Krmení ptáků', (d) => { d.cozy = { ...d.cozy!, pace: { ...d.cozy!.pace!, feed: v } }; })} /></Row>
+          <Row label="Tichý režisér: nejvýš zastavených naráz" hint="Klidné chvilky se nekupí – scéna dýchá"><NumField value={c.pace.maxPauses ?? 2} min={1} max={6} step={1} onCommit={(v) => upd('Nejvýš zastavených naráz', (d) => { d.cozy = { ...d.cozy!, pace: { ...d.cozy!.pace!, maxPauses: Math.round(v) } }; })} /></Row>
+          <Row label="Rozestup začátků zastavení (s)"><NumField value={c.pace.gap ?? 4} min={0} max={60} step={1} onCommit={(v) => upd('Rozestup zastavení', (d) => { d.cozy = { ...d.cozy!, pace: { ...d.cozy!.pace!, gap: v } }; })} /></Row>
           <Check label="Ve sněžení a za soumraku pomalejší chůze" value={!!c.pace.slow} onChange={(v) => upd('Pomalejší chůze', (d) => { d.cozy = { ...d.cozy!, pace: { ...d.cozy!.pace!, slow: v } }; })} />
           <Row label="Lavičky" hint="Objekty s místy k sezení (body „seat“); lavička kluziště se používá vždy">
             <Select value="" options={[{ value: '', label: `${(c.pace.benches ?? []).length} vybráno – přidat…` }, ...p.objects.filter((o) => o.interaction?.points.some((q) => q.kind === 'seat') && !(c.pace!.benches ?? []).includes(o.id) && o.id !== p.rink?.entry?.benchId).map((o) => ({ value: o.id, label: o.name }))]} onChange={(v) => v && upd('Lavička', (d) => { d.cozy = { ...d.cozy!, pace: { ...d.cozy!.pace!, benches: [...(d.cozy!.pace!.benches ?? []), v] } }; })} />

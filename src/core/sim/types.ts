@@ -230,6 +230,7 @@ export interface SimState {
   mitten?: import('./mitten').MittenIncident;
   /** Režisér scény: kdy smí začít další výrazná událost (sněhulák, koulovačka…). */
   director?: { nextSignificant: number };
+  /** útulnost – tichý režisér: čas posledního zastavení */ cozyDir?: { lastPause: number };
   /** Trvalé objekty vzniklé během simulace (sněhuláci…) – nejsou součástí projektu. */
   runtimeObjects?: RuntimeObject[];
 }
