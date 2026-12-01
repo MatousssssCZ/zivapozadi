@@ -118,7 +118,7 @@ export function carFaces(g: CarGeo, look: CarLook, d: CarDraw): Face[] {
     F.push(...carWheel(xw, s, zB - 0.13, g.r, 0.21, rot));
   }
   const glassAt = (x: number, j: number) => {
-    if (!S.gh(x)) return false;
+    if (!S.gh(x) || j < 2) return false; // pod linkou okna (rameno karoserie) je vždy plech
     if (j === 2) return x < g.wsBase[0] - 0.1 && x > g.rwBase[0] + 0.12 && Math.abs(x - (doorX(g).xb - 0.05)) > 0.05; // boční skla až k sloupku A (i trojúhelník u zrcátka), sloupky A, B a C plechové
     return x > g.wsTop[0] || x < g.roofBack[0]; // čelní a zadní sklo, jinak střecha
   };
@@ -127,11 +127,25 @@ export function carFaces(g: CarGeo, look: CarLook, d: CarDraw): Face[] {
     const x0 = st[k], x1 = st[k + 1], A = S.sec(x0), B = S.sec(x1), xm = (x0 + x1) / 2;
     for (let j = 0; j < 5; j++) {
       const gl = glassAt(xm, j), c = gl ? GLASS : col;
+      // u sloupku A: spodní kus pruhu okna je plech dveří (úchyt zrcátka), prosklení až nad ním
+      if (gl && j === 2 && xm > g.wsBase[0] - 0.4) {
+        const fa = Math.min(1, 0.13 / Math.max(0.02, A[3][1] - A[2][1])), fb = Math.min(1, 0.13 / Math.max(0.02, B[3][1] - B[2][1]));
+        const mA: [number, number] = [A[2][0] + (A[3][0] - A[2][0]) * fa, A[2][1] + (A[3][1] - A[2][1]) * fa], mB: [number, number] = [B[2][0] + (B[3][0] - B[2][0]) * fb, B[2][1] + (B[3][1] - B[2][1]) * fb];
+        for (const s of [1, -1]) {
+          F.push({ pts: [[x0, s * A[2][0], A[2][1]], [x1, s * B[2][0], B[2][1]], [x1, s * mB[0], mB[1]], [x0, s * mA[0], mA[1]]], color: col, o, stroke: false });
+          if (fa < 1 || fb < 1) F.push({ pts: [[x0, s * mA[0], mA[1]], [x1, s * mB[0], mB[1]], [x1, s * B[3][0], B[3][1]], [x0, s * A[3][0], A[3][1]]], color: GLASS, o, stroke: false, alpha: d.inside || d.board ? 0.45 : 0.62, noCull: true, noSeam: true });
+        }
+        continue;
+      }
       for (const s of [1, -1]) {
         F.push({ pts: [[x0, s * A[j][0], A[j][1]], [x1, s * B[j][0], B[j][1]], [x1, s * B[j + 1][0], B[j + 1][1]], [x0, s * A[j + 1][0], A[j + 1][1]]], color: c, o, stroke: false, ...(gl ? { alpha: d.inside || d.board ? 0.45 : 0.62, noCull: true, noSeam: true } : {}) }); // skla průsvitná – interiér je vidět
       }
     }
   }
+  // vnitřek kabiny: obložení dveří zevnitř (u boků níže) – vnitřní strany plášťe se jinak neodrážejí
+  // a skly by bylo vidět skrz auto na pozadí; střed „o“ leží vně, takže obložení je vidět jen na
+  // vzdálené straně (zevnitř), na bližší ho zakryje karoserie
+  const TRIM = '#2e2b2f';
   // boky: rovná část s výřezy podběhů (horní hrana = rameno), zaoblené rohy svislými pásy
   const hs = (x: number) => S.sec(x)[0][1];
   for (const s of [1, -1]) {
@@ -143,6 +157,8 @@ export function carFaces(g: CarGeo, look: CarLook, d: CarDraw): Face[] {
     bot.push([S.cxF, z, archH(g, S.cxF)]);
     pts.push(...bot);
     F.push({ pts, color: col, o, post: (Pj) => sideDetail(Pj, S, s, d, col) });
+    // obložení dveří zevnitř (vidět skly na vzdálené straně)
+    { const xa = doorX(g).x3, xbb = doorX(g).x0, ins: V3[] = []; for (let x = xa; x <= xbb + 1e-6; x += 0.1) ins.push([x, z * 0.985, hs(x) - 0.01]); for (let x = xbb; x >= xa - 1e-6; x -= 0.1) ins.push([x, z * 0.985, 0.4]); F.push({ pts: ins, color: TRIM, o: [0, s * (zB + 3), 0.6], stroke: false, bias: 0.02 }); }
     for (const [cx, dir] of [[S.cxF, 1], [S.cxR, -1]] as const) for (let i = 0; i < 4; i++) {
       const a0 = (i / 4) * Math.PI / 2, a1 = ((i + 1) / 4) * Math.PI / 2;
       const p0: [number, number] = [cx + dir * S.rc * Math.cos(a0), zB - S.rc + S.rc * Math.sin(a0)], p1: [number, number] = [cx + dir * S.rc * Math.cos(a1), zB - S.rc + S.rc * Math.sin(a1)];
@@ -196,7 +212,7 @@ function interiorFaces(g: CarGeo, look: CarLook): Face[] {
   // podlaha, palubní deska (přístrojový štít nad volantem), volant na sloupku
   F.push({ pts: [[g.wsBase[0] - 0.1, zi, 0.3], [hx - 1.1, zi, 0.3], [hx - 1.1, -zi, 0.3], [g.wsBase[0] - 0.1, -zi, 0.3]], color: '#1e1d21', noCull: true, stroke: false, bias: 0.3 });
   const xd = g.wsBase[0];
-  F.push(...box(xd - 0.36, xd - 0.02, -zi, zi, 0.62, g.wsBase[1] + 0.02, DASH, '#323136', { stroke: false }));
+  F.push(...box(xd - 0.36, xd - 0.02, -zi + 0.04, zi - 0.04, 0.62, g.wsBase[1] - 0.03, DASH, '#323136', { stroke: false }));
   F.push(...box(xd - 0.4, xd - 0.33, SEAT_Z - 0.17, SEAT_Z + 0.17, 0.82, 0.92, '#1d1c20', '#262529', { stroke: false }));
   const wc: V3 = [sx + 0.5, SEAT_Z, 0.97], R = 0.18, tilt = 0.45, ring: V3[] = [];
   for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, u = Math.cos(a) * R, v = Math.sin(a) * R; ring.push([wc[0] + v * Math.sin(tilt), wc[1] + u, wc[2] + v * Math.cos(tilt)]); }
@@ -207,6 +223,8 @@ function interiorFaces(g: CarGeo, look: CarLook): Face[] {
   } });
   // volant se kreslí se středem kola (plocha věnce je průhledná výplní – jen tmavý obrys)
   F[F.length - 1].alpha = 0.25;
+  // interiér se řadí vždy za bližší bok karoserie (jinak by malé plochy uvnitř „prosvítaly“ plechem)
+  for (const f of F) f.bias = (f.bias ?? 0) + 0.5;
   return F;
 }
 
@@ -227,6 +245,7 @@ function dummyDriver(g: CarGeo, v: number): Face[] {
   F.push(...box(r1 - 0.06, r1 + 0.11, z - 0.08, z + 0.08, sh + 0.06, sh + 0.27, skin, skin, { stroke: false }));
   const hat = v % 3 === 0;
   F.push(...box(r1 - 0.08, r1 + 0.06, z - 0.09, z + 0.09, sh + (hat ? 0.2 : 0.22), sh + (hat ? 0.33 : 0.29), hat ? HATS[v % HATS.length] : HAIR[v % HAIR.length], hat ? HATS[v % HATS.length] : HAIR[v % HAIR.length], { stroke: false }));
+  for (const f of F) f.bias = (f.bias ?? 0) + 0.5;
   return F;
 }
 
