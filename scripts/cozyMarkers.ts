@@ -21,11 +21,11 @@ const GROUND_Y: Record<string, number> = { street: 548, pastel: 727 };
 type Data = { street?: CozyWindow[]; pastel?: CozyWindow[]; bulbs?: Record<string, [number, number][]> };
 const readData = (): Data => (existsSync(DATA) ? JSON.parse(readFileSync(DATA, 'utf8')) : {});
 /** místa k sezení na lavičce ulice (offset v pixelech obrázku lavičky, pohled k divákovi) */
-export const STREET_BENCH_SEATS = () => ({ kind: 'generic' as const, points: [-300, 300].map((x, i) => ({ id: `seat${i + 1}`, kind: 'seat' as const, offset: { x, y: 13 }, facing: Math.PI / 2, label: `Místo ${i + 1}` })) });
+export const STREET_BENCH_SEATS = () => ({ kind: 'generic' as const, points: [-300, 300].map((x, i) => ({ id: `seat${i + 1}`, kind: 'seat' as const, offset: { x, y: 13 }, facing: Math.PI / 2, seatH: 0.72, label: `Místo ${i + 1}` })) });
 export function cozyFor(kind: Kind): CozyConfig {
   if (kind === 'tree') return { enabled: true, intensity: 0.6, windows: [], treeLights: true };
   const base = structuredClone(BASE); if (kind === 'street') { base.air.haze = 0.3; base.pace.benches = ['obj_lavicka']; } // domy ulice jsou blízko – jen slabý opar; lavička u lampy
-  const cats = kind === 'street' ? [{ window: 'o46', u: 0.3, dir: 1 as const }, { window: 'o48', u: 0.68, dir: -1 as const }] : [{ window: 'o25', u: 0.35, dir: 1 as const }];
+  const cats = kind === 'street' ? [{ window: 'o46', u: 0.3, dir: 1 as const }, { window: 'o48', u: 0.44, dir: -1 as const }] : [];
   return { ...base, cats, windows: [...(readData()[kind] ?? []), ...EXTRA[kind]], groundY: GROUND_Y[kind] };
 }
 /** body světýlek vánočního stromu (klíč: 'tree' = Liberec, 'strom-radnice' = náměstí s radnicí) */
@@ -78,7 +78,7 @@ if (process.argv[1]?.endsWith('cozyMarkers.ts')) {
     const f = `${dir}/project.json`, p = JSON.parse(await fs.readFile(f, 'utf8'));
     p.cozy = cozyFor(kind);
     for (const a of p.assets) if (BULB_KEY[a.id]) a.sparkle = found.bulbs![BULB_KEY[a.id]];
-    if (kind === 'street') { const b = p.objects.find((o: { id: string }) => o.id === 'obj_lavicka'); if (b && !b.interaction) b.interaction = STREET_BENCH_SEATS(); }
+    if (kind === 'street') { const b = p.objects.find((o: { id: string }) => o.id === 'obj_lavicka'); if (b) b.interaction = STREET_BENCH_SEATS(); }
     await fs.writeFile(f, JSON.stringify(p, null, 2));
     console.log('útulnost doplněna:', dir);
   }

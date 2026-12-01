@@ -113,7 +113,7 @@ export const fallPhaseAt = (v: FallVariant, t: number): FallPhase => sampleFall(
  * `change`: předklon, jedna noha zvednutá, obě ruce u boty (šněrování), v polovině druhá noha.
  * Klíč je vůči bodu na zemi pod pánví (místo k sezení); prolíná se vahou (sednutí / vstávání).
  */
-export function benchPose(kind: 'rest' | 'feed' | 'change' | 'kneel' | 'bend' | 'squat' | 'sled' | 'lift' | 'tuck' | 'angel' | 'climb' | 'ski' | 'drive', t: number, dur: number, r?: number): FallKey {
+export function benchPose(kind: 'rest' | 'feed' | 'change' | 'kneel' | 'bend' | 'squat' | 'sled' | 'lift' | 'tuck' | 'angel' | 'climb' | 'ski' | 'drive', t: number, dur: number, r?: number, seatH?: number): FallKey {
   if (kind === 'ski') return skiPose(t, r ?? 0);
   if (kind === 'climb') return climbPose(t, r ?? 0);
   if (kind === 'angel') return sampleKeys(ANGEL_KEYS, t);
@@ -121,7 +121,7 @@ export function benchPose(kind: 'rest' | 'feed' | 'change' | 'kneel' | 'bend' | 
   if (kind === 'lift') return liftPose();
   if (kind === 'tuck') return tuckPose(t);
   if (kind === 'kneel' || kind === 'bend' || kind === 'squat') return workPose(kind, t, r);
-  const SEAT = 0.56; // pánev na sedáku (0,45 m + stehna) v délkách nohy
+  const SEAT = seatH ?? 0.56; // pánev na sedáku (0,45 m + stehna) v délkách nohy; vyšší sedák malované lavičky
   const base: FallKey = { t: 0, ph: 'pause', hip: W(-0.12, SEAT), pitch: -4, head: 4, feet: [W(0.38, 0, -0.1), W(0.44, 0, 0.1)], hands: [W(0.22, 0.6, -0.15), W(0.26, 0.6, 0.15)], c: ['s', 'f0', 'f1'] };
   if (kind === 'rest') { base.head = 4 + Math.sin(t * 0.4) * 3; return base; }
   if (kind === 'feed') {

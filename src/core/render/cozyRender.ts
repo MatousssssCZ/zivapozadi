@@ -35,6 +35,23 @@ function glassMask(bg: Img, p: ProjectFile, w: CozyWindow): Cv | null {
   cx.putImageData(id, 0, 0);
   maskCache.set(key, c); return c;
 }
+/** maska tabule: světlé pixely okna (sklo i záclona), bez tmavých příček, rámu a květin na parapetu */
+function paneMask(bg: Img, p: ProjectFile, w: CozyWindow): Cv | null {
+  const key = `pane|${p.scene.backgroundAssetId}|${w.x},${w.y},${w.w},${w.h}`;
+  if (maskCache.has(key)) return maskCache.get(key)!;
+  const f = getCanvasFactory(); if (!f) return null;
+  const sx = bg.width / p.scene.width, sy = bg.height / p.scene.height, W = Math.max(2, Math.round(w.w * K)), H = Math.max(2, Math.round(w.h * K));
+  const c = f(W, H) as unknown as Cv, cx = c.getContext('2d') as Ctx;
+  cx.drawImage(bg, w.x * sx, w.y * sy, w.w * sx, w.h * sy, 0, 0, W, H);
+  const id = cx.getImageData(0, 0, W, H), d = id.data, cl = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+  for (let i = 0; i < d.length; i += 4) {
+    const R = d[i], G = d[i + 1], B = d[i + 2], L = 0.3 * R + 0.55 * G + 0.15 * B, green = G > R + 6 && G > B; // zeleň truhlíku zakryje kočku
+    const a = green ? 0 : cl((L - 120) / 40);
+    d[i] = 255; d[i + 1] = 255; d[i + 2] = 255; d[i + 3] = Math.round(255 * a);
+  }
+  cx.putImageData(id, 0, 0);
+  maskCache.set(key, c); return c;
+}
 let tmp: Cv | null = null;
 function scratch(W: number, H: number): { c: Cv; x: Ctx } | null {
   const f = getCanvasFactory(); if (!f) return null;
@@ -156,7 +173,7 @@ export function drawUnlitLamp(ctx: Ctx, x: number, y: number, rad: number, off: 
 /**
  * Kočka za oknem: sedí na vnitřním parapetu rozsvíceného okna, proti světlu tmavší (silueta s barvou),
  * pomalu se rozhlíží, občas se olizuje (očista ~8 s z 50 s), ocas se pohupuje. Kreslí se jen na sklo
- * (celá tabule bez rámu – za záclonou i sklem). Čistá funkce času.
+ * (za sklem: příčky, rám a květiny ji zakryjí). Čistá funkce času.
  */
 export function drawWindowCats(ctx: Ctx, p: ProjectFile, bg: Img | null, t: number, sprite: (n: string) => unknown = () => null) {
   const c = p.cozy, I = cozyIntensity(c); if (!c?.cats?.length || !I || !bg) return;
@@ -164,17 +181,19 @@ export function drawWindowCats(ctx: Ctx, p: ProjectFile, bg: Img | null, t: numb
   c.cats.forEach((cat, i) => {
     const w = c.windows.find((x) => x.id === cat.window); if (!w) return;
     const st = windowState(c, p.seed, w, t); if (st.lit < 0.3) return;
-    const mask = glassMask(bg, p, w); if (!mask) return;
+    const mask = paneMask(bg, p, w); if (!mask) return;
     const P = 50, ph = (t + hashNoise(p.seed, 16401, i) * P) % P, groom = ph > 30 && ph < 38;
     const an = { id: `okno_kocka_${i}`, species: 'cat', ...(cat.breed ? { breed: cat.breed } : {}), pos: { x: 0, y: 0 }, facing: (cat.dir ?? 1) > 0 ? 0.35 : Math.PI - 0.35, speed: 0, dist: i * 3.1,
       mode: groom ? 'groom' : 'sit', since: t - (groom ? ph - 30 : ph), until: 0, walkLeft: 0, side: 1, hidden: false, headDown: 0, sit: 1,
       look: { x: Math.sin(t * 0.13 + i) * 2, y: -1 } } as unknown as AnimalState;
+    // za sklem: příčky, rám a květiny na parapetu ji zakryjí (maska světlé tabule), měkké okraje,
+    // tlumená proti světlu a přes ni slabý teplý odlesk skla; sedí na spodní hraně tabule (vnitřní parapet)
     onGlass(ctx, mask, w, 'source-over', (x, W, H) => {
-      x.save(); x.translate(W * (cat.u ?? 0.5), H * 0.94); x.scale(K, K);
+      x.save(); x.filter = `blur(${(0.35 * K).toFixed(2)}px)`; x.globalAlpha = 0.88; x.translate(W * (cat.u ?? 0.5), H * 0.985); x.scale(K, K);
       drawAnimal(x, an, sprite as never, ppm, t);
       x.restore();
-      // proti světlu: tmavší teplá silueta (barva srsti jen slabě prosvítá)
-      x.globalCompositeOperation = 'source-atop'; x.fillStyle = `rgba(44,28,24,${(0.62 + 0.2 * st.lit).toFixed(3)})`; x.fillRect(0, 0, W, H);
-    }, true);
+      x.globalCompositeOperation = 'source-atop'; x.fillStyle = `rgba(52,34,28,${(0.55 + 0.15 * st.lit).toFixed(3)})`; x.fillRect(0, 0, W, H);
+      x.fillStyle = 'rgba(255,214,150,0.16)'; x.fillRect(0, 0, W, H); // odlesk a teplé světlo skrz sklo
+    });
   });
 }

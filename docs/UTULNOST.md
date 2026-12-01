@@ -58,13 +58,16 @@ na ulici ~35 zastavení a 5× krmení (až 7 ptáků u drobků), na kluzišti ~4
 | Hraní se sněhem | Pak si dítě nabere sníh a vyhodí ho do vzduchu (sníh se rozprskne a spadne), rodič se dívá; pak jdou dál. |
 | Zastavení se psem | Majitel psa se občas zastaví na 7–11 s – pes si sedne a majitel ho pohladí (stávající chování Z03). |
 | Hlazení cizího psa | Kolemjdoucí, který jde kolem sedícího psa (do 2,2 m), se u něj zastaví a pohladí ho. |
-| Kočka za oknem | Kočka sedí na vnitřním parapetu rozsvíceného okna jako tmavá silueta proti světlu, rozhlíží se a občas se olizuje (ulice 2, kluziště 1; panel Útulnost → Kočky za oknem). |
+| Kočka za oknem | Kočka sedí dole na vnitřním parapetu rozsvíceného okna za sklem: příčky, rám a květiny na parapetu ji zakryjí, je tlumená proti světlu s odleskem skla; rozhlíží se a občas se olizuje (ulice 2; panel Útulnost → Kočky za oknem). Na kluzišti nejsou – okna mají hustou mřížku příček. |
 
 Ověřeno: deterministické, nejdelší zastavení ≤ 11 s; kluziště za 15 min: 10 zastavení se psem, 8 u cizího
 psa, 9 pohlazení, 4× péče a hraní se sněhem. Na ulici chodí rodiny s dítětem méně, tam se péče objeví vzácně.
 
-**Sezení na lavičce:** dlouhý kabát vsedě leží přes stehna a od kolen padá jen zbytkem délky (dřív visel od
-kyčle až k zemi a postava vypadala, že sedí příliš nízko).
+**Sezení na lavičce:** dlouhý kabát vsedě leží přes stehna a od kolen padá jen zbytkem délky. Sedící se
+natočí ze sedáku (dřív krok davu vrátil natočení zpět na směr chůze a postava seděla bokem ven z lavičky):
+lavička čelem ke kameře → pootočení ~70° ke středu lavičky (přímo zepředu by se stehna zkrátila a postava
+by vypadala, že stojí). Místo k sezení má volitelnou výšku pánve `seatH` (délky nohy, výchozí 0,56);
+malovaná lavička na ulici má vyšší sedák (0,72).
 
 ## Nastavení
 

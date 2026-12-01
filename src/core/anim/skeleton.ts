@@ -825,7 +825,7 @@ export function skeletonPose(tpl: SkeletonTemplate, view: ViewId, mirror: boolea
   // bruslení: póza z cílů; pád na ledě se z ní prolne (pád se počítá až po ní)
   if (a.skate) applyKey(out, a.skate, 1, { swap: false, latS: 1, du: 0, signedLat: true, end: 0 }, kc);
   if (a.sit && a.sit.w > 0 && a.sit.kind === 'angel' && opts.angelFront) applyAngelFront(out, a.sit.t, a.sit.w, kc);
-  else if (a.sit && a.sit.w > 0) applyKey(out, a.sit.key ?? benchPose(a.sit.kind, a.sit.t, a.sit.dur, a.sit.r), a.sit.w, { swap: false, latS: 1, du: 0, signedLat: true, end: 0 }, kc);
+  else if (a.sit && a.sit.w > 0) applyKey(out, a.sit.key ?? benchPose(a.sit.kind, a.sit.t, a.sit.dur, a.sit.r, a.sit.h), a.sit.w, { swap: false, latS: 1, du: 0, signedLat: true, end: 0 }, kc);
   if (a.hands && a.hands.w > 0 && handsLate) applyHands(out, a.hands, kc);
   if (a.fall) applyFall(out, a.fall, kc);
   return out;

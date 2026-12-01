@@ -58,6 +58,8 @@ export interface InteractionPoint {
   offset: Vec2;
   /** Směr pohledu postavy v bodě (radiány, 0 = vpravo, PI/2 = ke kameře). */
   facing?: number;
+  /** Místo k sezení: výška pánve na sedáku v délkách nohy (výchozí 0,56 ≈ sedák 0,45 m); malovaná lavička může mít sedák výš. */
+  seatH?: number;
   /** Uzel sítě tras, ze kterého je bod přístupný. Pokud chybí, použije se nejbližší volně dosažitelný uzel. */
   navNodeId?: string;
   label?: string;

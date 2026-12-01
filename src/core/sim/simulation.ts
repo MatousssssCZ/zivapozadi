@@ -1196,8 +1196,16 @@ export class Simulation {
   }
   private sitDown(a: AgentState, kind: 'rest' | 'feed' | 'change', dur: number) {
     const seat = this.state.rink?.life?.[a.id]?.seat ?? (a.visit?.seat ?? null), pt = seat ? this.pointsOf(seat.split('#')[0]).find((p) => p.key === seat) : undefined;
-    if (pt && pt.facing !== undefined) { a.facing = pt.facing; a.anim.dir = directionFromAngle(a.facing, a.anim.dir); }
-    a.anim.sit = { kind, t: 0, dur, w: 0, ...(pt ? { from: { ...a.pos }, to: { ...pt.pos } } : {}) }; a.anim.walkBlend = 0; a.anim.settle = null; a.speed = 0; a.vel = { X: 0, Z: 0 }; a.look = null;
+    // natočení čelem ze sedáku – i směr na zemi (jinak ho krok davu vrátí na směr chůze)
+    // lavička čelem ke kameře: přímo zepředu by se stehna úplně zkrátila a postava by vypadala, že stojí –
+    // sedí pootočená (~70°) ke středu lavičky (k sousedovi), stehno a koleno jsou pak čitelné
+    if (pt && pt.facing !== undefined) {
+      const o = this.project.objects.find((x) => x.id === pt.objectId);
+      let f = pt.facing;
+      if (Math.abs(f - Math.PI / 2) < 0.2) f += (o && pt.pos.x > o.x + 2 ? 1 : o && pt.pos.x < o.x - 2 ? -1 : a.pos.x > this.project.scene.width / 2 ? 1 : -1) * 1.2;
+      a.facing = f; a.anim.dir = directionFromAngle(f, Math.cos(f) >= 0 ? 'E' : 'W'); a.groundHeading = worldAngleOfScreen(this.cam(), pt.pos, f); a.turnTo = null;
+    }
+    a.anim.sit = { kind, t: 0, dur, w: 0, ...(pt ? { from: { ...a.pos }, to: { ...pt.pos } } : {}), ...(pt?.point.seatH ? { h: pt.point.seatH } : {}) }; a.anim.walkBlend = 0; a.anim.settle = null; a.speed = 0; a.vel = { X: 0, Z: 0 }; a.look = null;
   }
   /** po vstání: krok od lavičky na přístupový bod (cesta jinak vede přes lavičku) */
   private standAway(a: AgentState, seatKey: string | null | undefined, then: Vec2[] = [], purpose = 'od lavičky') {

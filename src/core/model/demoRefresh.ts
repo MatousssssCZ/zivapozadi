@@ -23,6 +23,8 @@ export function refreshDemoLayers(user: ProjectFile, bundled: ProjectFile): bool
     for (const id of user.cozy.pace.benches ?? []) { const u = user.objects.find((o) => o.id === id), b = bundled.objects.find((o) => o.id === id); if (u && b?.interaction && !u.interaction) u.interaction = structuredClone(b.interaction); }
   }
   if (bundled.cozy?.cats && user.cozy && !user.cozy.cats) { user.cozy.cats = structuredClone(bundled.cozy.cats); ch = true; } // kočky za oknem (etapa C)
+  // výška sedáku laviček (seatH) z přibalené scény
+  for (const u of user.objects) { const b = bundled.objects.find((o) => o.id === u.id); if (!u.interaction || !b?.interaction) continue; for (const q of u.interaction.points) { const bq = b.interaction.points.find((x) => x.id === q.id); if (bq?.seatH && q.seatH === undefined) { q.seatH = bq.seatH; ch = true; } } }
   // body světýlek u stejného obrázku stromu
   for (const a of user.assets) { const b = bundled.assets.find((x) => x.id === a.id); if (b?.sparkle?.length && !a.sparkle?.length) { a.sparkle = structuredClone(b.sparkle); ch = true; } }
   return ch;
