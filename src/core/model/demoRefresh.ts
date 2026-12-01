@@ -22,6 +22,7 @@ export function refreshDemoLayers(user: ProjectFile, bundled: ProjectFile): bool
     user.cozy.pace = structuredClone(bundled.cozy.pace); ch = true;
     for (const id of user.cozy.pace.benches ?? []) { const u = user.objects.find((o) => o.id === id), b = bundled.objects.find((o) => o.id === id); if (u && b?.interaction && !u.interaction) u.interaction = structuredClone(b.interaction); }
   }
+  if (bundled.cozy?.cats && user.cozy && !user.cozy.cats) { user.cozy.cats = structuredClone(bundled.cozy.cats); ch = true; } // kočky za oknem (etapa C)
   // body světýlek u stejného obrázku stromu
   for (const a of user.assets) { const b = bundled.assets.find((x) => x.id === a.id); if (b?.sparkle?.length && !a.sparkle?.length) { a.sparkle = structuredClone(b.sparkle); ch = true; } }
   return ch;
