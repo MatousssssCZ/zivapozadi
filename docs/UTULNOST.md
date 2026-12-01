@@ -1,4 +1,4 @@
-# Útulnost scény (etapy A, D, B a C)
+# Útulnost scény (etapy A, D, B, C a E)
 
 Jemné světelné efekty, které dělají malovaná pozadí „živými“ a útulnými. Vše je čistá funkce času
 a semínka scény (žádný stav simulace) – náhled i export dají stejný obraz, simulace se nemění.
@@ -68,6 +68,18 @@ natočí ze sedáku (dřív krok davu vrátil natočení zpět na směr chůze a
 lavička čelem ke kameře → pootočení ~70° ke středu lavičky (přímo zepředu by se stehna zkrátila a postava
 by vypadala, že stojí). Místo k sezení má volitelnou výšku pánve `seatH` (délky nohy, výchozí 0,56);
 malovaná lavička na ulici má vyšší sedák (0,72).
+
+## Vizuální jednota (etapa E)
+
+| Úprava | Popis |
+|---|---|
+| Sladění barev | Postava dostane jemný nádech průměrné barvy pozadí kolem sebe (světlo prostředí) – nepůsobí jako nalepená. |
+| Opar podle hloubky | Vzdálené postavy jsou světlejší, chladnější a s nižším kontrastem, stejně jako malované domy v dálce. |
+| Měkké stíny | Kontaktní stín je široká rozmazaná chladně modrá elipsa s tmavším jádrem pod chodidly (místo ostré elipsy). |
+| Změkčení obrysů | Vzdálené postavy se nepatrně rozostří (0,2–0,5 px), aby jejich linky nebyly ostřejší než malba. |
+
+Jen kresba (simulace beze změny); panel Útulnost → Vizuální jednota. Ulice a kluziště: síla 0,6.
+Náklad: asi +15 % času vykreslení snímku (každá postava se kreslí izolovaně, jako dosud postavy u lamp).
 
 ## Nastavení
 

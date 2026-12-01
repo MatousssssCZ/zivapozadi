@@ -7814,6 +7814,11 @@
       "breath": true,
       "haze": 0.6
     },
+    "unity": {
+      "grade": 0.6,
+      "shadows": true,
+      "soft": true
+    },
     "pace": {
       "enabled": true,
       "pauses": 0.4,

@@ -20,6 +20,8 @@ export interface CozyConfig {
   /** tempo (etapa B): zastavení na trase, lavičky (krmení ptáků), pomalejší chůze ve sněhu a za soumraku */
   /** kočka za oknem na vnitřním parapetu (jen u rozsvíceného okna): okno, poloha v šířce 0–1, směr pohledu */
   cats?: { window: string; u?: number; dir?: 1 | -1; breed?: string }[];
+  /** vizuální jednota (etapa E): barevné sladění postav s pozadím (0–1), měkké kontaktní stíny, změkčení vzdálených obrysů */
+  unity?: { grade?: number; shadows?: boolean; soft?: boolean };
   pace?: { enabled?: boolean; /** šance zastavit se při průchodu 0–1 */ pauses?: number; /** objekty laviček s místy k sezení (kromě lavičky kluziště) */ benches?: string[]; /** šance, že sedící krmí ptáky 0–1 */ feed?: number; /** šance zajít si sednout 0–1 */ sit?: number; slow?: boolean };
 }
 /** nastavení tempa, je-li zapnuté (jinak null – scéna se chová jako dřív) */

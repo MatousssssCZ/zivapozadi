@@ -10,7 +10,7 @@ import type { CozyConfig, CozyWindow } from '../src/core/cozy/cozy';
 
 const DATA = new URL('./data/cozy-windows.json', import.meta.url);
 type Kind = 'street' | 'pastel' | 'tree';
-const BASE = { enabled: true, intensity: 0.6, dusk: { enabled: true, seconds: 300, strength: 0.5 }, lampIgnite: true, treeLights: true, silhouettes: true, air: { snowLayers: true, flakeGlow: true, breath: true, haze: 0.6 }, pace: { enabled: true, pauses: 0.4, feed: 0.5, sit: 0.2, slow: true, benches: [] as string[] } };
+const BASE = { enabled: true, intensity: 0.6, dusk: { enabled: true, seconds: 300, strength: 0.5 }, lampIgnite: true, treeLights: true, silhouettes: true, air: { snowLayers: true, flakeGlow: true, breath: true, haze: 0.6 }, unity: { grade: 0.6, shadows: true, soft: true }, pace: { enabled: true, pauses: 0.4, feed: 0.5, sit: 0.2, slow: true, benches: [] as string[] } };
 /** ručně doplněná okna, která detekce nenajde (pekařství na ulici má výlohu jiné barvy) */
 const EXTRA: Record<string, CozyWindow[]> = {
   street: [{ id: 'vyloha_pekarstvi', x: 812, y: 442, w: 212, h: 80, kind: 'shop' }],

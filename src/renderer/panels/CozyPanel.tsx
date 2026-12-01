@@ -52,6 +52,11 @@ export function CozyProps({ p }: { p: ProjectFile }) {
         <Row label="Opar v dálce (0–1)" hint="Světlý závoj nad obzorem a pomalu plující mlžné lavice; 0 = vypnuto"><NumField value={c.air?.haze ?? 0} min={0} max={1} step={0.05} onCommit={(v) => set('Opar v dálce', (x) => { x.air = { ...x.air, haze: v }; })} /></Row>
         <div className="muted small">Vrstvy a třpyt se projeví jen při zapnutém sněžení.</div>
       </Section>
+      <Section title="Vizuální jednota">
+        <Row label="Sladění barev postav (0–1)" hint="Nádech barvy okolního pozadí a opar u vzdálených postav (nižší kontrast, světlejší a chladnější); 0 = vypnuto"><NumField value={c.unity?.grade ?? 0} min={0} max={1} step={0.05} onCommit={(v) => set('Sladění barev postav', (x) => { x.unity = { ...x.unity, grade: v }; })} /></Row>
+        <Check label="Měkké kontaktní stíny" value={!!c.unity?.shadows} onChange={(v) => set('Měkké stíny', (x) => { x.unity = { ...x.unity, shadows: v }; })} />
+        <Check label="Změkčit obrysy vzdálených postav" value={!!c.unity?.soft} onChange={(v) => set('Změkčení obrysů', (x) => { x.unity = { ...x.unity, soft: v }; })} />
+      </Section>
       <Section title="Tempo a lavičky">
         <Check label="Klidné tempo (zastavení, lavičky, pomalejší chůze)" value={!!c.pace && c.pace.enabled !== false} onChange={(v) => upd('Tempo', (d) => { d.cozy = { ...d.cozy!, pace: { pauses: 0.4, feed: 0.5, sit: 0.2, slow: true, benches: [], ...(d.cozy!.pace ?? {}), enabled: v } }; })} />
         {c.pace && c.pace.enabled !== false && <>

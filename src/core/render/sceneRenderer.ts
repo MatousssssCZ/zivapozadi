@@ -344,6 +344,38 @@ function backgroundColorAt(project: ProjectFile, images: AssetImages, x: number,
   return `rgb(${L(r)},${L(g)},${L(b)})`;
 }
 
+/** průměrná barva pozadí v obdélníku (zmenšená kopie pozadí) – „vzduch“ kolem postavy */
+function ambientRgb(project: ProjectFile, images: AssetImages, x0: number, y0: number, x1: number, y1: number): [number, number, number] | null {
+  if (!backgroundColorAt(project, images, x0, y0)) return null; // zajistí vzorek
+  const id = project.scene.backgroundAssetId, img = id ? images.get(id) : null, s = img ? bgSample.get(img as object) : undefined; if (!s) return null;
+  let r = 0, g = 0, b = 0, n = 0;
+  const X0 = Math.max(0, Math.floor(x0 * s.sx)), X1 = Math.min(s.w - 1, Math.ceil(x1 * s.sx)), Y0 = Math.max(0, Math.floor(y0 * s.sy)), Y1 = Math.min(s.h - 1, Math.ceil(y1 * s.sy));
+  for (let py = Y0; py <= Y1; py += 2) for (let px = X0; px <= X1; px += 2) { const i = (py * s.w + px) * 4; r += s.d[i]; g += s.d[i + 1]; b += s.d[i + 2]; n++; }
+  return n ? [r / n, g / n, b / n] : null;
+}
+/** útulnost – vizuální jednota, je-li zapnutá */
+const unityOf = (p: ProjectFile) => (p.cozy && p.cozy.enabled !== false && p.cozy.unity ? p.cozy.unity : null);
+/** měkký kontaktní stín: široká rozmazaná elipsa (chladná modrá jako stíny v malbě) a tmavší jádro pod chodidly */
+function drawSoftShadow(ctx: Ctx, x: number, y: number, s: number) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.28);
+  let g = ctx.createRadialGradient(0, 0, 0, 0, 0, 24 * s);
+  g.addColorStop(0, 'rgba(58,68,108,0.2)'); g.addColorStop(0.55, 'rgba(62,72,112,0.1)'); g.addColorStop(1, 'rgba(66,76,116,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 24 * s, 0, Math.PI * 2); ctx.fill();
+  g = ctx.createRadialGradient(0, 0, 0, 0, 0, 10 * s);
+  g.addColorStop(0, 'rgba(40,46,78,0.24)'); g.addColorStop(1, 'rgba(40,46,78,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 10 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+/**
+ * Barevné sladění postavy s malbou: jemný nádech barvy okolního pozadí (světlo prostředí) a opar u
+ * vzdálených postav (nižší kontrast, světlejší a chladnější – jako malované domy v dálce). Jen v alfě postavy.
+ */
+function gradeOverlay(c: Ctx, rect: { x: number; y: number; w: number; h: number }, amb: [number, number, number], far: number, k: number) {
+  const [r, g, b] = amb.map((v) => Math.round(v));
+  c.fillStyle = `rgba(${r},${g},${b},${(0.13 * k).toFixed(4)})`; c.fillRect(rect.x, rect.y, rect.w, rect.h);
+  if (far > 0.02) { const hz = [r + (226 - r) * 0.6, g + (233 - g) * 0.6, b + (246 - b) * 0.6].map((v) => Math.round(v)); c.fillStyle = `rgba(${hz[0]},${hz[1]},${hz[2]},${(0.26 * far * k).toFixed(4)})`; c.fillRect(rect.x, rect.y, rect.w, rect.h); }
+}
+
 function drawAgent(ctx: Ctx, project: ProjectFile, sim: Simulation, a: AgentState, cupScaleFallback: number, images: AssetImages) {
   if (a.clipRings?.length || a.clipOut?.length) {
     // nastupování / vystupování: vidět jen mimo bok auta a v otvoru dveří (sudo-lichý ořez);
@@ -365,13 +397,20 @@ function drawAgent(ctx: Ctx, project: ProjectFile, sim: Simulation, a: AgentStat
   const m = sim.manifests[c.assetId];
   if (!m) return;
   const cv = characterVisual(a, m, c, project.scene);
-  if (!a.vehicle && !a.boardAt) drawShadow(ctx, cv.x, cv.y, cv.scale);
+  const U = unityOf(project);
+  if (!a.vehicle && !a.boardAt) { if (U?.shadows) drawSoftShadow(ctx, cv.x, cv.y, cv.scale); else drawShadow(ctx, cv.x, cv.y, cv.scale); }
   // teplé světlo luceren na postavě (jen v její alfě, izolovaná ROI – B.5)
   const lit = litCtx ? characterLightAt(project, litCtx.objects, litCtx.assets, { x: cv.x, y: cv.y }, litCtx.t) : { g: 0, color: '', dx: 0 };
-  if (lit.g > 0.006) {
-    const H = 150 * cv.scale, W = 90 * cv.scale;
+  // útulnost – jednota: barva okolí a opar podle hloubky; vzdálené postavy s nepatrně změkčenými obrysy
+  const gk = U ? Math.max(0, Math.min(1, U.grade ?? 0.6)) : 0, d = project.scene.depth;
+  const far = gk && d.enabled ? Math.max(0, Math.min(1, 1 - (depthScaleAt(d, cv.y) - d.scaleFar) / Math.max(1e-3, d.scaleNear - d.scaleFar))) : 0;
+  const amb = gk ? ambientRgb(project, images, cv.x - 70 * cv.scale, cv.y - 170 * cv.scale, cv.x + 70 * cv.scale, cv.y) : null;
+  if (lit.g > 0.006 || amb) {
+    const H = (amb ? 175 : 150) * cv.scale, W = (amb ? 130 : 90) * cv.scale;
     const rect = { x: cv.x - W / 2, y: cv.y - H, w: W, h: H + 6 * cv.scale };
-    if (drawLitROI(ctx, rect, (c) => drawAgentBody(c, project, sim, a, cv, m, images), (c) => warmOverlay(c, rect, lit.g, lit.color, lit.dx, 0.55))) { agentBreath(ctx, project, a, cv); return; }
+    const soft = U?.soft && far > 0.3 ? 0.18 + 0.4 * (far - 0.3) : 0;
+    if (drawLitROI(ctx, rect, (c) => { if (soft) c.filter = `blur(${soft.toFixed(2)}px)`; drawAgentBody(c, project, sim, a, cv, m, images); if (soft) c.filter = 'none'; },
+      (c) => { if (lit.g > 0.006) warmOverlay(c, rect, lit.g, lit.color, lit.dx, 0.55); if (amb) gradeOverlay(c, rect, amb, far, gk); })) { agentBreath(ctx, project, a, cv); return; }
   }
   drawAgentBody(ctx, project, sim, a, cv, m, images);
   agentBreath(ctx, project, a, cv);
