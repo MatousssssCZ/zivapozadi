@@ -119,7 +119,7 @@ export function carFaces(g: CarGeo, look: CarLook, d: CarDraw): Face[] {
   }
   const glassAt = (x: number, j: number) => {
     if (!S.gh(x)) return false;
-    if (j === 2) return x < g.wsTop[0] - 0.06 && x > g.rwBase[0] + 0.12 && Math.abs(x - (doorX(g).xb - 0.05)) > 0.05; // boční skla (sloupky A, B a C plechové)
+    if (j === 2) return x < g.wsBase[0] - 0.1 && x > g.rwBase[0] + 0.12 && Math.abs(x - (doorX(g).xb - 0.05)) > 0.05; // boční skla až k sloupku A (i trojúhelník u zrcátka), sloupky A, B a C plechové
     return x > g.wsTop[0] || x < g.roofBack[0]; // čelní a zadní sklo, jinak střecha
   };
   // horní plášť (rameno, kabina, střecha, kapota, kufr) – pásy mezi průřezy

@@ -78,18 +78,18 @@ export function drawTractor(ctx: Ctx, cam: Camera, P: World, hd: number, dist: n
     ...fender(-0.75, 0.72, -0.86, 0.5, 0.86, 0.2, 2.95, GREEN),
     ...fender(1.3, 0.45, 0.7, 0.34, 0.56, 0.55, 2.4, GREEN),
     ...fender(1.3, 0.45, -0.7, 0.34, 0.56, 0.55, 2.4, GREEN),
-    // kabina: spodní panel, sloupky, prosklení, střecha s přesahem a sněhem
+    // kabina: spodní panel, sloupky, prosklení, střecha s přesahem a sněhem (střecha snížena: sklo do 2,43 m, střecha se sněhem 2,62 m – jako malé komunální traktory)
     ...box(-1.3, -0.15, -0.72, 0.72, 1.18, 1.48, RED_D),
-    ...[[-1.3, -0.72], [-1.3, 0.66], [-0.21, -0.72], [-0.21, 0.66]].flatMap(([x, z]) => box(x, x + 0.06, z, z + 0.06, 1.48, 2.72, '#3b3436')),
-    glassFace([[-0.18, -0.69, 1.5], [-0.18, 0.69, 1.5], [-0.18, 0.69, 2.7], [-0.18, -0.69, 2.7]], [-0.75, 0, 2.1]),
-    glassFace([[-1.27, -0.69, 1.5], [-1.27, -0.69, 2.7], [-1.27, 0.69, 2.7], [-1.27, 0.69, 1.5]], [-0.75, 0, 2.1]),
-    glassFace([[-1.27, -0.7, 1.5], [-0.18, -0.7, 1.5], [-0.18, -0.7, 2.7], [-1.27, -0.7, 2.7]], [-0.75, 0, 2.1]),
-    glassFace([[-1.27, 0.7, 1.5], [-1.27, 0.7, 2.7], [-0.18, 0.7, 2.7], [-0.18, 0.7, 1.5]], [-0.75, 0, 2.1]),
-    ...box(-1.42, -0.04, -0.84, 0.84, 2.72, 2.82, RED, '#b85547'),
-    ...box(-1.36, -0.1, -0.78, 0.78, 2.82, 2.89, SNOW),
+    ...[[-1.3, -0.72], [-1.3, 0.66], [-0.21, -0.72], [-0.21, 0.66]].flatMap(([x, z]) => box(x, x + 0.06, z, z + 0.06, 1.48, 2.45, '#3b3436')),
+    glassFace([[-0.18, -0.69, 1.5], [-0.18, 0.69, 1.5], [-0.18, 0.69, 2.43], [-0.18, -0.69, 2.43]], [-0.75, 0, 1.97]),
+    glassFace([[-1.27, -0.69, 1.5], [-1.27, -0.69, 2.43], [-1.27, 0.69, 2.43], [-1.27, 0.69, 1.5]], [-0.75, 0, 1.97]),
+    glassFace([[-1.27, -0.7, 1.5], [-0.18, -0.7, 1.5], [-0.18, -0.7, 2.43], [-1.27, -0.7, 2.43]], [-0.75, 0, 1.97]),
+    glassFace([[-1.27, 0.7, 1.5], [-1.27, 0.7, 2.43], [-0.18, 0.7, 2.43], [-0.18, 0.7, 1.5]], [-0.75, 0, 1.97]),
+    ...box(-1.42, -0.04, -0.84, 0.84, 2.45, 2.55, RED, '#b85547'),
+    ...box(-1.36, -0.1, -0.78, 0.78, 2.55, 2.62, SNOW),
     // zrcátka na ramenech u předních sloupků
-    ...box(-0.2, -0.16, -0.95, -0.72, 2.32, 2.35, DARK), ...box(-0.22, -0.14, -1.02, -0.94, 2.18, 2.38, '#2f3a44'),
-    ...box(-0.2, -0.16, 0.72, 0.95, 2.32, 2.35, DARK), ...box(-0.22, -0.14, 0.94, 1.02, 2.18, 2.38, '#2f3a44'),
+    ...box(-0.2, -0.16, -0.95, -0.72, 2.08, 2.11, DARK), ...box(-0.22, -0.14, -1.02, -0.94, 1.94, 2.14, '#2f3a44'),
+    ...box(-0.2, -0.16, 0.72, 0.95, 2.08, 2.11, DARK), ...box(-0.22, -0.14, 0.94, 1.02, 1.94, 2.14, '#2f3a44'),
     // výfuk s krytkou, schůdek ke dveřím, zadní závěs a světla
     ...box(1.15, 1.25, 0.2, 0.3, 1.25, 2.1, DARK), ...box(1.13, 1.27, 0.18, 0.32, 2.1, 2.16, '#141314'),
     ...box(-0.95, -0.5, -0.82, -0.68, 0.62, 0.68, DARK),
@@ -178,7 +178,7 @@ export function drawTractor(ctx: Ctx, cam: Camera, P: World, hd: number, dist: n
   // světla: teplá záře předních světel
   for (const z of [-0.35, 0.35]) { const q = proj([1.93, z, 1.09]), g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, 0.35 * ppm); g.addColorStop(0, 'rgba(255,236,180,0.55)'); g.addColorStop(1, 'rgba(255,220,150,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, q.y, 0.35 * ppm, 0, Math.PI * 2); ctx.fill(); }
   // oranžový maják na střeše (otáčivý záblesk)
-  const bc = proj([-0.72, 0, 2.98]), ph = (t * 1.6) % 1, on = 0.45 + 0.55 * Math.max(0, Math.cos(ph * Math.PI * 2));
+  const bc = proj([-0.72, 0, 2.71]), ph = (t * 1.6) % 1, on = 0.45 + 0.55 * Math.max(0, Math.cos(ph * Math.PI * 2));
   ctx.fillStyle = '#2b2a2c'; ctx.beginPath(); ctx.ellipse(bc.x, bc.y + 0.05 * ppm, 0.11 * ppm, 0.04 * ppm, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#d9731f'; ctx.beginPath(); ctx.ellipse(bc.x, bc.y, 0.09 * ppm, 0.11 * ppm, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = 'rgba(255,230,190,0.8)'; ctx.beginPath(); ctx.ellipse(bc.x - 0.03 * ppm, bc.y - 0.03 * ppm, 0.025 * ppm, 0.04 * ppm, 0, 0, Math.PI * 2); ctx.fill();
