@@ -359,6 +359,8 @@ export interface ProjectFile {
   plow?: import('../sim/plow').PlowConfig;
   /** Ptáci (holub, vrabec, kos, koňadra, rorýs): značky posedů, plochy země, obloha, krmítka, hustota a druhy. */
   birds?: import('../birds/birds').BirdsConfig;
+  /** Útulnost: dýchající okna, záře pod okny, stmívání, rozsvěcení lamp, světýlka na stromku. */
+  cozy?: import('../cozy/cozy').CozyConfig;
   sled?: {
     path: Vec2[]; parentId: string; firstDelay?: number;
     /** dítě na saních (postava s routine „rider“) – pak se kreslí vektorové saně a jezdec z kostry; jinak malovaný sprite */

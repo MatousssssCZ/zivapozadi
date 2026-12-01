@@ -9,6 +9,7 @@ import { drawFacade } from './facade';
 import { SPECIES } from '../sim/animals';
 import { ballAt } from '../activities/snowballFight';
 import { particleAt, snowDensityFactor, windIntegral } from '../sim/environment';
+import { drawCozyWindows, drawCozyGround, drawDusk, drawDuskWindows, drawTreeLights } from './cozyRender';
 import { drawGroundIntegration, drawObjectIntegration, gradedImage, characterLightAt } from './integration';
 import type { ProjectFile, SceneObject, AssetEntry } from '../model/types';
 import type { Simulation } from '../sim/simulation';
@@ -845,6 +846,7 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
   if (sim?.state.clearing?.snow) drawSnowSurface(ctx, project, sim.state.clearing.snow, sprite('pavement'));
   for (const cs of sim?.state.clearings ?? []) if (cs?.snow) drawSnowSurface(ctx, project, cs.snow, sprite('pavement'));
   if (sc.environment && (sc.environment.windows?.length || sc.environment.door)) drawFacade(ctx, project, (sc.backgroundAssetId ? images.get(sc.backgroundAssetId) : null) as never, (images.get('sprite_door_interior') ?? null) as never, sim?.state.doorPasses, opts.time);
+  if (project.cozy) drawCozyWindows(ctx, project, (sc.backgroundAssetId ? images.get(sc.backgroundAssetId) : null) as never, opts.time, !!opts.reducedMotion);
   if (sim) drawFootprints(ctx, project, sim, sim.time());
   if (sim?.state.falls?.marks.length) drawFallMarks(ctx, project, sim, sim.time());
   if (project.rink) drawRinkIce(ctx, project, sim, images, !!opts.reducedMotion);
@@ -854,6 +856,7 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
   if (sim && (sim.state as { snowFields?: Record<string, SnowField> }).snowFields) drawSnowFieldTrails(ctx, project, sim);
   const worldObjs = visible.filter(({ o }) => o.layer === 'world').map(({ o }) => o);
   drawGroundIntegration(ctx, project, worldObjs, assets, opts.time);
+  if (project.cozy) drawCozyGround(ctx, project, opts.time);
   litCtx = { objects: worldObjs.filter((o) => o.integration), assets, t: opts.time };
   spriteSrc = images;
 
@@ -866,7 +869,8 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
     items.push({ key, tie: i, draw: () => {
       const as = assets.get(o.assetId), im = images.get(o.assetId);
       drawObject(ctx, o, as, (o.integration && as ? gradedImage(o, as, im, project) : im) as typeof im, sim ? lidOpenness(sim.state, o.id, sim.time()) : 0);
-      if (as?.sparkle?.length && !opts.reducedMotion) drawSparkles(ctx, o, as, opts.time);
+      if (as?.sparkle?.length && project.cozy?.treeLights && project.cozy.enabled !== false) drawTreeLights(ctx, o, as, objectImageRect(o, as), opts.time, project.cozy.intensity ?? 0.6, !!opts.reducedMotion);
+      else if (as?.sparkle?.length && !opts.reducedMotion) drawSparkles(ctx, o, as, opts.time);
       if (o.seller && sim) drawSeller(ctx, project, sim, o, images);
       if (o.integration && as) drawObjectIntegration(ctx, project, o, as, opts.time, backgroundColorAt(project, images, o.x, o.y + 6));
     } });
@@ -1140,6 +1144,7 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
   if (sim && sc.environment && sim.state.particles?.length) drawParticles(ctx, project, sim.state.particles, opts.time);
 
   for (const { o } of fixed('foreground')) drawObject(ctx, o, assets.get(o.assetId), images.get(o.assetId));
+  if (project.cozy) { drawDusk(ctx, project, opts.time); drawDuskWindows(ctx, project, (sc.backgroundAssetId ? images.get(sc.backgroundAssetId) : null) as never, opts.time); }
   if (sc.snowfall.enabled) drawSnowfall(ctx, project, opts.time, opts.reducedMotion ? 0.4 : 1);
 }
 

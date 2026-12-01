@@ -11,7 +11,7 @@ import { roundCorners } from '../core/math/smooth';
 import { PLOW_ROUND } from '../core/sim/plow';
 import { SKI_ROUND } from '../core/sim/ep/ski';
 
-export type ActivityKind = 'birds' | 'crowd' | 'zone' | 'episode' | 'hill' | 'plow' | 'traffic' | 'truck' | 'tow' | 'clearing' | 'sled' | 'pram' | 'rink' | 'tram' | 'bakery';
+export type ActivityKind = 'cozy' | 'birds' | 'crowd' | 'zone' | 'episode' | 'hill' | 'plow' | 'traffic' | 'truck' | 'tow' | 'clearing' | 'sled' | 'pram' | 'rink' | 'tram' | 'bakery';
 /** část zóny působení: plocha (closed) nebo trasa, případně body */
 export interface ZoneShape { pts: Vec2[]; closed: boolean; label?: string; dots?: boolean }
 export interface SceneActivity {
@@ -77,6 +77,11 @@ export function sceneActivities(p: ProjectFile): SceneActivity[] {
   if (p.pram) out.push({ id: 'pram', kind: 'pram', icon: '👶', name: 'Procházka s kočárkem', desc: 'Rodič veze kočárek, u lavičky zastaví a upraví deku.', zones: [{ pts: p.pram.path, closed: false, label: 'trasa' }, { pts: [p.pram.path[p.pram.stopAt]].filter(Boolean), closed: false, dots: true, label: 'zastavení' }], color: '#ff9ad0', paths: ['pram'] });
   if (p.rink) out.push({ id: 'rink', kind: 'rink', icon: '⛸', name: 'Bruslení', desc: 'Bruslaři různé zdatnosti jezdí po ledě, přezouvají se na lavičce; občas pád, skok nebo holubička.', zones: [{ pts: p.rink.ice, closed: true, label: 'led' }, { pts: [p.rink.gate], closed: false, dots: true, label: 'branka' }], color: '#8cf' });
   if (p.tram) out.push({ id: 'tram', kind: 'tram', icon: '🚋', name: 'Tramvaj', desc: 'Tramvaj přijede, zastaví v zastávce, lidé vystoupí a nastoupí, odjede.', zones: [{ pts: p.tram.track, closed: false, label: 'koleje' }, { pts: [{ x: p.tram.stopX, y: p.tram.track[0]?.y ?? 0 }], closed: false, dots: true, label: 'zastávka' }], color: '#f88' });
+  if (p.cozy) {
+    const c = p.cozy, zones: ZoneShape[] = c.windows.map((w, i) => ({ pts: [{ x: w.x, y: w.y }, { x: w.x + w.w, y: w.y }, { x: w.x + w.w, y: w.y + w.h }, { x: w.x, y: w.y + w.h }], closed: true, label: i === 0 ? 'okna' : undefined }));
+    if (c.groundY !== undefined) zones.push({ pts: [{ x: 0, y: c.groundY }, { x: p.scene.width, y: c.groundY }], closed: false, label: 'pata fasád (záře z oken)' });
+    out.push({ id: 'cozy', kind: 'cozy', icon: '🕯', name: `Útulnost${c.enabled === false ? ' (vypnuto)' : ''}`, desc: 'Dýchající okna (rozsvěcení a zhasínání, svíčka, televize, rozmazané postavy za záclonou), teplá záře pod okny a výlohami, postupné stmívání, rozsvícení lamp s bliknutím a světýlka na vánočním stromku.', zones, color: '#ffcf70', paths: c.windows.length ? ['cozy:windows'] : [] });
+  }
   if (p.birds) {
     const b = p.birds, zones: ZoneShape[] = [
       { pts: b.perches.map((q) => ({ x: q.x, y: q.y })), closed: false, dots: true, label: 'posedy' },

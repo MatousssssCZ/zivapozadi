@@ -13,6 +13,7 @@ import type { PartLibrary } from '../src/core/anim/partLibrary';
 import { generateGroup } from '../src/core/anim/appearanceGenerator';
 import { createProjectDir, saveProject, importAssetFile } from '../src/node/projectIO';
 import { defaultIntegration, lantern } from '../src/core/render/integration';
+import { cozyFor, treeBulbs } from './cozyMarkers';
 
 const G = 'grafika/zpracovane';
 
@@ -43,6 +44,7 @@ export async function generateRadnice(dir: string, opts: { showcase?: boolean } 
   st.napoje.shape!.steam = [{ u: 0.235, v: 0.34 }]; // samovar
   lampa.shape = { bodyU0: 0.387, bodyU1: 0.622, depthM: 0.3, lights: [0.206, 0.5, 0.794].map((u, i) => ({ ...lantern(u, i === 1 ? 0.311 : 0.325, 2.65), radiusM: 2.4, groundGain: 0.14, haloOpacity: 0.05 })) };
   strom.shape = { bodyU0: 0.272, bodyU1: 0.647, depthM: 1.2 };
+  strom.sparkle = treeBulbs('strom-radnice'); // světýlka na stromě (útulnost)
   p.scene.backgroundAssetId = bg.id;
   // Perspektiva: chodník u budov (y≈900) je daleko, spodní okraj blízko.
   p.scene.depth = { enabled: true, yFar: 900, scaleFar: 0.36, yNear: 1080, scaleNear: 1.3 };
@@ -174,6 +176,7 @@ export async function generateRadnice(dir: string, opts: { showcase?: boolean } 
     }
     p.export = { ...p.export, durationSec: 300, chunkSec: 30 };
   }
+  p.cozy = cozyFor('tree');
   await saveProject(dir, p);
   return p;
 }

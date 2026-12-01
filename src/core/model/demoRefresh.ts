@@ -8,11 +8,17 @@ import type { ProjectFile } from './types';
 
 /**
  * Doplnění nových vrstev přibalené scény do uložené kopie: značky ptáků se převezmou, ale vrstva zůstane
- * vypnutá (starší scéna se otevře beze změny kompozice; ptáky zapne uživatel). Vrací true při změně.
+ * vypnutá (starší scéna se otevře beze změny kompozice; ptáky zapne uživatel); útulnost a body světýlek
+ * stromu se převezmou zapnuté. Vrací true při změně.
  */
 export function refreshDemoLayers(user: ProjectFile, bundled: ProjectFile): boolean {
-  if (bundled.birds && !user.birds) { user.birds = { ...structuredClone(bundled.birds), enabled: false }; return true; }
-  return false;
+  let ch = false;
+  if (bundled.birds && !user.birds) { user.birds = { ...structuredClone(bundled.birds), enabled: false }; ch = true; }
+  // útulnost (okna, stmívání, světýlka) se převezme zapnutá – nemění kompozici, jen světlo
+  if (bundled.cozy && !user.cozy) { user.cozy = structuredClone(bundled.cozy); ch = true; }
+  // body světýlek u stejného obrázku stromu
+  for (const a of user.assets) { const b = bundled.assets.find((x) => x.id === a.id); if (b?.sparkle?.length && !a.sparkle?.length) { a.sparkle = structuredClone(b.sparkle); ch = true; } }
+  return ch;
 }
 
 export function refreshDemoBackground(user: ProjectFile, bundled: ProjectFile): string[] | null {

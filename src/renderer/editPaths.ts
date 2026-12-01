@@ -29,6 +29,7 @@ export function editPaths(p: ProjectFile): EditPath[] {
     const key = JSON.stringify(e.paths![k]); const dup = seen.has(key); seen.add(key);
     if (!dup) out.push({ id: `ep:${e.id}:${k}`, label: d.label, icon: d.icon, color: d.color, round: d.round, offscreenEnds: false, hint: d.hint });
   }
+  if (p.cozy?.windows.length) out.push({ id: 'cozy:windows', label: 'Okna (útulnost)', icon: '🪟', color: '#ffcf70', round: 0, offscreenEnds: false, style: 'points', fixed: true, hint: 'Levý horní roh každého okna; velikost a druh (okno / výloha) nastavíte v panelu Činnosti → Útulnost.' });
   if (p.birds) {
     const b = p.birds;
     out.push({ id: 'birds:perches', label: 'Posedy ptáků', icon: '🐦', color: '#ffb84d', round: 0, offscreenEnds: false, style: 'points', fixed: true, hint: 'Body, kde ptáci sedí (parapet, římsa, střecha, větev, keř, plot, lampa). Tažením se posune i bod země pod posedem. Druh, kapacitu a krytí upravíte v panelu Činnosti → Ptáci.' });
@@ -48,6 +49,7 @@ export function pathPts(p: ProjectFile, id: string): Vec2[] | undefined {
   if (id === 'plow') return p.plow?.path;
   if (id === 'sled') return p.sled?.path;
   if (id === 'pram') return p.pram?.path;
+  if (id === 'cozy:windows') return p.cozy?.windows;
   if (id === 'birds:perches') return p.birds?.perches;
   if (id === 'birds:feeders') return p.birds?.feeders;
   if (id === 'birds:sky') return p.birds?.sky;

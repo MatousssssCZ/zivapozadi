@@ -8,6 +8,7 @@
  */
 import path from 'node:path';
 import { PASTEL_BIRDS } from './birdMarkers';
+import { cozyFor } from './cozyMarkers';
 import { promises as fs } from 'node:fs';
 import { createEmptyProject } from '../src/core/model/defaults';
 import type { ProjectFile, SceneObject, NavNode, NavEdge, CharacterInstance, AssetEntry, InteractionPoint } from '../src/core/model/types';
@@ -264,6 +265,7 @@ export async function generatePastel(dir: string): Promise<ProjectFile> {
   p.export = { ...p.export, durationSec: 60, chunkSec: 20 };
   await saveProject(dir, p);
   p.birds = structuredClone(PASTEL_BIRDS);
+  p.cozy = cozyFor('pastel');
   return p;
 }
 

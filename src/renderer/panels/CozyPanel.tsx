@@ -1,0 +1,66 @@
+/**
+ * Panel „Útulnost“: zapnutí a síla efektů, stmívání (modrá hodina), rozsvěcení lamp, světýlka na
+ * stromku, siluety za záclonou, pata fasád (záře pod okny), seznam oken a jejich automatické nalezení
+ * v obrázku pozadí (teplé svítící sklo).
+ */
+import { store } from '../store';
+import { Row, NumField, Section, Check, Select } from './fields';
+import type { ProjectFile } from '../../core/model/types';
+import { detectWindows, type CozyConfig } from '../../core/cozy/cozy';
+import { live, upd } from './RightPanel';
+
+export const NEW_COZY = (): CozyConfig => ({ enabled: true, intensity: 0.6, windows: [], dusk: { enabled: true, seconds: 300, strength: 0.5 }, lampIgnite: true, treeLights: true, silhouettes: true });
+
+function findWindows(p: ProjectFile) {
+  const id = p.scene.backgroundAssetId, im = id ? (store.images.get(id) as (CanvasImageSource & { width: number; height: number }) | null | undefined) : null;
+  if (!im) { store.toast('warn', 'Scéna nemá načtený obrázek pozadí.', 3500); return; }
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+  const x = c.getContext('2d')!; x.drawImage(im, 0, 0);
+  const found = detectWindows(x.getImageData(0, 0, im.width, im.height).data, im.width, im.height, p.scene.width / im.width, p.scene.height / im.height);
+  upd('Nalezení oken', (d) => {
+    const keep = (d.cozy?.windows ?? []).filter((w) => !w.id.startsWith('o')); // ručně přidaná okna zůstanou
+    const fresh = found.filter((w) => !keep.some((e) => w.x < e.x + e.w && e.x < w.x + w.w && w.y < e.y + e.h && e.y < w.y + w.h));
+    d.cozy = { ...(d.cozy ?? NEW_COZY()), windows: [...fresh, ...keep] };
+  });
+  store.toast('info', `Nalezeno oken: ${found.length}`, 3000);
+}
+
+export function CozyProps({ p }: { p: ProjectFile }) {
+  const c = p.cozy!, W = p.scene.width, H = p.scene.height;
+  const set = (label: string, fn: (x: CozyConfig) => void) => live(label, (d) => { d.cozy = { ...d.cozy! }; fn(d.cozy); });
+  const dusk = c.dusk ?? { enabled: false };
+  return (
+    <>
+      <Section title="Nastavení">
+        <Check label="Útulnost zapnuta" value={c.enabled !== false} onChange={(v) => set('Útulnost zapnuto', (x) => { x.enabled = v; })} />
+        <Row label="Síla efektů (0–1)" hint="0,6 = jemné; ovlivní záři oken, svíčky, televize, siluety, stmívání i světýlka"><NumField value={c.intensity ?? 0.6} min={0} max={1} step={0.05} onCommit={(v) => set('Síla útulnosti', (x) => { x.intensity = v; })} /></Row>
+        <Check label="Stmívání (modrá hodina)" value={dusk.enabled !== false && !!c.dusk} onChange={(v) => set('Stmívání', (x) => { x.dusk = { ...(x.dusk ?? { seconds: 300, strength: 0.5 }), enabled: v }; })} />
+        {c.dusk && dusk.enabled !== false && <>
+          <Row label="Délka stmívání (s)" hint="Za jak dlouho od začátku scény je stmívání plné; okna se během něj postupně rozsvěcují"><NumField value={dusk.seconds ?? 300} min={10} max={3600} step={10} onCommit={(v) => set('Délka stmívání', (x) => { x.dusk = { ...x.dusk!, seconds: v }; })} /></Row>
+          <Row label="Síla stmívání (0–1)"><NumField value={dusk.strength ?? 0.5} min={0} max={1} step={0.05} onCommit={(v) => set('Síla stmívání', (x) => { x.dusk = { ...x.dusk!, strength: v }; })} /></Row>
+        </>}
+        <Check label="Lampy se na začátku rozsvítí (s bliknutím)" value={!!c.lampIgnite} onChange={(v) => set('Rozsvěcení lamp', (x) => { x.lampIgnite = v; })} />
+        <Check label="Světýlka na vánočním stromku" value={c.treeLights !== false && !!c.treeLights} onChange={(v) => set('Světýlka na stromku', (x) => { x.treeLights = v; })} />
+        <Check label="Rozmazané postavy za záclonou" value={c.silhouettes !== false} onChange={(v) => set('Siluety v oknech', (x) => { x.silhouettes = v; })} />
+        <Row label="Pata fasád (y)" hint="Výška chodníku u domů – záře z oken přízemí a výloh dopadá sem; prázdné = bez záře na zemi"><NumField value={c.groundY ?? 0} min={0} max={H} step={1} onCommit={(v) => set('Pata fasád', (x) => { x.groundY = v > 0 ? v : undefined; })} /></Row>
+        <div className="muted small">Světýlka se kreslí na stromech, jejichž obrázek má body světýlek (vlastnost „sparkle“ assetu).</div>
+      </Section>
+      <Section title={`Okna (${c.windows.length})`}>
+        <div className="muted small">Okno = obdélník svítícího skla. Efekty se kreslí jen na teplé sklo v pozadí, rám zůstane. Na plátně se táhne levý horní roh.</div>
+        <div className="actions">
+          <button onClick={() => findWindows(p)} title="Najde v obrázku pozadí teplá svítící okna; ručně přidaná okna zůstanou">🔍 Najít okna automaticky</button>
+          <button onClick={() => upd('Přidání okna', (d) => { d.cozy = { ...d.cozy!, windows: [...d.cozy!.windows, { id: `okno${Date.now() % 100000}`, x: W / 2 - 20, y: H * 0.4, w: 40, h: 60, kind: 'room' }] }; })}>＋ Okno</button>
+          <button onClick={() => store.set({ selection: { kind: 'path', id: 'cozy:windows' } })}>✎ Upravit na plátně</button>
+        </div>
+        {c.windows.map((w, i) => (
+          <Row key={w.id} label={`${i + 1}. ${w.id}`}>
+            <Select value={w.kind} options={[{ value: 'room', label: 'okno' }, { value: 'shop', label: 'výloha' }]} onChange={(v) => set('Druh okna', (x) => { x.windows = x.windows.map((r) => (r.id === w.id ? { ...r, kind: v as 'room' | 'shop' } : r)); })} />
+            <NumField value={w.w} min={4} max={600} step={1} onCommit={(v) => set('Šířka okna', (x) => { x.windows = x.windows.map((r) => (r.id === w.id ? { ...r, w: v } : r)); })} />
+            <NumField value={w.h} min={4} max={400} step={1} onCommit={(v) => set('Výška okna', (x) => { x.windows = x.windows.map((r) => (r.id === w.id ? { ...r, h: v } : r)); })} />
+            <button className="icon" title="Odebrat okno" onClick={() => upd('Odebrání okna', (d) => { d.cozy = { ...d.cozy!, windows: d.cozy!.windows.filter((r) => r.id !== w.id) }; })}>✕</button>
+          </Row>
+        ))}
+      </Section>
+    </>
+  );
+}

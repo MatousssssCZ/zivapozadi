@@ -14,6 +14,8 @@ import type { AssetEntry, ObjectIntegration, ObjectLight, ProjectFile, SceneObje
 import { cameraFor, toScreen, toWorld, type Camera } from '../scene/camera';
 import { hashNoise } from '../math/rng';
 import { getCanvasFactory } from './rigRenderer';
+import { lampOn } from '../cozy/cozy';
+import { drawUnlitLamp } from './cozyRender';
 import type { Vec2 } from '../math/vec';
 
 type Ctx = CanvasRenderingContext2D;
@@ -93,7 +95,7 @@ export function drawGroundIntegration(ctx: Ctx, project: ProjectFile, objects: S
   for (const o of items) {
     const I = o.integration!, a = assets.get(o.assetId)!, r = rectOf(o, a);
     if (!I.lights.enabled || !a.shape!.lights?.length) continue;
-    for (const l of a.shape!.lights) drawGroundLight(ctx, cam, o, l, r, I.lights.gain * flickerAt(l, seedOf(o) + a.shape!.lights.indexOf(l), t));
+    for (const l of a.shape!.lights) drawGroundLight(ctx, cam, o, l, r, I.lights.gain * lampOn(project.cozy, project.seed, o.id, t) * flickerAt(l, seedOf(o) + a.shape!.lights.indexOf(l), t));
   }
   // 3) úzký kontaktní stín podél paty (gaussovský profil, stálá ±15% modulace podél hrany)
   for (const o of items) {
@@ -162,7 +164,8 @@ export function drawObjectIntegration(ctx: Ctx, project: ProjectFile, o: SceneOb
     a.shape.lights.forEach((l, i) => {
       const { s } = lightPos(o, l, r, cam);
       const R = l.haloSigmaPx * 2.2 * (r.h / 175); // záře ve stejném měřítku jako lucerna
-      const f = I.lights.gain * flickerAt(l, seedOf(o) + i, t);
+      const on = lampOn(project.cozy, project.seed, o.id, t), f = I.lights.gain * on * flickerAt(l, seedOf(o) + i, t);
+      if (on < 0.99) { ctx.save(); ctx.globalCompositeOperation = 'source-over'; drawUnlitLamp(ctx, s.x, s.y, Math.max(3, r.h * 0.03), 1 - on); ctx.restore(); }
       const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, R);
       for (let k = 0; k <= 6; k++) { const u = k / 6; g.addColorStop(u, rgba(l.color, l.haloOpacity * f * Math.exp(-((u * 2.2) ** 2) / 2))); }
       ctx.fillStyle = g; ctx.fillRect(s.x - R, s.y - R, 2 * R, 2 * R);
@@ -225,7 +228,7 @@ export function characterLightAt(project: ProjectFile, objects: SceneObject[], a
       const d = Math.hypot(G.X - P.X, G.Z - P.Z);
       if (d > l.radiusM * 1.6) return;
       const fall = 1 - smooth(l.radiusM, l.radiusM * 1.6, d); // plynule k nule, bez skoku na hranici
-      const g = Math.min(gMax, (l.characterGain * I.lights.gain * flickerAt(l, seedOf(o) + i, t) * fall) / (1 + d * d));
+      const g = Math.min(gMax, (l.characterGain * I.lights.gain * lampOn(project.cozy, project.seed, o.id, t) * flickerAt(l, seedOf(o) + i, t) * fall) / (1 + d * d));
       if (g > best.g) best = { g, color: l.color, dx: Math.sign(s.x - p.x) };
     });
   }

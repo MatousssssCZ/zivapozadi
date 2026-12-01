@@ -7,6 +7,7 @@
  */
 import path from 'node:path';
 import { LIBEREC_BIRDS } from './birdMarkers';
+import { cozyFor, treeBulbs } from './cozyMarkers';
 import { promises as fs } from 'node:fs';
 import { createEmptyProject } from '../src/core/model/defaults';
 import type { ProjectFile, SceneObject, NavNode, NavEdge, CharacterInstance, AssetEntry, InteractionSpec, InteractionPoint } from '../src/core/model/types';
@@ -111,6 +112,7 @@ export async function generateLiberec(dir: string): Promise<ProjectFile> {
       so.footprint = rect(-0.1 * W, -0.012 * H, 0.1 * W, 0.004 * H);
     } else if (key === 'tree') {
       a.shape = { bodyU0: 0.43, bodyU1: 0.57, depthM: 2.4 };
+      a.sparkle = treeBulbs('tree'); // světýlka na stromě (útulnost)
       so.integration = integ(false, false);
       so.footprint = rect(-0.12 * W, -0.03 * H, 0.12 * W, 0.005 * H); // kmen a spodní větve, ne celá koruna
       so.interaction = { kind: 'viewpoint', points: [
@@ -297,6 +299,7 @@ export async function generateLiberec(dir: string): Promise<ProjectFile> {
   p.export = { ...p.export, durationSec: 60, chunkSec: 20 };
   await saveProject(dir, p);
   p.birds = structuredClone(LIBEREC_BIRDS);
+  p.cozy = cozyFor('tree');
   return p;
 }
 

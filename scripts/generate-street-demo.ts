@@ -17,6 +17,7 @@ import { generateGroup } from '../src/core/anim/appearanceGenerator';
 import { createProjectDir, saveProject, importAssetFile } from '../src/node/projectIO';
 import { defaultIntegration } from '../src/core/render/integration';
 import { importBreeds } from './generate-liberec-demo';
+import { cozyFor } from './cozyMarkers';
 import { cameraFor, toWorld } from '../src/core/scene/camera';
 
 const G = 'grafika/zasnezena-ulice';
@@ -198,6 +199,7 @@ export async function generateStreet(dir: string): Promise<ProjectFile> {
     ],
   };
   p.export = { ...p.export, durationSec: 60, chunkSec: 20 };
+  p.cozy = cozyFor('street');
   await saveProject(dir, p);
   return p;
 }

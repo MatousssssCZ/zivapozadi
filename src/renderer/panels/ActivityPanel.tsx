@@ -11,6 +11,7 @@ import { editPaths, pathPts } from '../editPaths';
 import { ZoneProps, HillProps, PlowProps, live, simAct, upd } from './RightPanel';
 import { CrowdMix } from './CrowdMix';
 import { BirdsProps } from './BirdsPanel';
+import { CozyProps, NEW_COZY } from './CozyPanel';
 
 /** dvojice od–do (s) */
 function Pair({ label, hint, v, def, min = 0, step = 5, onSet }: { label: string; hint?: string; v: [number, number] | undefined; def: [number, number]; min?: number; step?: number; onSet: (x: [number, number]) => void }) {
@@ -40,6 +41,7 @@ export function ActivityList({ p }: { p: ProjectFile }) {
         ))}
       </div>
       {!p.birds && <div className="actions"><button onClick={() => upd('Přidání vrstvy ptáků', (d) => { d.birds = { enabled: true, density: 1, max: 12, month: 12, daytime: 'day', perches: [], grounds: [], feeders: [] }; })} title="Scéna zatím nemá značky pro ptáky – přidá se prázdná vrstva; posedy, plochy země a krmítka doplníte v panelu Ptáci">＋ Přidat ptáky</button></div>}
+      {!p.cozy && <div className="actions"><button onClick={() => upd('Přidání útulnosti', (d) => { d.cozy = NEW_COZY(); })} title="Okna, záře, stmívání, rozsvěcení lamp a světýlka na stromku; okna pak najdete tlačítkem v panelu Útulnost">＋ Přidat útulnost</button></div>}
       <div className="actions"><button onClick={() => store.set({ activitiesOpen: false, selection: null })}>Zavřít seznam</button></div>
     </Section>
   );
@@ -86,6 +88,7 @@ export function ActivityProps({ p, id }: { p: ProjectFile; id: string }) {
       break;
     }
     case 'birds': body = <BirdsProps p={p} />; break;
+    case 'cozy': body = <CozyProps p={p} />; break;
     case 'zone': body = <ZoneProps id={String(a.ref)} p={p} />; break;
     case 'hill': body = <HillProps p={p} />; break;
     case 'plow': body = <PlowProps p={p} />; break;
