@@ -83,12 +83,15 @@ Bezhlavý export (stejné jádro, renderer Skia přes `@napi-rs/canvas`):
 npm run export:cli -- demo/Vanocni-namesti.zscena --out video.mp4 --res 3840x2160 --duration 10
 ```
 
+Volby `--container mkv`, `--10bit`, `--encoder auto|cpu|gpu`, `--workers N` – viz [docs/EXPORT.md](docs/EXPORT.md).
+
 ## Dokumentace
 
 * [docs/NAVRH.md](docs/NAVRH.md) – rozhodnutí před implementací (stack, vrstvy, balení, omezení)
 * [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md) – architektura
 * [docs/FORMAT_ASSETU.md](docs/FORMAT_ASSETU.md) – formát projektu, assetů a manifestu postavy
 * [docs/PRIDANI_CINNOSTI.md](docs/PRIDANI_CINNOSTI.md) – jak přidat činnost (+ návrh definice sněhuláka)
+* [docs/EXPORT.md](docs/EXPORT.md) – export: MP4/MKV, kodéry (grafická karta), 10 bitů, souběžné kreslení částí
 * [docs/STAV.md](docs/STAV.md) – hotové funkce, známá omezení, výsledky ověření
 * [docs/POSTAVY.md](docs/POSTAVY.md) – generátor malovaných postav (díly, kostra, pravidla, jak přidat bundu/čepici/pohled)
 * [docs/ZADANI_GRAFIKY_POSTAV.md](docs/ZADANI_GRAFIKY_POSTAV.md) – zadání grafiky dílů postav (pro výtvarníka / ChatGPT)

@@ -4,12 +4,14 @@
  *   npm run export:cli -- <projekt.zscena> --out video.mp4 [--res 3840x2160] [--duration 10]
  *        [--audio-mode manual|audio] [--when-shorter loop|silence] [--chunk 10] [--crf 20] [--preset medium]
  *        [--no-audio] [--stop-after-chunks N] [--png]
+ *        [--workers N (0 = podle jader, 1 = postupně)] [--container mp4|mkv] [--encoder auto|cpu|gpu] [--10bit]
  */
 import path from 'node:path';
 import { loadProject } from '../src/node/projectIO';
 import { loadNodeImages, createNodeFrameRenderer } from '../src/node/napiRender';
 import { planExport } from '../src/core/export/plan';
-import { runExport, ExportCancelled } from '../src/core/export/runExport';
+import { runExport, runExportParallel, ExportCancelled } from '../src/core/export/runExport';
+import { nodeChunkRenderers, workerCount } from '../src/node/parallelRender';
 import { NodeEncoderHost } from '../src/node/exportHost';
 import { locateFfmpeg, probeDuration } from '../src/node/ffmpeg';
 import type { ExportResolution } from '../src/core/model/types';
@@ -34,28 +36,33 @@ async function main() {
   if (arg('preset')) ex.preset = arg('preset') as typeof ex.preset;
   if (flag('no-audio')) ex.audioAssetId = null;
   if (flag('png')) ex.diagnosticPngSequence = true;
+  if (arg('container')) ex.container = arg('container') as 'mp4' | 'mkv';
+  if (arg('encoder')) ex.encoder = arg('encoder') as 'auto' | 'cpu' | 'gpu';
+  if (flag('10bit')) ex.bitDepth = 10;
+  if (arg('workers')) ex.workers = Number(arg('workers'));
   const audioAsset = lp.project.assets.find((a) => a.id === ex.audioAssetId);
   const audioDur = audioAsset ? probeDuration(ff.path, path.join(lp.dir, audioAsset.file)) : null;
   const plan = planExport(lp.project, { audioDurationSec: audioDur });
-  const out = path.resolve(arg('out') ?? 'export.mp4');
-  console.log(`FFmpeg: ${ff.source}; ${plan.width}×${plan.height} @ ${plan.fps} fps, ${plan.durationSec.toFixed(2)} s, ${plan.totalFrames} snímků, ${plan.chunks.length} částí; zvuk: ${plan.audio ? plan.audio.mode : 'bez zvuku'}`);
+  const out = path.resolve(arg('out') ?? `export.${plan.container}`);
+  const nW = arg('stop-after-chunks') ? 1 : ex.workers === 1 ? 1 : workerCount(ex.workers);
+  console.log(`FFmpeg: ${ff.source}; ${plan.width}×${plan.height} @ ${plan.fps} fps, ${plan.durationSec.toFixed(2)} s, ${plan.totalFrames} snímků, ${plan.chunks.length} částí; souběžně ${nW}; zvuk: ${plan.audio ? plan.audio.mode : 'bez zvuku'}`);
   const images = await loadNodeImages(lp);
   const renderer = createNodeFrameRenderer(lp, images, plan.width, plan.height);
   const host = new NodeEncoderHost(ff.path, out, lp.dir, (m) => console.log(m));
   let peakRss = 0, lastPrint = 0;
   const memTimer = setInterval(() => { peakRss = Math.max(peakRss, process.memoryUsage().rss); }, 200);
   try {
-    const res = await runExport(lp.project, lp.manifests, plan, host, renderer, {
-      stopAfterChunks: arg('stop-after-chunks') ? Number(arg('stop-after-chunks')) : undefined,
-      onProgress: (p) => {
+    const onProgress = (p: import('../src/core/export/runExport').ExportProgress) => {
         peakRss = Math.max(peakRss, process.memoryUsage().rss);
         const t = Date.now();
         if (t - lastPrint > 2000 || p.phase !== 'render') {
           lastPrint = t;
           console.log(`[${p.phase}] snímek ${p.framesDone}/${p.totalFrames} (část ${p.chunk + 1}/${p.chunks}) uplynulo ${p.elapsedSec.toFixed(1)} s, zbývá ~${p.etaSec?.toFixed(0) ?? '?'} s, ${p.fpsRate.toFixed(2)} sn/s, RSS ${(process.memoryUsage().rss / 1e6).toFixed(0)} MB`);
         }
-      },
-    });
+      };
+    const res = nW > 1
+      ? await runExportParallel(lp.project, lp.manifests, plan, host, nodeChunkRenderers(lp.dir, plan.width, plan.height, plan.fps, nW), { onProgress })
+      : await runExport(lp.project, lp.manifests, plan, host, renderer, { stopAfterChunks: arg('stop-after-chunks') ? Number(arg('stop-after-chunks')) : undefined, onProgress });
     console.log(JSON.stringify({ ok: true, ...res, peakRssMB: Math.round(peakRss / 1e6) }));
   } catch (e) {
     if (e instanceof ExportCancelled) { console.log(JSON.stringify({ ok: false, cancelled: true, workDir: host.workDir, peakRssMB: Math.round(peakRss / 1e6) })); process.exitCode = 10; }

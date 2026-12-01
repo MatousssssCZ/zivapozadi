@@ -46,4 +46,6 @@ export class ImageCache implements AssetImages {
     await Promise.all(jobs);
   }
   async whenLoaded() { await Promise.all(this.loading.values()); }
+  /** všechny načtené obrázky (pro kreslící vlákna exportu) */
+  entries(): [string, ImageBitmap | null][] { return [...this.map.entries()]; }
 }

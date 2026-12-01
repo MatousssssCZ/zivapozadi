@@ -146,10 +146,11 @@ handle('ffmpeg:info', () => {
 });
 handle('audio:probe', (dir: string, rel: string) => { const ff = locateFfmpeg(); return ff ? probeDuration(ff.path, path.join(dir, rel)) : null; });
 
-handle('export:choosePath', async (suggested: string) => {
-  const r = await dialog.showSaveDialog(win!, { title: 'Exportovat video', defaultPath: path.join(app.getPath('videos'), suggested), filters: [{ name: 'Video MP4', extensions: ['mp4'] }] });
+handle('export:choosePath', async (suggested: string, container: 'mp4' | 'mkv' = 'mp4') => {
+  const ext = container === 'mkv' ? 'mkv' : 'mp4';
+  const r = await dialog.showSaveDialog(win!, { title: 'Exportovat video', defaultPath: path.join(app.getPath('videos'), suggested.replace(/\.(mp4|mkv)$/i, '') + '.' + ext), filters: [{ name: ext === 'mkv' ? 'Video MKV (Matroska)' : 'Video MP4', extensions: [ext] }] });
   if (r.canceled || !r.filePath) return null;
-  return r.filePath.toLowerCase().endsWith('.mp4') ? r.filePath : r.filePath + '.mp4';
+  return r.filePath.replace(/\.(mp4|mkv)$/i, '') + '.' + ext;
 });
 
 handle('export:inspect', async (outputPath: string, jobHash: string) => {
@@ -163,14 +164,14 @@ handle('export:inspect', async (outputPath: string, jobHash: string) => {
 handle('export:prepare', async (outputPath: string, projectDir: string, plan: ExportPlan) => {
   const ff = locateFfmpeg();
   if (!ff) throw new Error('FFmpeg nebyl nalezen. Nastavte proměnnou ZIMNI_SCENA_FFMPEG nebo nainstalujte FFmpeg.');
-  if (!plan.diagnosticPng && !ffmpegHasEncoder(ff.path, 'libx264')) throw new Error('Nalezený FFmpeg nepodporuje enkodér libx264.');
   encoder = new NodeEncoderHost(ff.path, outputPath, projectDir);
-  return encoder.prepare(plan);
+  const r = await encoder.prepare(plan); // vybere kodér (karta / procesor) a ověří ho zkušebním zakódováním
+  return { ...r, encoder: encoder.encoder?.label };
 });
 const enc = () => { if (!encoder) throw new Error('Export není připraven.'); return encoder; };
 handle('export:checkpoint', (i: number, st) => enc().saveCheckpoint(i, st));
 handle('export:beginChunk', (i: number) => enc().beginChunk(i));
-handle('export:frame', (buf: Uint8Array) => enc().writeFrame(buf));
+handle('export:frame', (buf: Uint8Array, chunk?: number) => enc().writeFrame(buf, chunk));
 handle('export:endChunk', (i: number) => enc().endChunk(i));
 handle('export:finalize', async () => { const r = await enc().finalize(); encoder = null; return r; });
 handle('export:abort', async () => { await encoder?.abort(); encoder = null; });

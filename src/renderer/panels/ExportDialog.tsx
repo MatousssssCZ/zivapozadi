@@ -57,7 +57,7 @@ export function ExportDialog() {
     try {
       await store.images.whenLoaded();
       const r = await exportVideo(snapshot, store.state.manifests, plan.plan, dir, ex.outputPath, store.images, setProgress, signal.current);
-      setResult({ ok: true, text: `Hotovo: ${r.frames} snímků za ${fmtDur(r.elapsedSec)}${r.resumedFromChunk > 0 ? ` (navázáno od části ${r.resumedFromChunk + 1})` : ''}${r.discardedStale ? '; zastaralé části byly zahozeny' : ''}.`, path: r.outputPath });
+      setResult({ ok: true, text: `Hotovo: ${r.frames} snímků za ${fmtDur(r.elapsedSec)}${r.encoder ? ` · kodér: ${r.encoder}` : ''}${r.workers && r.workers > 1 ? ` · souběžně ${r.workers} části` : ''}${(r.resumedChunks ?? r.resumedFromChunk) > 0 ? ` (navázáno – převzato ${r.resumedChunks ?? r.resumedFromChunk} hotových částí)` : ''}${r.discardedStale ? '; zastaralé části byly zahozeny' : ''}.`, path: r.outputPath });
     } catch (e) {
       if (e instanceof ExportCancelled || (e as Error).name === 'ExportCancelled') setResult({ ok: false, text: 'Export zrušen. Dokončené části zůstaly uloženy – příští export se stejným nastavením na ně naváže.' });
       else setResult({ ok: false, text: (e as Error).message });
@@ -68,13 +68,19 @@ export function ExportDialog() {
   return (
     <div className="modal-bg">
       <div className="modal" data-testid="export-dialog">
-        <div className="modal-title">Export videa (MP4{isWeb ? '' : ', H.264'})</div>
+        <div className="modal-title">Export videa ({isWeb ? 'MP4' : `${(ex.container ?? 'mp4').toUpperCase()}, ${(ex.bitDepth ?? 8) === 10 ? 'HEVC 10 bit' : 'H.264'}`})</div>
         <div className="modal-body">
           <Section title="Obraz">
             <Row label="Rozlišení"><Select<ExportResolution> value={ex.resolution} options={[{ value: '1920x1080', label: '1920 × 1080 (Full HD)' }, { value: '3840x2160', label: '3840 × 2160 (4K UHD)' }]} onChange={(v) => set('Rozlišení exportu', (e) => { e.resolution = v; })} /></Row>
             <Row label="Snímková frekvence"><span>30 fps</span></Row>
             <Row label="Kvalita (CRF, nižší = lepší)"><NumField value={ex.crf} min={12} max={32} onCommit={(v) => set('Kvalita', (e) => { e.crf = Math.round(v); })} /></Row>
             {isWeb && <Row label="Kodek (prohlížeč)"><Select value={ex.webCodec ?? 'av1'} options={[{ value: 'av1', label: 'AV1 – nejostřejší, bez cyklického rozmazání (doporučeno)' }, { value: 'h264', label: 'H.264 – největší kompatibilita (starší přehrávače)' }]} onChange={(v) => set('Kodek', (e) => { e.webCodec = v as 'av1' | 'h264'; })} /></Row>}
+            {!isWeb && <>
+              <Row label="Formát souboru"><Select value={ex.container ?? 'mp4'} options={[{ value: 'mp4', label: 'MP4 – největší kompatibilita (střih, přehrávače)' }, { value: 'mkv', label: 'MKV (Matroska) – odolnější, YouTube ho přijímá' }]} onChange={(v) => set('Formát souboru', (e) => { e.container = v as 'mp4' | 'mkv'; if (e.outputPath) e.outputPath = e.outputPath.replace(/\.(mp4|mkv)$/i, '') + '.' + v; })} /></Row>
+              <Row label="Kodér" hint="Automaticky: grafická karta (NVIDIA NVENC, Intel Quick Sync, AMD AMF, Apple VideoToolbox), jinak procesor"><Select value={ex.encoder ?? 'auto'} options={[{ value: 'auto', label: 'automaticky (karta, jinak procesor)' }, { value: 'cpu', label: 'procesor (libx264 / libx265)' }, { value: 'gpu', label: 'jen grafická karta' }]} onChange={(v) => set('Kodér', (e) => { e.encoder = v as 'auto' | 'cpu' | 'gpu'; })} /></Row>
+              <Row label="Barevná hloubka" hint="10 bitů (HEVC) potlačí pruhy v plynulých přechodech oblohy, oparu a záře; YouTube ho přijímá"><Select value={String(ex.bitDepth ?? 8)} options={[{ value: '8', label: '8 bitů – H.264 (nejkompatibilnější)' }, { value: '10', label: '10 bitů – HEVC (bez pruhů v přechodech)' }]} onChange={(v) => set('Barevná hloubka', (e) => { e.bitDepth = v === '10' ? 10 : 8; })} /></Row>
+              <Row label="Souběžně kreslit částí" hint={`0 = podle počtu jader (teď ${Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1))}); 1 = postupně. Výsledek je stejný, jen rychlejší.`}><NumField value={ex.workers ?? 0} min={0} max={16} step={1} onCommit={(v) => set('Souběžné kreslení', (e) => { e.workers = Math.round(v); })} /></Row>
+            </>}
             <Row label="Rychlost kódování"><Select value={ex.preset} options={[{ value: 'veryfast', label: 'velmi rychlé' }, { value: 'faster', label: 'rychlejší' }, { value: 'fast', label: 'rychlé' }, { value: 'medium', label: 'střední (doporučeno)' }, { value: 'slow', label: 'pomalé (menší soubor)' }]} onChange={(v) => set('Preset', (e) => { e.preset = v; })} /></Row>
           </Section>
           <Section title="Délka a zvuk">
@@ -91,7 +97,7 @@ export function ExportDialog() {
             <Check label="Diagnostický režim: sekvence PNG místo MP4 (velmi velké!)" value={ex.diagnosticPngSequence} onChange={(v) => set('Diagnostický režim', (e) => { e.diagnosticPngSequence = v; })} />
             <Row label="Výstupní soubor">
               <span className="path">{ex.outputPath ?? '— nezvoleno —'}</span>
-              <button onClick={async () => { const r = await zs().chooseExportPath(`${p.meta.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.mp4`); if (r) set('Výstupní cesta', (e) => { e.outputPath = r; }); }}>Zvolit…</button>
+              <button onClick={async () => { const c = ex.container ?? 'mp4'; const r = await zs().chooseExportPath(`${p.meta.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.${c}`, c); if (r) set('Výstupní cesta', (e) => { e.outputPath = r; }); }}>Zvolit…</button>
             </Row>
           </Section>
           {plan.error && <div className="err">{plan.error}</div>}
@@ -99,7 +105,7 @@ export function ExportDialog() {
             {pl.width}×{pl.height} · {pl.fps} fps · {fmtDur(pl.durationSec)} · {pl.totalFrames} snímků · {pl.chunks.length} částí · zvuk: {pl.audio ? { loop: 'opakovat', silence: 'ticho po skončení', trim: 'zkrátit', exact: 'přesně' }[pl.audio.mode] : 'bez zvuku'} · odhad velikosti ≤ {(estimateOutputBytes(pl) / 1e6).toFixed(0)} MB
           </div>}
           {ff === null && <div className="err">FFmpeg nebyl nalezen – export není možný.</div>}
-          {ff && <div className="muted small">FFmpeg: {ff.source}{ff.hasX264 ? '' : ' – CHYBÍ libx264!'}</div>}
+          {ff && <div className="muted small">FFmpeg: {ff.source}{ff.hasX264 ? '' : ' – CHYBÍ libx264!'}{!isWeb && ' · kodér se zvolí a ověří při spuštění exportu'}</div>}
           {resume?.exists && (resume.compatible
             ? <div className="ok">Nalezen rozpracovaný export ({resume.doneChunks}/{resume.totalChunks} částí hotovo) – export na něj naváže ze checkpointu.</div>
             : <div className="warn">Ve složce je rozpracovaný export s jiným projektem/nastavením – jeho checkpointy jsou zastaralé a budou zahozeny.</div>)}

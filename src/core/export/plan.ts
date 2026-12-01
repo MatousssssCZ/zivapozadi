@@ -12,6 +12,8 @@ export interface ExportPlan {
   chunkFrames: number; chunks: ChunkPlan[];
   audio: AudioPlan | null;
   crf: number; preset: string; webCodec?: 'av1' | 'h264';
+  container: 'mp4' | 'mkv'; encoder: 'auto' | 'cpu' | 'gpu'; bitDepth: 8 | 10;
+  /** souběžně kreslené části (0 = automaticky) */ workers: number;
   diagnosticPng: boolean;
   /** Otisk projektu + nastavení exportu: checkpointy jsou platné jen pro shodný otisk. */
   jobHash: string;
@@ -28,7 +30,8 @@ export function parseResolution(r: string): { width: number; height: number } {
 /** Otisk obsahu projektu relevantního pro výsledné video (bez metadat a výstupní cesty). */
 export function exportJobHash(project: ProjectFile): string {
   const { meta: _meta, export: ex, ...content } = project;
-  const { outputPath: _o, ...exportRelevant } = ex;
+  // kontejner a počet vláken nemění obsah částí (hotové části zůstanou platné)
+  const { outputPath: _o, container: _c, workers: _w, ...exportRelevant } = ex;
   return fingerprint(canonicalJson({ content, exportRelevant, simVersion: SIM_STATE_VERSION, format: PROJECT_FORMAT_VERSION }));
 }
 
@@ -63,6 +66,7 @@ export function planExport(project: ProjectFile, opts: { audioDurationSec?: numb
   return {
     width, height, fps, durationSec: totalFrames / fps, totalFrames, stepsPerFrame: STEPS_PER_SECOND / fps, chunkFrames, chunks, audio,
     crf: ex.crf, preset: ex.preset, webCodec: ex.webCodec ?? 'av1', diagnosticPng: ex.diagnosticPngSequence, jobHash: exportJobHash(project),
+    container: ex.container ?? 'mp4', encoder: ex.encoder ?? 'auto', bitDepth: ex.bitDepth ?? 8, workers: Math.max(0, Math.round(ex.workers ?? 0)),
   };
 }
 

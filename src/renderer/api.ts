@@ -20,12 +20,12 @@ export interface ZsApi {
   loadManifest(dir: string, asset: AssetEntry): Promise<CharacterManifest>;
   ffmpegInfo(): Promise<{ path: string; source: string; hasX264: boolean } | null>;
   probeAudio(dir: string, rel: string): Promise<number | null>;
-  chooseExportPath(suggested: string): Promise<string | null>;
+  chooseExportPath(suggested: string, container?: 'mp4' | 'mkv'): Promise<string | null>;
   exportInspect(outputPath: string, jobHash: string): Promise<{ exists: boolean; compatible?: boolean; doneChunks?: number; totalChunks?: number }>;
-  exportPrepare(outputPath: string, projectDir: string, plan: ExportPlan): Promise<{ firstChunk: number; checkpoint: SimState | null; discardedStale: boolean }>;
+  exportPrepare(outputPath: string, projectDir: string, plan: ExportPlan): Promise<{ firstChunk: number; checkpoint: SimState | null; discardedStale: boolean; done?: number[]; encoder?: string }>;
   exportSaveCheckpoint(i: number, state: SimState): Promise<void>;
   exportBeginChunk(i: number): Promise<void>;
-  exportFrame(buf: Uint8Array): Promise<void>;
+  exportFrame(buf: Uint8Array, chunk?: number): Promise<void>;
   /** Jen prohlížeč: snímek přímo z plátna do kodéru (bez kopie pixelů). */
   exportCanvasFrame?(canvas: OffscreenCanvas): Promise<void>;
   exportEndChunk(i: number): Promise<void>;

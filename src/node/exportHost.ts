@@ -4,7 +4,7 @@ import type { EncoderHost } from '../core/export/runExport';
 import type { ExportPlan } from '../core/export/plan';
 import { estimateOutputBytes } from '../core/export/plan';
 import type { SimState } from '../core/sim/types';
-import { runFfmpeg, explainFfmpegError, type RunResult } from './ffmpeg';
+import { runFfmpeg, explainFfmpegError, pickVideoEncoder, type RunResult, type VideoEncoderChoice } from './ffmpeg';
 import { writeFileAtomic } from './projectIO';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 
@@ -19,7 +19,8 @@ interface WorkManifest {
 /** Ověření výstupní cesty a volného místa před exportem. */
 export async function validateOutput(outputPath: string, plan: ExportPlan): Promise<void> {
   if (!outputPath) throw new ExportError('Není zvolena výstupní cesta.');
-  if (!plan.diagnosticPng && path.extname(outputPath).toLowerCase() !== '.mp4') throw new ExportError('Výstupní soubor musí mít příponu .mp4.');
+  const ext = path.extname(outputPath).toLowerCase(), want = `.${plan.container ?? 'mp4'}`;
+  if (!plan.diagnosticPng && ext !== want) throw new ExportError(`Výstupní soubor musí mít příponu ${want}.`);
   const dir = path.dirname(path.resolve(outputPath));
   try { const st = await fs.stat(dir); if (!st.isDirectory()) throw new Error(); }
   catch { throw new ExportError(`Výstupní složka neexistuje: ${dir}`); }
@@ -42,21 +43,28 @@ export class NodeEncoderHost implements EncoderHost {
   readonly workDir: string;
   private manifest!: WorkManifest;
   private plan!: ExportPlan;
-  private proc: ChildProcessWithoutNullStreams | null = null;
-  private done: Promise<RunResult> | null = null;
-  private failed: string | null = null;
-  private curTmp: string | null = null;
+  /** běžící části: každá má vlastní proces FFmpeg (souběžný export po částech) */
+  private runs = new Map<number, { proc: ChildProcessWithoutNullStreams; done: Promise<RunResult>; failed: string | null; tmp: string }>();
+  private lastBegun = -1;
+  private mfQueue: Promise<void> = Promise.resolve();
+  /** zvolený kodér (popis pro uživatele) */ encoder: VideoEncoderChoice | null = null;
 
   constructor(private ffmpeg: string, readonly outputPath: string, private projectDir: string, private log: (m: string) => void = () => {}) {
     this.workDir = path.resolve(outputPath) + '.casti';
   }
 
   private mfPath() { return path.join(this.workDir, 'manifest.json'); }
-  private async saveManifest() { await writeFileAtomic(this.mfPath(), JSON.stringify(this.manifest, null, 2)); }
+  /** zápisy manifestu za sebou (souběžné části končí v libovolném pořadí) */
+  private saveManifest() { this.mfQueue = this.mfQueue.then(() => writeFileAtomic(this.mfPath(), JSON.stringify(this.manifest, null, 2))); return this.mfQueue; }
 
   async prepare(plan: ExportPlan) {
     this.plan = plan;
     await validateOutput(this.outputPath, plan);
+    if (!plan.diagnosticPng) {
+      this.encoder = pickVideoEncoder(this.ffmpeg, plan.encoder ?? 'auto', plan.bitDepth ?? 8, { crf: plan.crf, preset: plan.preset, fps: plan.fps, width: plan.width });
+      if (!this.encoder) throw new ExportError(plan.encoder === 'gpu' ? 'Kódování na grafické kartě není k dispozici (FFmpeg nemá funkční NVENC / Quick Sync / AMF / VideoToolbox). Zvolte kodér „automaticky“ nebo „procesor“.' : 'FFmpeg nemá potřebný kodér (libx264 / libx265).');
+      this.log(`Kodér: ${this.encoder.label}`);
+    }
     let old: WorkManifest | null = null;
     try { old = JSON.parse(await fs.readFile(this.mfPath(), 'utf8')); } catch { /* žádný */ }
     let discardedStale = false;
@@ -89,10 +97,10 @@ export class NodeEncoderHost implements EncoderHost {
         // Checkpoint chybí: bezpečně začít znovu od začátku.
         for (const c of this.manifest.chunks) c.done = false;
         await this.saveManifest();
-        return { firstChunk: 0, checkpoint: null, discardedStale };
+        return { firstChunk: 0, checkpoint: null, discardedStale, done: [], encoder: this.encoder?.label };
       }
     }
-    return { firstChunk: fc, checkpoint, discardedStale };
+    return { firstChunk: fc, checkpoint, discardedStale, done: this.manifest.chunks.filter((c) => c.done).map((c) => c.index), encoder: this.encoder?.label };
   }
 
   async saveCheckpoint(i: number, state: SimState) {
@@ -102,62 +110,57 @@ export class NodeEncoderHost implements EncoderHost {
   async beginChunk(i: number) {
     const c = this.manifest.chunks[i];
     const p = this.plan;
-    this.failed = null;
-    let args: string[];
+    let args: string[], tmp: string;
     const input = ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${p.width}x${p.height}`, '-framerate', String(p.fps), '-i', 'pipe:0'];
     if (p.diagnosticPng) {
       const dir = path.join(this.workDir, c.file);
       await fs.rm(dir, { recursive: true, force: true });
       await fs.mkdir(dir, { recursive: true });
-      this.curTmp = dir;
+      tmp = dir;
       args = ['-y', ...input, '-start_number', String(c.startFrame), path.join(dir, 'snimek_%07d.png')];
     } else {
-      const tmp = path.join(this.workDir, c.file.replace('.mp4', '.tmp.mp4'));
-      this.curTmp = tmp;
-      const level = p.width >= 3840 ? '5.1' : '4.1';
+      tmp = path.join(this.workDir, c.file.replace('.mp4', '.tmp.mp4'));
+      const enc = this.encoder!, pf = enc.args[enc.args.indexOf('-pix_fmt') + 1];
+      // vyrovnaná kvalita bez „dýchání“: klíčový snímek po 10 s a jen mírně kvalitnější I/P snímky
+      // (u libx264 ipratio/pbratio 1,1 a CRF −3; kodéry karty obdobná konstantní kvalita)
       args = ['-y', ...input, '-an',
-        '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
-        // vyrovnaná kvalita bez „dýchání“: klíčový snímek po 10 s a jen mírně kvalitnější I/P snímky
-        // (výchozí ipratio 1,4 dělá ostrý klíčový snímek a postupné rozmazání do dalšího – cyklus po 2 s).
-        // Úspornější řízení se vyrovná nižším CRF (−3): změřeno SSIM 22,8 dB místo 22,25 dB, soubor −15 %.
-        '-c:v', 'libx264', '-preset', p.preset, '-crf', String(Math.max(0, p.crf - 3)), '-profile:v', 'high', '-level:v', level,
-        '-g', String(p.fps * 10), '-keyint_min', String(p.fps), '-sc_threshold', '0',
-        '-x264-params', 'ipratio=1.1:pbratio=1.1:qcomp=0.7',
+        '-vf', `scale=out_color_matrix=bt709:out_range=tv,format=${pf}`, ...enc.args,
         '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
+        ...(enc.codec === 'hevc' ? ['-tag:v', 'hvc1'] : []),
         '-video_track_timescale', '15360', '-f', 'mp4', tmp];
     }
     const r = runFfmpeg(this.ffmpeg, args);
-    this.proc = r.proc; this.done = r.done;
-    r.proc.stdin.on('error', (e) => { this.failed = (e as NodeJS.ErrnoException).code === 'EPIPE' ? 'Enkodér se neočekávaně ukončil.' : e.message; });
-    r.done.then((res) => { if (res.code !== 0 && res.code !== null) this.failed = explainFfmpegError(res.stderrTail); });
+    const run = { proc: r.proc, done: r.done, failed: null as string | null, tmp };
+    this.runs.set(i, run); this.lastBegun = i;
+    r.proc.stdin.on('error', (e) => { run.failed = (e as NodeJS.ErrnoException).code === 'EPIPE' ? 'Enkodér se neočekávaně ukončil.' : e.message; });
+    r.done.then((res) => { if (res.code !== 0 && res.code !== null) run.failed = explainFfmpegError(res.stderrTail); });
   }
 
-  async writeFrame(rgba: Uint8Array) {
-    const proc = this.proc;
-    if (!proc) throw new ExportError('Enkodér neběží.');
-    if (this.failed) throw new ExportError(this.failed);
+  async writeFrame(rgba: Uint8Array, chunk = this.lastBegun) {
+    const run = this.runs.get(chunk);
+    if (!run) throw new ExportError('Enkodér neběží.');
+    if (run.failed) throw new ExportError(run.failed);
     if (rgba.byteLength !== this.plan.width * this.plan.height * 4) throw new ExportError(`Snímek má nesprávnou velikost (${rgba.byteLength} B).`);
-    const ok = proc.stdin.write(rgba);
+    const proc = run.proc, ok = proc.stdin.write(rgba);
     if (!ok) {
       await new Promise<void>((resolve, reject) => {
         const onDrain = () => { cleanup(); resolve(); };
-        const onClose = () => { cleanup(); reject(new ExportError(this.failed ?? 'Enkodér se neočekávaně ukončil.')); };
+        const onClose = () => { cleanup(); reject(new ExportError(run.failed ?? 'Enkodér se neočekávaně ukončil.')); };
         const cleanup = () => { proc.stdin.off('drain', onDrain); proc.off('close', onClose); };
         proc.stdin.once('drain', onDrain); proc.once('close', onClose);
       });
     }
-    if (this.failed) throw new ExportError(this.failed);
+    if (run.failed) throw new ExportError(run.failed);
   }
 
   async endChunk(i: number) {
-    const proc = this.proc!; const done = this.done!;
-    proc.stdin.end();
-    const res = await done;
-    this.proc = null; this.done = null;
+    const run = this.runs.get(i); if (!run) throw new ExportError('Enkodér neběží.');
+    run.proc.stdin.end();
+    const res = await run.done;
+    this.runs.delete(i);
     if (res.code !== 0) throw new ExportError(explainFfmpegError(res.stderrTail));
     const c = this.manifest.chunks[i];
-    if (!this.plan.diagnosticPng) await fs.rename(this.curTmp!, path.join(this.workDir, c.file));
-    this.curTmp = null;
+    if (!this.plan.diagnosticPng) await fs.rename(run.tmp, path.join(this.workDir, c.file));
     c.done = true;
     await this.saveManifest();
   }
@@ -165,7 +168,7 @@ export class NodeEncoderHost implements EncoderHost {
   async finalize() {
     const p = this.plan;
     if (p.diagnosticPng) {
-      const outDir = this.outputPath.replace(/\.mp4$/i, '') + '_snimky';
+      const outDir = this.outputPath.replace(/\.(mp4|mkv)$/i, '') + '_snimky';
       await fs.rm(outDir, { recursive: true, force: true }); await fs.mkdir(outDir, { recursive: true });
       for (const c of this.manifest.chunks) for (const f of await fs.readdir(path.join(this.workDir, c.file))) await fs.rename(path.join(this.workDir, c.file, f), path.join(outDir, f));
       await fs.rm(this.workDir, { recursive: true, force: true });
@@ -174,7 +177,7 @@ export class NodeEncoderHost implements EncoderHost {
     const list = this.manifest.chunks.map((c) => `file '${path.join(this.workDir, c.file).replace(/'/g, "'\\''")}'`).join('\n');
     const listFile = path.join(this.workDir, 'seznam.txt');
     await fs.writeFile(listFile, list);
-    const tmpOut = path.join(path.dirname(path.resolve(this.outputPath)), `.${path.basename(this.outputPath)}.spojovani.mp4`);
+    const mkv = p.container === 'mkv', tmpOut = path.join(path.dirname(path.resolve(this.outputPath)), `.${path.basename(this.outputPath)}.spojovani.${mkv ? 'mkv' : 'mp4'}`);
     const args = ['-y', '-f', 'concat', '-safe', '0', '-i', listFile];
     if (p.audio) {
       const audioPath = path.resolve(this.projectDir, p.audio.file);
@@ -186,7 +189,8 @@ export class NodeEncoderHost implements EncoderHost {
       if (filters.length) args.push('-af', filters.join(','));
       args.push('-t', p.durationSec.toFixed(3));
     } else args.push('-c', 'copy', '-an');
-    args.push('-movflags', '+faststart', tmpOut);
+    if (mkv) args.push('-f', 'matroska', tmpOut); // Matroska: čitelná i rozpracovaná, bez přesouvání indexu
+    else args.push('-movflags', '+faststart', tmpOut);
     const r = runFfmpeg(this.ffmpeg, args);
     const res = await r.done;
     if (res.code !== 0) { await fs.rm(tmpOut, { force: true }); throw new ExportError(explainFfmpegError(res.stderrTail)); }
@@ -196,8 +200,7 @@ export class NodeEncoderHost implements EncoderHost {
   }
 
   async abort() {
-    if (this.proc) { try { this.proc.stdin.destroy(); this.proc.kill('SIGKILL'); } catch { /* */ } await this.done?.catch(() => {}); }
-    this.proc = null; this.done = null;
-    if (this.curTmp) { await fs.rm(this.curTmp, { recursive: true, force: true }).catch(() => {}); this.curTmp = null; }
+    for (const run of this.runs.values()) { try { run.proc.stdin.destroy(); run.proc.kill('SIGKILL'); } catch { /* */ } await run.done.catch(() => {}); await fs.rm(run.tmp, { recursive: true, force: true }).catch(() => {}); }
+    this.runs.clear();
   }
 }

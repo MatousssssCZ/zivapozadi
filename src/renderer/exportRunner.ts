@@ -1,4 +1,6 @@
-import { runExport, type EncoderHost, type FrameRenderer, type ExportProgress, type ExportResult } from '../core/export/runExport';
+import { runExport, runExportParallel, ExportCancelled, type EncoderHost, type FrameRenderer, type ExportProgress, type ExportResult, type ChunkRenderer } from '../core/export/runExport';
+import ExportWorker from './exportWorker?worker&inline';
+import type { ImageCache } from './images';
 import type { ExportPlan } from '../core/export/plan';
 import { renderFrame } from '../core/render/sceneRenderer';
 import type { ProjectFile } from '../core/model/types';
@@ -12,7 +14,7 @@ export function ipcEncoderHost(outputPath: string, projectDir: string): EncoderH
     prepare: (plan) => zs().exportPrepare(outputPath, projectDir, plan),
     saveCheckpoint: (i, st) => zs().exportSaveCheckpoint(i, st),
     beginChunk: (i) => zs().exportBeginChunk(i),
-    writeFrame: (buf) => zs().exportFrame(buf),
+    writeFrame: (buf, i) => zs().exportFrame(buf, i),
     ...(zs().exportCanvasFrame ? { writeCanvasFrame: (cv: unknown) => zs().exportCanvasFrame!(cv as OffscreenCanvas) } : {}),
     endChunk: (i) => zs().exportEndChunk(i),
     finalize: () => zs().exportFinalize(),
@@ -35,9 +37,47 @@ export function offscreenRenderer(project: ProjectFile, images: AssetImages, w: 
   };
 }
 
+/** Počet souběžných kreslířů: zadaný, jinak jádra − 1 (1–8). */
+export function exportWorkers(requested: number): number {
+  if (requested > 0) return Math.min(16, Math.round(requested));
+  return Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+}
+
+/** Kreslíři částí ve Web Workerech (každý vlastní kopie obrázků, simulace a plátna). */
+async function workerRenderers(project: ProjectFile, manifests: Record<string, CharacterManifest>, images: AssetImages, plan: ExportPlan, n: number): Promise<ChunkRenderer[]> {
+  const all = (images as ImageCache).entries?.() ?? [];
+  const out: ChunkRenderer[] = [];
+  for (let k = 0; k < n; k++) {
+    const w = new ExportWorker();
+    const imgs: [string, ImageBitmap | null][] = await Promise.all(all.map(async ([id, b]) => [id, b ? await createImageBitmap(b) : null] as [string, ImageBitmap | null]));
+    const ready = new Promise<void>((res, rej) => { w.onmessage = (e) => (e.data?.type === 'ready' ? res() : rej(new Error('Kreslící vlákno se nespustilo.'))); w.onerror = (e) => rej(new Error(e.message)); });
+    w.postMessage({ type: 'init', project, manifests, images: imgs, width: plan.width, height: plan.height, fps: plan.fps }, imgs.map(([, b]) => b).filter((b): b is ImageBitmap => !!b));
+    await ready;
+    out.push({
+      renderChunk: (job, onFrame, signal) => new Promise<void>((resolve, reject) => {
+        w.onmessage = async (e) => {
+          const m = e.data as { type: string; buf?: ArrayBuffer; error?: string };
+          try {
+            if (m.type === 'frame') { if (signal?.cancelled) throw new ExportCancelled(); await onFrame(new Uint8Array(m.buf!)); w.postMessage({ type: 'ack' }); }
+            else if (m.type === 'chunkDone') resolve();
+            else if (m.type === 'error') reject(new Error(m.error));
+          } catch (err) { w.postMessage({ type: 'stop' }); reject(err); }
+        };
+        w.onerror = (e) => reject(new Error(e.message));
+        w.postMessage({ type: 'job', job });
+      }),
+      dispose: () => w.terminate(),
+    });
+  }
+  return out;
+}
+
 export async function exportVideo(project: ProjectFile, manifests: Record<string, CharacterManifest>, plan: ExportPlan, dir: string, outputPath: string, images: AssetImages,
   onProgress: (p: ExportProgress) => void, signal: { cancelled: boolean }): Promise<ExportResult> {
   const host = ipcEncoderHost(outputPath, dir);
+  // prohlížeč (WebCodecs) kóduje postupně z plátna; aplikace kreslí části souběžně ve vláknech
+  const n = zs().exportCanvasFrame || plan.workers === 1 ? 1 : exportWorkers(plan.workers);
+  if (n > 1) return runExportParallel(project, manifests, plan, host, await workerRenderers(project, manifests, images, plan, n), { onProgress, signal });
   const renderer = offscreenRenderer(project, images, plan.width, plan.height, !zs().exportCanvasFrame);
   return runExport(project, manifests, plan, host, renderer, { onProgress, signal });
 }

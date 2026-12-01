@@ -271,6 +271,14 @@ export interface ExportSettings {
   outputPath: string | null;
   /** Diagnostický režim: místo MP4 sekvence PNG (výslovná volba). */
   diagnosticPngSequence: boolean;
+  /** Kontejner výsledného souboru: MP4 (výchozí, největší kompatibilita) nebo MKV (Matroska – odolnější). */
+  container?: 'mp4' | 'mkv';
+  /** Kodér: auto = grafická karta, je-li k dispozici (NVENC, Quick Sync, AMF, VideoToolbox), jinak procesor; cpu = vždy libx264/libx265; gpu = jen grafická karta. */
+  encoder?: 'auto' | 'cpu' | 'gpu';
+  /** Barevná hloubka: 10 bitů (HEVC) potlačí pruhy v plynulých přechodech (obloha, opar, záře). */
+  bitDepth?: 8 | 10;
+  /** Počet souběžně kreslených částí (0 / chybí = podle počtu jader procesoru). */
+  workers?: number;
 }
 
 export interface DepthSettings {

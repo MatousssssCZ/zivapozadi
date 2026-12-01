@@ -52,12 +52,13 @@ function paneMask(bg: Img, p: ProjectFile, w: CozyWindow): Cv | null {
   cx.putImageData(id, 0, 0);
   maskCache.set(key, c); return c;
 }
-let tmp: Cv | null = null;
+/** pomocná plátna podle velikosti (vlastní pro každou velikost okna – kresba nezávisí na tom, co se kreslilo předtím) */
+const scratchBy = new Map<string, Cv>();
 function scratch(W: number, H: number): { c: Cv; x: Ctx } | null {
   const f = getCanvasFactory(); if (!f) return null;
-  if (!tmp || tmp.width < W || tmp.height < H) tmp = f(Math.max(W, tmp?.width ?? 0), Math.max(H, tmp?.height ?? 0)) as unknown as Cv;
-  const x = tmp.getContext('2d') as Ctx; x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.filter = 'none'; x.clearRect(0, 0, W, H); x.restore();
-  return { c: tmp, x };
+  let c = scratchBy.get(`${W}x${H}`); if (!c) { c = f(W, H) as unknown as Cv; scratchBy.set(`${W}x${H}`, c); }
+  const x = c.getContext('2d') as Ctx; x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.filter = 'none'; x.shadowColor = 'transparent'; x.shadowBlur = 0; x.shadowOffsetX = 0; x.clearRect(0, 0, W, H); x.restore();
+  return { c, x };
 }
 /** nakreslí obsah `paint` do pomocného plátna, ořízne maskou skla a složí do scény daným režimem */
 function onGlass(ctx: Ctx, mask: Cv, w: CozyWindow, op: GlobalCompositeOperation, paint: (x: Ctx, W: number, H: number) => void, wholePane = false) {
@@ -82,10 +83,13 @@ export function drawCozyWindows(ctx: Ctx, p: ProjectFile, bg: Img | null, t: num
       const sl = st.sil;
       onGlass(ctx, mask, w, 'source-over', (x, W, H) => {
         // rozmazaná postava za záclonou: hlava a ramena, tmavě teplá, měkké okraje
-        x.filter = `blur(${Math.max(1, H * 0.045).toFixed(1)}px)`; x.fillStyle = `rgba(70,40,30,${Math.min(0.7, 1.05 * I * sl.a).toFixed(3)})`;
-        const cx = W * sl.x, top = H * (1 - sl.tall), hr = H * 0.13;
+        // rozostření přes stín tvaru posunutého mimo plátno (bez filtru – výsledek nezávisí na historii plátna)
+        const off = W * 4 + H * 4;
+        x.shadowColor = `rgba(70,40,30,${Math.min(0.7, 1.05 * I * sl.a).toFixed(3)})`; x.shadowBlur = Math.max(2, H * 0.09); x.shadowOffsetX = off; x.fillStyle = '#000';
+        const cx = W * sl.x - off, top = H * (1 - sl.tall), hr = H * 0.13;
         x.beginPath(); x.ellipse(cx, top + hr, hr * 0.85, hr, 0, 0, Math.PI * 2); x.fill();
         x.beginPath(); x.moveTo(cx - H * 0.3, H * 1.05); x.quadraticCurveTo(cx - H * 0.28, top + hr * 2.1, cx, top + hr * 2.0); x.quadraticCurveTo(cx + H * 0.28, top + hr * 2.1, cx + H * 0.3, H * 1.05); x.closePath(); x.fill();
+        x.shadowColor = 'transparent'; x.shadowBlur = 0; x.shadowOffsetX = 0;
       }, true);
     }
   }
