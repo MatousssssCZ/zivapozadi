@@ -25,7 +25,8 @@ export const STREET_BENCH_SEATS = () => ({ kind: 'generic' as const, points: [-3
 export function cozyFor(kind: Kind): CozyConfig {
   if (kind === 'tree') return { enabled: true, intensity: 0.6, windows: [], treeLights: true };
   const base = structuredClone(BASE); if (kind === 'street') { base.air.haze = 0.3; base.pace.benches = ['obj_lavicka']; } // domy ulice jsou blízko – jen slabý opar; lavička u lampy
-  return { ...base, windows: [...(readData()[kind] ?? []), ...EXTRA[kind]], groundY: GROUND_Y[kind] };
+  const cats = kind === 'street' ? [{ window: 'o46', u: 0.3, dir: 1 as const }, { window: 'o48', u: 0.68, dir: -1 as const }] : [{ window: 'o25', u: 0.35, dir: 1 as const }];
+  return { ...base, cats, windows: [...(readData()[kind] ?? []), ...EXTRA[kind]], groundY: GROUND_Y[kind] };
 }
 /** body světýlek vánočního stromu (klíč: 'tree' = Liberec, 'strom-radnice' = náměstí s radnicí) */
 export const treeBulbs = (key: string): [number, number][] => readData().bulbs?.[key] ?? [];

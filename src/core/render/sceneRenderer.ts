@@ -10,7 +10,7 @@ import { SPECIES } from '../sim/animals';
 import { ballAt } from '../activities/snowballFight';
 import { particleAt, snowDensityFactor, windIntegral } from '../sim/environment';
 import { airOn, drawHaze, drawCrumbs, drawBreath, drawNearFlakes, flakeGlow, type LightPt } from './atmosphere';
-import { drawCozyWindows, drawCozyGround, drawDusk, drawDuskWindows, drawTreeLights } from './cozyRender';
+import { drawWindowCats, drawCozyWindows, drawCozyGround, drawDusk, drawDuskWindows, drawTreeLights } from './cozyRender';
 import { drawGroundIntegration, drawObjectIntegration, gradedImage, characterLightAt, lightPoints } from './integration';
 import type { ProjectFile, SceneObject, AssetEntry } from '../model/types';
 import type { Simulation } from '../sim/simulation';
@@ -855,7 +855,7 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
   if (sim?.state.clearing?.snow) drawSnowSurface(ctx, project, sim.state.clearing.snow, sprite('pavement'));
   for (const cs of sim?.state.clearings ?? []) if (cs?.snow) drawSnowSurface(ctx, project, cs.snow, sprite('pavement'));
   if (sc.environment && (sc.environment.windows?.length || sc.environment.door)) drawFacade(ctx, project, (sc.backgroundAssetId ? images.get(sc.backgroundAssetId) : null) as never, (images.get('sprite_door_interior') ?? null) as never, sim?.state.doorPasses, opts.time);
-  if (project.cozy) drawCozyWindows(ctx, project, (sc.backgroundAssetId ? images.get(sc.backgroundAssetId) : null) as never, opts.time, !!opts.reducedMotion);
+  if (project.cozy) { const bgI = (sc.backgroundAssetId ? images.get(sc.backgroundAssetId) : null) as never; drawCozyWindows(ctx, project, bgI, opts.time, !!opts.reducedMotion); drawWindowCats(ctx, project, bgI, opts.time, (n) => images.get(`animal_${n}`) ?? null); }
   if (sim) drawFootprints(ctx, project, sim, sim.time());
   if (sim?.state.falls?.marks.length) drawFallMarks(ctx, project, sim, sim.time());
   if (project.rink) drawRinkIce(ctx, project, sim, images, !!opts.reducedMotion);

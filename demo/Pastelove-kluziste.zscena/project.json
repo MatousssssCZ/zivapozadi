@@ -7822,6 +7822,13 @@
       "slow": true,
       "benches": []
     },
+    "cats": [
+      {
+        "window": "o25",
+        "u": 0.35,
+        "dir": 1
+      }
+    ],
     "windows": [
       {
         "id": "o1",

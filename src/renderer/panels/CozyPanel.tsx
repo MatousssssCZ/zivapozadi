@@ -65,6 +65,18 @@ export function CozyProps({ p }: { p: ProjectFile }) {
           {(c.pace.benches ?? []).map((id) => <Row key={id} label={p.objects.find((o) => o.id === id)?.name ?? id}><button className="icon" title="Odebrat lavičku" onClick={() => upd('Odebrání lavičky', (d) => { d.cozy = { ...d.cozy!, pace: { ...d.cozy!.pace!, benches: (d.cozy!.pace!.benches ?? []).filter((x) => x !== id) } }; })}>✕</button></Row>)}
         </>}
       </Section>
+      <Section title={`Kočky za oknem (${c.cats?.length ?? 0})`}>
+        <div className="muted small">Kočka sedí na vnitřním parapetu rozsvíceného okna (silueta proti světlu), rozhlíží se a občas se olizuje.</div>
+        {(c.cats ?? []).map((k, i) => (
+          <Row key={i} label={`${i + 1}.`}>
+            <Select value={k.window} options={c.windows.filter((w) => w.kind === 'room').map((w) => ({ value: w.id, label: w.id }))} onChange={(v) => set('Okno kočky', (x) => { x.cats = (x.cats ?? []).map((q, j) => (j === i ? { ...q, window: v } : q)); })} />
+            <NumField value={k.u ?? 0.5} min={0.1} max={0.9} step={0.05} onCommit={(v) => set('Poloha kočky', (x) => { x.cats = (x.cats ?? []).map((q, j) => (j === i ? { ...q, u: v } : q)); })} />
+            <button className="icon" title="Otočit" onClick={() => set('Směr kočky', (x) => { x.cats = (x.cats ?? []).map((q, j) => (j === i ? { ...q, dir: (q.dir ?? 1) > 0 ? -1 : 1 } : q)); })}>⇄</button>
+            <button className="icon" title="Odebrat kočku" onClick={() => set('Odebrání kočky', (x) => { x.cats = (x.cats ?? []).filter((_, j) => j !== i); })}>✕</button>
+          </Row>
+        ))}
+        {c.windows.some((w) => w.kind === 'room') && <div className="actions"><button onClick={() => set('Přidání kočky', (x) => { const w = x.windows.find((q) => q.kind === 'room')!; x.cats = [...(x.cats ?? []), { window: w.id, u: 0.4, dir: 1 }]; })}>＋ Kočka</button></div>}
+      </Section>
       <Section title={`Okna (${c.windows.length})`}>
         <div className="muted small">Okno = obdélník svítícího skla. Efekty se kreslí jen na teplé sklo v pozadí, rám zůstane. Na plátně se táhne levý horní roh.</div>
         <div className="actions">

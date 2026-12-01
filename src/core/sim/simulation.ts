@@ -527,7 +527,8 @@ export class Simulation {
         const friend = this.state.agents.find((x) => x.id !== o.id && (x.visit?.friendId === o.id || o.visit?.friendId === x.id || x.follow?.leaderId === o.id || o.follow?.leaderId === x.id) && free(x));
         // majitel sám: když jen čeká (fronta, příprava zboží), ne když platí nebo přebírá
         const waiting = !o.activity || (o.activity.type === 'shop' && (o.activity.phase === 'queue' || o.activity.phase === 'prepare'));
-        return friend ?? (free(o) && waiting ? o : null);
+        const stranger = paceOf(this.project.cozy) ? this.state.agents.find((x) => x.visit?.petDog === d.id && free(x)) : undefined; // útulnost: kolemjdoucí, který se u psa zastavil
+        return stranger ?? friend ?? (free(o) && waiting ? o : null);
       },
       startPet: (p, dur, dogPos) => { if (!this.sessionHost().gesture(p, 'pet', { dur })) return false; p.look = { ...dogPos }; this.log('info', `${p.name} hladí psa.`, p.id); return true; },
       endPet: (p) => { for (const g of p.anim.gestures ?? []) if (g.fam === 'pet') g.t = Math.max(g.t, g.dur * 0.88); if (p.look && !('angle' in p.look)) p.look = null; },
@@ -939,7 +940,8 @@ export class Simulation {
    */
   private maybePause(a: AgentState, v: NonNullable<AgentState['visit']>, t: number): boolean {
     if (v.pauseUntil !== undefined) {
-      if (t < v.pauseUntil) { a.status = 'Zastavil se a rozhlíží se'; return true; }
+      if (t < v.pauseUntil) { this.stepCare(a, v, t); return true; }
+      this.endCare(a, v);
       v.pauseUntil = undefined; a.look = null;
       if (!a.route && v.pauseRoute) a.route = v.pauseRoute;
       v.pauseRoute = undefined; a.status = 'Pokračuje v cestě';
@@ -947,14 +949,22 @@ export class Simulation {
     }
     const pc = paceOf(this.project.cozy); if (!pc || v.paused || !a.route || (pc.pauses ?? 0.4) <= 0) return false;
     if (Math.floor(t * 2) === Math.floor((t - SIM_DT) * 2)) return false; // rozhodnutí 2× za s
-    const W = this.project.scene.width, h = hashString(a.id) % 100003;
+    const W = this.project.scene.width, h = hashString(a.id) % 100003, cam = this.cam(), P = toWorld(cam, a.pos);
     if (a.pos.x < W * 0.14 || a.pos.x > W * 0.86 || a.follow || a.rejoin || a.activity || a.holding || a.anim.sit || a.anim.fall || a.hidden || a.speed < 0.2) return false;
-    if (this.state.agents.some((x) => x.follow?.leaderId === a.id || x.rejoin?.leaderId === a.id) || this.state.animals?.some((x) => x.ownerId === a.id && !x.hidden)) return false;
-    // průchod obrazem ≈ 20–30 s → ~50 rozhodnutí; šance na jedno zastavení ≈ pauses
-    if (hashNoise(this.project.seed, 17000 + Math.floor(t * 2), h) >= (pc.pauses ?? 0.4) / 40) return false;
+    // s kým jde: dítě (péče, hraní se sněhem), pes (zastaví se, pes si sedne, majitel ho pohladí); jiný doprovod → nezastavuje
+    const kid = this.state.agents.find((x) => x.follow?.leaderId === a.id && !x.hidden && this.isChild(x));
+    if (this.state.agents.some((x) => (x.follow?.leaderId === a.id && x !== kid) || x.rejoin?.leaderId === a.id)) return false;
+    const dog = this.state.animals?.find((x) => x.ownerId === a.id && !x.hidden);
+    // cizí sedící pes do 2,2 m: zastaví se u něj (a možná ho pohladí) – jednou za průchod
+    const sitDog = !dog && !kid && !this.isChild(a) ? this.state.animals?.find((x) => x.species === 'dog' && !x.hidden && x.mode === 'sit' && x.ownerId !== a.id && (() => { const D = toWorld(cam, x.pos); return Math.hypot(D.X - P.X, D.Z - P.Z) < 2.2; })()) : undefined;
+    const want = sitDog ? hashNoise(this.project.seed, 17050 + Math.floor(t), h) < 0.6 : hashNoise(this.project.seed, 17000 + Math.floor(t * 2), h) < (pc.pauses ?? 0.4) / 40 * (kid || dog ? 1.4 : 1);
+    if (!want) return false;
     v.paused = true; v.pauseRoute = a.route; a.route = null;
-    const r = hashNoise(this.project.seed, 17100 + Math.floor(t), h), dur = 2.5 + 3.5 * hashNoise(this.project.seed, 17200 + Math.floor(t), h);
-    v.pauseUntil = t + dur;
+    const r = hashNoise(this.project.seed, 17100 + Math.floor(t), h), u = hashNoise(this.project.seed, 17200 + Math.floor(t), h);
+    v.pauseUntil = t + (sitDog ? 7 + 2 * u : dog ? 7 + 4 * u : kid ? 7 + 2 * u : 2.5 + 3.5 * u);
+    if (sitDog) { v.petDog = sitDog.id; a.look = { ...sitDog.pos }; a.status = 'Zastavil se u psa'; return true; }
+    if (kid && !(a.anim.hands && a.anim.hands.w > 0.05)) { v.care = kid.id; v.careT0 = t + 0.9; a.status = 'Zastavil se, upravuje dítěti šálu'; return true; }
+    if (dog) { a.look = { ...dog.pos }; a.status = 'Zastavil se se psem'; return true; }
     // kam se dívá: rozsvícené okno nad ním, strom, nebo nahoru do sněžení
     const wins = (this.project.cozy?.windows ?? []).filter((w) => Math.abs(w.x + w.w / 2 - a.pos.x) < 260 && w.y < a.pos.y);
     const tree = this.project.objects.find((o) => /strom|tree/i.test(o.id) && o.visible && Math.abs(o.x - a.pos.x) < 600);
@@ -962,6 +972,38 @@ export class Simulation {
     else if (tree && r < 0.8) { a.look = { x: tree.x, y: tree.y - 200 }; a.status = 'Zastavil se, dívá se na strom'; }
     else { a.look = { x: a.pos.x + (r < 0.9 ? 60 : -60), y: a.pos.y - 600 }; a.status = 'Zastavil se, dívá se do sněžení'; }
     return true;
+  }
+  /**
+   * Útulnost – péče: rodič se při zastavení otočí k dítěti a oběma rukama mu upraví šálu (≈2,4 s,
+   * plynulé prolnutí rukou); dítě se na něj podívá. Pak si dítě nabere sníh a vyhodí ho do vzduchu
+   * (drobné hraní, rodič se dívá). Vše deterministicky z času zastavení.
+   */
+  private stepCare(a: AgentState, v: NonNullable<AgentState['visit']>, t: number) {
+    const kid = v.care ? this.state.agents.find((x) => x.id === v.care && !x.hidden) : undefined;
+    if (!kid || v.careT0 === undefined) return;
+    const t0 = v.careT0, e = (t - t0) / 2.4, at = (x: number) => t >= x && t - SIM_DT < x, sc = depthScaleAt(this.project.scene.depth, kid.pos.y);
+    if (e >= -0.4 && e <= 1.2) {
+      const dx = kid.pos.x - a.pos.x, dy = (kid.pos.y - a.pos.y) * 2.5;
+      if (Math.hypot(dx, dy) > 2) { a.facing = Math.atan2(dy, dx); a.anim.dir = directionFromAngle(a.facing, a.anim.dir); a.groundHeading = worldAngleOfScreen(this.cam(), a.pos, a.facing); } // póza rukou se řídí směrem na zemi
+      const w = Math.max(0, Math.min(1, (e + 0.1) / 0.25, (1.1 - e) / 0.25)), wig = Math.sin(t * 5) * 0.02 * (e > 0 && e < 1 ? 1 : 0);
+      if (!a.anim.hands || a.anim.hands.src === undefined) a.anim.hands = w > 0.001 ? { t: [{ u: 0.4, h: 0.98 + wig, lat: -0.1 }, { u: 0.4, h: 0.98 - wig, lat: 0.1 }], w } : null;
+      kid.look = { x: a.pos.x, y: a.pos.y - 140 * depthScaleAt(this.project.scene.depth, a.pos.y) };
+      a.look = { x: kid.pos.x, y: kid.pos.y - 60 * sc };
+      a.status = 'Upravuje dítěti šálu';
+    } else if (e > 1.2 && a.anim.hands && a.anim.hands.src === undefined) a.anim.hands = null;
+    // hraní se sněhem: nabrat, vyhodit (sníh se rozprskne a spadne)
+    const sh = this.sessionHost();
+    if (at(t0 + 3.1)) { kid.look = null; sh.gesture(kid, 'scoop', { dur: 1.9 }); a.status = 'Dívá se, jak si dítě hraje se sněhem'; }
+    if (at(t0 + 5.2)) sh.gesture(kid, 'throw', { dur: 1.2, hand: 1 });
+    if (at(t0 + 5.85) && this.project.scene.environment) {
+      const dir = Math.cos(kid.facing) >= 0 ? 1 : -1;
+      for (let i = 0; i < 7; i++) emit((this.state.particles ??= []), { kind: 'snowPuff', x: kid.pos.x + dir * (8 + i * 2.5) * sc, y: kid.pos.y - (58 + (i % 3) * 6) * sc, t0: t, life: 0.55 + (i % 4) * 0.08, w0: 0, sc, seed: (Math.floor(t * 97) + i * 13) % 100000 });
+    }
+  }
+  private endCare(a: AgentState, v: NonNullable<AgentState['visit']>) {
+    if (v.care && a.anim.hands && a.anim.hands.src === undefined) a.anim.hands = null;
+    const kid = v.care ? this.state.agents.find((x) => x.id === v.care) : undefined; if (kid) kid.look = null;
+    v.care = undefined; v.careT0 = undefined; v.petDog = undefined;
   }
   // ---------------------------------------------------------------- složení davu (carry.ts)
   /** při příchodu: přidělí typ rekvizity (dítě, pes na vodítku, držení za ruce = jen bez úchopu v ruce) */

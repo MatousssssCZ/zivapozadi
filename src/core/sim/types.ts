@@ -60,6 +60,8 @@ export interface VisitState {
   pauseUntil?: number; pauseRoute?: RouteState | null; paused?: boolean;
   /** Na lavičce krmí ptáky (drobky před lavičkou, obraz) */
   feed?: boolean; crumbs?: { x: number; y: number } | null;
+  /** péče o dítě při zastavení (id dítěte, začátek) a pes, u kterého se zastavil cizí kolemjdoucí */
+  care?: string; careT0?: number; petDog?: string;
 }
 
 export interface AgentState {

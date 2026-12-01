@@ -7,6 +7,10 @@ import type { ProjectFile, SceneObject, AssetEntry } from '../model/types';
 import { cozyIntensity, duskAt, windowState, type CozyWindow } from '../cozy/cozy';
 import { getCanvasFactory } from './rigRenderer';
 import { hashNoise } from '../math/rng';
+import { drawAnimal } from './animalRenderer';
+import { depthScaleAt } from '../scene/geometry';
+import { Q } from '../scene/camera';
+import type { AnimalState } from '../sim/animals';
 
 type Ctx = CanvasRenderingContext2D;
 type Img = CanvasImageSource & { width: number; height: number };
@@ -147,4 +151,30 @@ export function drawUnlitLamp(ctx: Ctx, x: number, y: number, rad: number, off: 
   const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
   g.addColorStop(0, `rgba(58,64,92,${(0.85 * off).toFixed(3)})`); g.addColorStop(0.7, `rgba(58,64,92,${(0.6 * off).toFixed(3)})`); g.addColorStop(1, 'rgba(58,64,92,0)');
   ctx.save(); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+}
+
+/**
+ * Kočka za oknem: sedí na vnitřním parapetu rozsvíceného okna, proti světlu tmavší (silueta s barvou),
+ * pomalu se rozhlíží, občas se olizuje (očista ~8 s z 50 s), ocas se pohupuje. Kreslí se jen na sklo
+ * (celá tabule bez rámu – za záclonou i sklem). Čistá funkce času.
+ */
+export function drawWindowCats(ctx: Ctx, p: ProjectFile, bg: Img | null, t: number, sprite: (n: string) => unknown = () => null) {
+  const c = p.cozy, I = cozyIntensity(c); if (!c?.cats?.length || !I || !bg) return;
+  const ppm = depthScaleAt(p.scene.depth, c.groundY ?? p.scene.height * 0.5) / Q;
+  c.cats.forEach((cat, i) => {
+    const w = c.windows.find((x) => x.id === cat.window); if (!w) return;
+    const st = windowState(c, p.seed, w, t); if (st.lit < 0.3) return;
+    const mask = glassMask(bg, p, w); if (!mask) return;
+    const P = 50, ph = (t + hashNoise(p.seed, 16401, i) * P) % P, groom = ph > 30 && ph < 38;
+    const an = { id: `okno_kocka_${i}`, species: 'cat', ...(cat.breed ? { breed: cat.breed } : {}), pos: { x: 0, y: 0 }, facing: (cat.dir ?? 1) > 0 ? 0.35 : Math.PI - 0.35, speed: 0, dist: i * 3.1,
+      mode: groom ? 'groom' : 'sit', since: t - (groom ? ph - 30 : ph), until: 0, walkLeft: 0, side: 1, hidden: false, headDown: 0, sit: 1,
+      look: { x: Math.sin(t * 0.13 + i) * 2, y: -1 } } as unknown as AnimalState;
+    onGlass(ctx, mask, w, 'source-over', (x, W, H) => {
+      x.save(); x.translate(W * (cat.u ?? 0.5), H * 0.94); x.scale(K, K);
+      drawAnimal(x, an, sprite as never, ppm, t);
+      x.restore();
+      // proti světlu: tmavší teplá silueta (barva srsti jen slabě prosvítá)
+      x.globalCompositeOperation = 'source-atop'; x.fillStyle = `rgba(44,28,24,${(0.62 + 0.2 * st.lit).toFixed(3)})`; x.fillRect(0, 0, W, H);
+    }, true);
+  });
 }

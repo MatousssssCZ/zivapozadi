@@ -1,4 +1,4 @@
-# Útulnost scény (etapy A, D a B)
+# Útulnost scény (etapy A, D, B a C)
 
 Jemné světelné efekty, které dělají malovaná pozadí „živými“ a útulnými. Vše je čistá funkce času
 a semínka scény (žádný stav simulace) – náhled i export dají stejný obraz, simulace se nemění.
@@ -49,6 +49,22 @@ kde je zapnuté (ulice, kluziště); ostatní scény se chovají přesně jako d
 Panel Útulnost → oddíl **Tempo a lavičky** (šance zastavení, sednutí, krmení; pomalejší chůze; výběr laviček).
 Ověřeno: deterministické (dva běhy shodné), nikdo nezůstane stát déle než trvá zastavení; za 15 min
 na ulici ~35 zastavení a 5× krmení (až 7 ptáků u drobků), na kluzišti ~47 zastavení a 4× krmení.
+
+## Drobné laskavosti (etapa C)
+
+| Chování | Popis |
+|---|---|
+| Péče o dítě | Rodič s dítětem se při procházce občas zastaví, otočí se k dítěti a oběma rukama mu upraví šálu (~2,4 s); dítě se na něj podívá. |
+| Hraní se sněhem | Pak si dítě nabere sníh a vyhodí ho do vzduchu (sníh se rozprskne a spadne), rodič se dívá; pak jdou dál. |
+| Zastavení se psem | Majitel psa se občas zastaví na 7–11 s – pes si sedne a majitel ho pohladí (stávající chování Z03). |
+| Hlazení cizího psa | Kolemjdoucí, který jde kolem sedícího psa (do 2,2 m), se u něj zastaví a pohladí ho. |
+| Kočka za oknem | Kočka sedí na vnitřním parapetu rozsvíceného okna jako tmavá silueta proti světlu, rozhlíží se a občas se olizuje (ulice 2, kluziště 1; panel Útulnost → Kočky za oknem). |
+
+Ověřeno: deterministické, nejdelší zastavení ≤ 11 s; kluziště za 15 min: 10 zastavení se psem, 8 u cizího
+psa, 9 pohlazení, 4× péče a hraní se sněhem. Na ulici chodí rodiny s dítětem méně, tam se péče objeví vzácně.
+
+**Sezení na lavičce:** dlouhý kabát vsedě leží přes stehna a od kolen padá jen zbytkem délky (dřív visel od
+kyčle až k zemi a postava vypadala, že sedí příliš nízko).
 
 ## Nastavení
 

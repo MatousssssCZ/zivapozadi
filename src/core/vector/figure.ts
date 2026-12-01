@@ -235,7 +235,11 @@ export function drawVectorFigure(ctx: Ctx, pose: SkeletonPose, body: BodyProfile
   const skirtHull = (drop = 0): P[] | null => {
     if (of.top.length <= 0.2) return null;
     const hw = (hipR - hipL) / 2, cx = (hipR + hipL) / 2, lw = body.kneeW * 0.5 + legW * 0.5 + ease * 0.8;
-    const hemY = Math.min(H.y + of.top.length * legL + drop, -1.2 + drop * 0.3);
+    // vsedě (stehna vodorovně dopředu): látka leží přes stehna a od kolen spadá jen zbytkem délky –
+    // lem nekončí u země jako u stojící postavy (jinak se zdá, že postava sedí na zemi)
+    const Lc = of.top.length * legL, kneeLow = Math.max(...pose.legs.map((l) => l.joint.y)), thigh = Math.max(...pose.legs.map((l) => Math.hypot(l.joint.x - H.x, l.joint.y - H.y)));
+    const seated = kneeLow < H.y + thigh * 0.6; // koleno zvednuté k výšce kyčle (sed, dřep)
+    const hemY = Math.min(H.y + Lc + drop, -1.2 + drop * 0.3, seated ? kneeLow + Math.max(0, Lc - thigh) * 0.9 + drop * 0.5 : Infinity);
     const pts: P[] = [F(0.02, Lx(0)), F(0.02, Rx(0))];
     for (const l of pose.legs) { if (l.joint.y > H.y + 4) { pts.push(add(l.joint, mul(n, lw)), add(l.joint, mul(n, -lw))); } }
     const xs = [0, 1].map((i) => limbXAtY(pose.legs[i], hemY - 2)).filter((v): v is number => v !== null);

@@ -3295,6 +3295,18 @@
         "obj_lavicka"
       ]
     },
+    "cats": [
+      {
+        "window": "o46",
+        "u": 0.3,
+        "dir": 1
+      },
+      {
+        "window": "o48",
+        "u": 0.68,
+        "dir": -1
+      }
+    ],
     "windows": [
       {
         "id": "o1",
