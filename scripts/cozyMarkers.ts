@@ -10,7 +10,7 @@ import type { CozyConfig, CozyWindow } from '../src/core/cozy/cozy';
 
 const DATA = new URL('./data/cozy-windows.json', import.meta.url);
 type Kind = 'street' | 'pastel' | 'tree';
-const BASE = { enabled: true, intensity: 0.6, dusk: { enabled: true, seconds: 300, strength: 0.5 }, lampIgnite: true, treeLights: true, silhouettes: true, air: { snowLayers: true, flakeGlow: true, breath: true, haze: 0.6 }, unity: { grade: 0.6, shadows: true, soft: true }, pace: { enabled: true, pauses: 0.4, feed: 0.5, sit: 0.2, slow: true, benches: [] as string[] } };
+const BASE = { enabled: true, intensity: 0.6, dusk: { enabled: true, seconds: 300, strength: 0.5 }, lampIgnite: true, treeLights: true, silhouettes: true, air: { snowLayers: true, flakeGlow: true, breath: true, haze: 0.6, fog: 0.45 }, unity: { grade: 0.6, shadows: true, soft: true }, pace: { enabled: true, pauses: 0.4, feed: 0.5, sit: 0.2, slow: true, benches: [] as string[] } };
 /** ručně doplněná okna, která detekce nenajde (pekařství na ulici má výlohu jiné barvy) */
 const EXTRA: Record<string, CozyWindow[]> = {
   street: [{ id: 'vyloha_pekarstvi', x: 812, y: 442, w: 212, h: 80, kind: 'shop' }],
@@ -24,7 +24,7 @@ const readData = (): Data => (existsSync(DATA) ? JSON.parse(readFileSync(DATA, '
 export const STREET_BENCH_SEATS = () => ({ kind: 'generic' as const, points: [-300, 300].map((x, i) => ({ id: `seat${i + 1}`, kind: 'seat' as const, offset: { x, y: 13 }, facing: Math.PI / 2, seatH: 0.72, label: `Místo ${i + 1}` })) });
 export function cozyFor(kind: Kind): CozyConfig {
   if (kind === 'tree') return { enabled: true, intensity: 0.6, windows: [], treeLights: true };
-  const base = structuredClone(BASE); if (kind === 'street') { base.air.haze = 0.3; base.pace.benches = ['obj_lavicka']; } // domy ulice jsou blízko – jen slabý opar; lavička u lampy
+  const base = structuredClone(BASE); if (kind === 'street') { base.air.haze = 0.3; base.air.fog = 0.35; base.pace.benches = ['obj_lavicka']; } // domy ulice jsou blízko – jen slabý opar; lavička u lampy
   const cats = kind === 'street' ? [{ window: 'o46', u: 0.3, dir: 1 as const }, { window: 'o48', u: 0.44, dir: -1 as const }] : [];
   return { ...base, cats, windows: [...(readData()[kind] ?? []), ...EXTRA[kind]], groundY: GROUND_Y[kind] };
 }

@@ -8324,7 +8324,8 @@
       "snowLayers": true,
       "flakeGlow": true,
       "breath": true,
-      "haze": 0.6
+      "haze": 0.6,
+      "fog": 0.45
     },
     "unity": {
       "grade": 0.6,

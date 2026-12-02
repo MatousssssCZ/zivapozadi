@@ -20,13 +20,13 @@ interface Mood {
   walkers: number; walkSpeed: number;
 }
 const M: Record<MoodId, Mood> = {
-  calm: { cozy: { intensity: 0.7, offShare: 0, morning: 0, dusk: { enabled: true, seconds: 240, strength: 0.85 }, lampIgnite: true, air: { snowLayers: true, flakeGlow: true, breath: true, haze: 0.45 }, pace: { pauses: 0.55, sit: 0.3, feed: 0.6, slow: true, maxPauses: 3, gap: 3 } },
+  calm: { cozy: { intensity: 0.7, offShare: 0, morning: 0, dusk: { enabled: true, seconds: 240, strength: 0.85 }, lampIgnite: true, air: { snowLayers: true, flakeGlow: true, breath: true, haze: 0.45, fog: 0.4 }, pace: { pauses: 0.55, sit: 0.3, feed: 0.6, slow: true, maxPauses: 3, gap: 3 } },
     snow: { enabled: true, density: 0.3, wind: 0.04 }, gusts: false, variableSnow: true, walkers: 0.8, walkSpeed: 0.9 },
-  market: { cozy: { intensity: 0.6, offShare: 0, morning: 0, dusk: { enabled: true, seconds: 400, strength: 0.25 }, lampIgnite: true, air: { snowLayers: true, flakeGlow: true, breath: true, haze: 0.25 }, pace: { pauses: 0.15, sit: 0.12, feed: 0.4, slow: false, maxPauses: 1, gap: 8 } },
+  market: { cozy: { intensity: 0.6, offShare: 0, morning: 0, dusk: { enabled: true, seconds: 400, strength: 0.25 }, lampIgnite: true, air: { snowLayers: true, flakeGlow: true, breath: true, haze: 0.25, fog: 0.1 }, pace: { pauses: 0.15, sit: 0.12, feed: 0.4, slow: false, maxPauses: 1, gap: 8 } },
     snow: { enabled: true, density: 0.2, wind: 0.05 }, gusts: false, variableSnow: false, walkers: 1.4, walkSpeed: 1.05 },
-  morning: { cozy: { intensity: 0.4, offShare: 0.55, morning: 0.8, dusk: { enabled: false, seconds: 300, strength: 0 }, lampIgnite: false, air: { snowLayers: true, flakeGlow: false, breath: true, haze: 0.9 }, pace: { pauses: 0.35, sit: 0.2, feed: 0.7, slow: true, maxPauses: 2, gap: 5 } },
+  morning: { cozy: { intensity: 0.4, offShare: 0.55, morning: 0.8, dusk: { enabled: false, seconds: 300, strength: 0 }, lampIgnite: false, air: { snowLayers: true, flakeGlow: false, breath: true, haze: 0.9, fog: 0.75 }, pace: { pauses: 0.35, sit: 0.2, feed: 0.7, slow: true, maxPauses: 2, gap: 5 } },
     snow: { enabled: true, density: 0.12, wind: 0.02 }, gusts: false, variableSnow: false, walkers: 0.6, walkSpeed: 0.88 },
-  blizzard: { cozy: { intensity: 0.65, offShare: 0.1, morning: 0, dusk: { enabled: true, seconds: 300, strength: 0.45 }, lampIgnite: true, air: { snowLayers: true, flakeGlow: true, breath: true, haze: 1 }, pace: { pauses: 0.08, sit: 0.03, feed: 0.1, slow: true, maxPauses: 1, gap: 10 } },
+  blizzard: { cozy: { intensity: 0.65, offShare: 0.1, morning: 0, dusk: { enabled: true, seconds: 300, strength: 0.45 }, lampIgnite: true, air: { snowLayers: true, flakeGlow: true, breath: true, haze: 1, fog: 0.5 }, pace: { pauses: 0.08, sit: 0.03, feed: 0.1, slow: true, maxPauses: 1, gap: 10 } },
     snow: { enabled: true, density: 1.6, wind: 0.5 }, gusts: true, variableSnow: true, walkers: 0.75, walkSpeed: 1.0 },
 };
 

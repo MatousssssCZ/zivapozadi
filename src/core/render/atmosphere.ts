@@ -6,6 +6,9 @@ import type { ProjectFile } from '../model/types';
 import { hashNoise } from '../math/rng';
 import { duskAt, cozyIntensity } from '../cozy/cozy';
 import { windIntegral } from '../sim/environment';
+import { getCanvasFactory } from './rigRenderer';
+import { cameraFor, toScreen, toWorld, Q } from '../scene/camera';
+import { depthScaleAt } from '../scene/geometry';
 
 type Ctx = CanvasRenderingContext2D;
 export type LightPt = { x: number; y: number; R: number; g: number };
@@ -109,4 +112,73 @@ export function drawCrumbs(ctx: Ctx, p: ProjectFile, agents: { id: string; visit
     }
     ctx.restore();
   }
+}
+
+// ---------------------------------------------------------------- prostorová mlha
+/**
+ * Pás mlhy (opakovatelný vodorovně): alfa = svislý profil (u země hustá, nahoře měkce mizí s
+ * nepravidelnou horní hranou) × vodorovné cáry (dvě oktávy periodického šumu). Počítá se jednou.
+ */
+let fogStrip: { c: unknown; w: number; h: number } | null = null;
+function fogStripCanvas(seed: number): { c: unknown; w: number; h: number } | null {
+  if (fogStrip) return fogStrip;
+  const f = getCanvasFactory(); if (!f) return null;
+  const w = 1024, h = 128, c = f(w, h) as unknown as { getContext(k: '2d'): Ctx }, x = c.getContext('2d'), id = x.createImageData(w, h), d = id.data;
+  // periodický šum: součet sinů s celočíselnými frekvencemi (bez švu při opakování)
+  const per = (u: number, base: number, oct: number) => { let s = 0, n = 0; for (let k = 1; k <= oct; k++) { const fr = base * k, a = 1 / k; s += a * Math.sin(2 * Math.PI * fr * u + hashNoise(seed, 16500 + base * 10 + k) * 6.283); n += a; } return s / n; };
+  for (let i = 0; i < w; i++) {
+    const u = i / w, wisp = 0.55 + 0.45 * per(u, 2, 4), edge = 0.62 + 0.25 * per(u, 3, 3); // hustota a výška horní hrany
+    for (let j = 0; j < h; j++) {
+      const v = 1 - j / (h - 1); // 0 = země (dole), 1 = horní okraj pásu
+      const top = Math.max(0, Math.min(1, (edge - v) / 0.35)), prof = top * top * (3 - 2 * top);
+      const fine = 0.8 + 0.2 * per(u + v * 0.15, 9, 2);
+      const a = Math.max(0, prof * wisp * fine), k = (j * w + i) * 4;
+      d[k] = 222; d[k + 1] = 228; d[k + 2] = 240; d[k + 3] = Math.round(255 * Math.min(1, a));
+    }
+  }
+  x.putImageData(id, 0, 0);
+  return (fogStrip = { c, w, h });
+}
+
+/**
+ * Prostorová mlha: tenké přízemní vrstvy v různé hloubce (od blízka po obzor), zařazené mezi postavy
+ * a objekty podle hloubky – co je dál, zahalí víc vrstev; nohy víc než hlavy (mlha se drží při zemi).
+ * Cáry pomalu plují s větrem (každá vrstva jinou rychlostí). Kolem rozsvícených lamp se mlha rozzáří.
+ */
+export function fogItems(ctx: Ctx, p: ProjectFile, t: number, lights: LightPt[]): { key: number; tie: number; draw: () => void }[] {
+  const fog = p.cozy && p.cozy.enabled !== false ? p.cozy.air?.fog ?? 0 : 0; if (fog <= 0.001) return [];
+  const sc = p.scene, cam = cameraFor(sc), Wd = sc.width, Hd = sc.height;
+  const zNear = toWorld(cam, { x: Wd / 2, y: Hd - 4 }).Z, zFar = toWorld(cam, { x: Wd / 2, y: (sc.depth.enabled ? sc.depth.yFar : Hd * 0.5) + 2 }).Z;
+  if (!(zFar > zNear)) return [];
+  const N = 6, out: { key: number; tie: number; draw: () => void }[] = [], I = cozyIntensity(p.cozy) / 0.6;
+  const WI = windIntegral(p.seed, t, !!sc.environment?.gusts), wind = sc.snowfall.wind;
+  for (let k = 0; k < N; k++) {
+    // vrstvy geometricky v hloubce: první těsně za kamerou (slabá), poslední u paty vzdálených domů
+    const f = (k + 0.5) / N, Z = zNear * 1.15 * Math.pow(zFar / (zNear * 1.15), f), g = toScreen(cam, { X: 0, Z });
+    const ppm = depthScaleAt(sc.depth, g.y) / Q, hM = 1.1 + 1.6 * f; // výška pásu: blízko ~1 m, v dálce vyšší (zakryje i přízemí domů)
+    const a = fog * I * (k === 0 ? 0.35 : 0.75) * (0.6 + 0.6 * f);
+    out.push({ key: g.y, tie: -50 + k, draw: () => {
+      const st = fogStripCanvas(p.seed); if (!st) return;
+      const top = toScreen(cam, { X: 0, Z }, hM).y, bh = Math.max(4, g.y - top + 0.12 * hM * ppm), tileW = 28 * ppm; // cáry ~ 28 m na opakování
+      const drift = (t * (0.25 + 0.15 * k) + wind * 6 * WI) * ppm + hashNoise(p.seed, 16600 + k) * tileW;
+      ctx.save(); ctx.globalAlpha = Math.min(0.9, a);
+      for (let x0 = -(((drift % tileW) + tileW) % tileW); x0 < Wd; x0 += tileW) {
+        if (k % 2) { ctx.save(); ctx.translate(x0 + tileW, 0); ctx.scale(-1, 1); ctx.drawImage(st.c as CanvasImageSource, 0, 0, st.w, st.h, 0, g.y - bh + 0.12 * hM * ppm, tileW, bh); ctx.restore(); }
+        else ctx.drawImage(st.c as CanvasImageSource, 0, 0, st.w, st.h, x0, g.y - bh + 0.12 * hM * ppm, tileW, bh);
+      }
+      ctx.restore();
+      // světlo lamp rozptýlené v mlze (vrstva v hloubce lampy)
+      if (lights.length) {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        for (const l of lights) {
+          const R = l.R * 2.2, near = Math.abs(l.y + l.R * 2.5 - g.y) < Math.max(40, (g.y - top) * 1.2); if (!near) continue;
+          const gr = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, R);
+          gr.addColorStop(0, `rgba(255,214,160,${(0.07 * fog * I * l.g).toFixed(3)})`); gr.addColorStop(0.5, `rgba(255,200,140,${(0.025 * fog * I * l.g).toFixed(3)})`); gr.addColorStop(1, 'rgba(255,200,140,0)');
+          ctx.fillStyle = gr; ctx.fillRect(l.x - R, l.y - R, 2 * R, 2 * R);
+        }
+        ctx.restore();
+      }
+    } });
+  }
+  return out;
 }

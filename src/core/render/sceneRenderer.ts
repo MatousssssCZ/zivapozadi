@@ -9,7 +9,7 @@ import { drawFacade } from './facade';
 import { SPECIES } from '../sim/animals';
 import { ballAt } from '../activities/snowballFight';
 import { particleAt, snowDensityFactor, windIntegral } from '../sim/environment';
-import { airOn, drawHaze, drawCrumbs, drawBreath, drawNearFlakes, flakeGlow, type LightPt } from './atmosphere';
+import { airOn, drawHaze, drawCrumbs, fogItems, drawBreath, drawNearFlakes, flakeGlow, type LightPt } from './atmosphere';
 import { drawWindowCats, drawCozyWindows, drawCozyGround, drawDusk, drawDuskWindows, drawTreeLights } from './cozyRender';
 import { drawGroundIntegration, drawObjectIntegration, gradedImage, characterLightAt, lightPoints } from './integration';
 import type { ProjectFile, SceneObject, AssetEntry } from '../model/types';
@@ -1192,6 +1192,7 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
     }
     sessionBalls(sim.state).forEach((b, i) => { const g = toScreen(cam, { X: b.X, Z: b.Z }); items.push({ key: g.y, tie: 15100 + i, draw: () => drawSnowBall(ctx, cam, b.X, b.Z, b.H, b.r, b.rot, 7 + i, true) }); });
   }
+  if (project.cozy?.air?.fog) items.push(...fogItems(ctx, project, opts.time, lightPoints(project, worldObjs, assets, opts.time))); // prostorová mlha mezi objekty a postavami
   items.sort((a, b) => a.key - b.key || a.tie - b.tie);
   for (const it of items) it.draw();
   if (sim && sc.environment && sim.state.particles?.length) drawParticles(ctx, project, sim.state.particles, opts.time);

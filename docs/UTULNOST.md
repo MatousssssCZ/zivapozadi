@@ -30,6 +30,7 @@ Při omezeném pohybu (reduced motion) se vypne svíčka, televize, vlna a třpy
 | Třpyt vloček ve světle | Vločka, která proletí kuželem rozsvícené lampy, se teple rozzáří (síla podle vzdálenosti od lucerny a podle rozsvícení lampy). |
 | Pára z dechu | Každá venkovní postava zhruba každé 3–5 s vydechne krátký obláček od úst ve směru pohledu; obláček zůstává ve vzduchu (jdoucí postava z něj odchází), stoupá, roste a vítr ho unáší. Mluvící a smějící se postavy mají dál své obláčky ze simulace. |
 | Opar v dálce | Světlý namodralý závoj nejsilnější těsně nad obzorem (pata vzdálených domů) a dvě pomalu plující mlžné lavice; při stmívání tmavne. |
+| Prostorová mlha | Šest tenkých přízemních vrstev v hloubce (od chodníku po patu vzdálených domů), zařazených mezi postavy a objekty podle hloubky: co je dál, zahalí víc vrstev; nohy víc než hlavy. Nepravidelná horní hrana a cáry pomalu plují (každá vrstva jinou rychlostí, s větrem); kolem rozsvícených lamp se mlha jemně rozzáří. Síla 0–1 (ulice 0,35, kluziště 0,45 = lehká); nálady: Klidný večer 0,4, Rušný trh 0,1, Ospalé ráno 0,75, Sněhová vánice 0,5. Náklad ~1–4 % času snímku. |
 
 Panel Útulnost → oddíl **Vzduch** (přepínače a síla oparu 0–1). Kluziště: opar 0,6, ulice 0,3
 (domy jsou blízko). Vzduch je jen kresba – simulace ani její stav se nemění.

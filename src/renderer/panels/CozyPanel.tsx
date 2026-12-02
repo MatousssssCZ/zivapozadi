@@ -10,7 +10,7 @@ import { detectWindows, type CozyConfig } from '../../core/cozy/cozy';
 import { live, upd } from './RightPanel';
 import { MOODS, applyMood, resetMood, type MoodId } from '../../core/cozy/moods';
 
-export const NEW_COZY = (): CozyConfig => ({ enabled: true, intensity: 0.6, windows: [], dusk: { enabled: true, seconds: 300, strength: 0.5 }, lampIgnite: true, treeLights: true, silhouettes: true, air: { snowLayers: true, flakeGlow: true, breath: true, haze: 0.4 } });
+export const NEW_COZY = (): CozyConfig => ({ enabled: true, intensity: 0.6, windows: [], dusk: { enabled: true, seconds: 300, strength: 0.5 }, lampIgnite: true, treeLights: true, silhouettes: true, air: { snowLayers: true, flakeGlow: true, breath: true, haze: 0.4, fog: 0.35 } });
 
 function findWindows(p: ProjectFile) {
   const id = p.scene.backgroundAssetId, im = id ? (store.images.get(id) as (CanvasImageSource & { width: number; height: number }) | null | undefined) : null;
@@ -58,6 +58,7 @@ export function CozyProps({ p }: { p: ProjectFile }) {
         <Check label="Vločky se třpytí ve světle lamp" value={!!c.air?.flakeGlow} onChange={(v) => set('Třpyt vloček', (x) => { x.air = { ...x.air, flakeGlow: v }; })} />
         <Check label="Pára z dechu kolemjdoucích" value={!!c.air?.breath} onChange={(v) => set('Pára z dechu', (x) => { x.air = { ...x.air, breath: v }; })} />
         <Row label="Opar v dálce (0–1)" hint="Světlý závoj nad obzorem a pomalu plující mlžné lavice; 0 = vypnuto"><NumField value={c.air?.haze ?? 0} min={0} max={1} step={0.05} onCommit={(v) => set('Opar v dálce', (x) => { x.air = { ...x.air, haze: v }; })} /></Row>
+        <Row label="Prostorová mlha (0–1)" hint="Přízemní vrstvy mlhy v hloubce mezi postavami a objekty – co je dál, zahalí víc; cáry plují s větrem, kolem lamp se rozzáří. 0 = vypnuto, ~0,35 = lehká"><NumField value={c.air?.fog ?? 0} min={0} max={1} step={0.05} onCommit={(v) => set('Prostorová mlha', (x) => { x.air = { ...x.air, fog: v }; })} /></Row>
         <div className="muted small">Vrstvy a třpyt se projeví jen při zapnutém sněžení.</div>
       </Section>
       <Section title="Vizuální jednota">

@@ -16,7 +16,7 @@ export interface CozyConfig {
   /** světýlka na vánočním stromku (stromy se body světýlek) */ treeLights?: boolean;
   /** siluety za záclonou */ silhouettes?: boolean;
   /** vzduch (etapa D): dvě vrstvy sněžení, třpyt vloček ve světle lamp, pára z dechu, opar v dálce */
-  air?: { snowLayers?: boolean; flakeGlow?: boolean; breath?: boolean; haze?: number };
+  air?: { snowLayers?: boolean; flakeGlow?: boolean; breath?: boolean; haze?: number; /** prostorová přízemní mlha 0–1 (vrstvy v hloubce mezi postavami a objekty) */ fog?: number };
   /** tempo (etapa B): zastavení na trase, lavičky (krmení ptáků), pomalejší chůze ve sněhu a za soumraku */
   /** kočka za oknem na vnitřním parapetu (jen u rozsvíceného okna): okno, poloha v šířce 0–1, směr pohledu */
   cats?: { window: string; u?: number; dir?: 1 | -1; breed?: string }[];
