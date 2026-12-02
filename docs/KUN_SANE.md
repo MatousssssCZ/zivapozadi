@@ -46,6 +46,18 @@ Spřežení je ve dvou scénách:
   - spřežení se přidává do překážek davu, takže chodci kolem něj procházejí.
 - **Počítání chodců:** posádka se nepočítá do hustoty chodců (postavy s rolí `coachman` a `sleigh` sedí v saních a nechodí).
 
+## Kresba koně (tvar)
+
+- **Nohy** se kreslí jako souvislý obrys s anatomickými šířkami podél kostry, ne jako tyčky. Obrys je spočtený kolmo na články v obraze, takže sedí i při ohnutí ve švihu.
+  - Přední noha: pleco s hřebenem lopatky, ramenní kloub, trojhlavý sval a loketní hrbol, svalnaté předloktí, ploché zápěstí s hrbolkem vzadu, holeň se šlachami, spěnka s rousem, korunka, kopyto.
+  - Zadní noha: stehno navazující na záď, koleno, bérec, Achillova šlacha a patní hrbol hlezna.
+  - Spodní část nohy plynule přechází do tmavé barvy (u hnědáka černé „ponožky“).
+  - Kopyto má stěnu s leskem, korunkový lem a podkovu.
+- **Trup:** kohoutek, prohnutí hřbetu, bedra, hrbol kyčle a záď. Dále sedací hrbol, slabina se záhybem, břicho se stínem, prsní sval a jemná žebra. Světlo dopadá na záď, plece a hřbet.
+- **Krk:** šíjový sval a jugulární žlábek.
+- **Hlava:** je kratší a plnější, s kulatou čelistí, lícním hřebenem a nosní kostí. Má mulec, nozdru ve tvaru čárky (při výdechu se rozšíří), pysky a bradu. Oko má nadočnicový oblouk, víčko, duhovku, odlesk a řasy. Uši mají tvar listu s tmavým vnitřkem.
+- **Hříva a ocas:** hříva je ze zvlněných pramenů, které se zpožďují za pohybem krku, a má ofinu. Ocas je plný, z pramenů žíní, a pohupuje se.
+
 ## Saně a postroj
 
 - **Saně** se drží za koněm přes pevné oje. Poloha saní na trase se dopočítá tak, aby vzdálenost od čepu ojí k poutku na sedélku byla přesně délka ojí (2,0 m modelu), a to i v zatáčce. Saně tak nikdy nenajedou do koně.

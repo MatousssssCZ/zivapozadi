@@ -15,9 +15,9 @@ export interface V2 { x: number; y: number }
 
 /** délky článků (m modelu) */
 export const FORE = { scap: 0.372, hum: 0.3, fore: 0.44, cannon: 0.26, pastern: 0.17 } as const;
-export const HIND = { femur: 0.42, tibia: 0.44, cannon: 0.32, pastern: 0.16 } as const;
+export const HIND = { femur: 0.38, tibia: 0.53, cannon: 0.32, pastern: 0.16 } as const;
 /** kořeny nohou (u, h) a stopa (z) */
-export const SCAP0: V2 = { x: 0.4, y: 1.42 }, HIP0: V2 = { x: -0.58, y: 1.12 };
+export const SCAP0: V2 = { x: 0.4, y: 1.42 }, HIP0: V2 = { x: -0.58, y: 1.2 };
 export const HOOF_U = [-0.55, 0.5, -0.55, 0.5] as const, TRACK_Z = 0.19;
 /** úhel lopatky v klidu (od svislice, dolním koncem vpřed) */
 const SCAP_A0 = Math.atan2(0.22, 0.3);

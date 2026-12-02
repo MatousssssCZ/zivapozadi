@@ -47,7 +47,8 @@ export function drawHorse(ctx: Ctx, cam: Camera, H: HorsePose, o: HorseDrawOpts)
   // krk a hlava: otočení kolem kořene krku, hlava navíc kolem týlu
   const nk = (u: number, h: number) => rot({ x: u, y: h }, NECK0, H.neck);
   const pollN = nk(POLL.x, POLL.y);
-  const hdp = (u: number, h: number) => { const q = nk(u, h); return rot(q, pollN, H.head); };
+  const HS = 0.88; // hlava kratší a plnější vůči kostře (měřítko kolem týlu)
+  const hdp = (u: number, h: number) => { const q = nk(POLL.x + (u - POLL.x) * HS, POLL.y + (h - POLL.y) * HS); return rot(q, pollN, H.head); };
   const N = (u: number, z: number, h: number) => { const q = nk(u, h); return M(q.x, z, q.y); };
   const Hd = (u: number, z: number, h: number) => { const q = hdp(u, h); return M(q.x, z, q.y); };
   const W = (u: number, z: number, h: number): W3 => H.M(u, z, h);
@@ -65,44 +66,77 @@ export function drawHorse(ctx: Ctx, cam: Camera, H: HorsePose, o: HorseDrawOpts)
     ctx.beginPath(); sh.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.fill(); ctx.restore();
   }
 
-  // ---------------------------------------------------------------- nohy
-  const leg = (i: number, far: boolean) => {
-    const lg = H.legs[i], p = lg.pts.map(S), dark = far ? 0.72 : 1;
-    const col = (c: string) => (far ? mix(c, '#2a2030', 1 - dark) : c);
-    const seg = (a: Vec2, b: Vec2, w0: number, w1: number, c: string | CanvasGradient) => {
-      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, r0 = lw(w0) / 2, r1 = lw(w1) / 2;
-      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(a.x + nx * r0, a.y + ny * r0); ctx.lineTo(b.x + nx * r1, b.y + ny * r1); ctx.lineTo(b.x - nx * r1, b.y - ny * r1); ctx.lineTo(a.x - nx * r0, a.y - ny * r0); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.arc(a.x, a.y, r0, 0, Math.PI * 2); ctx.arc(b.x, b.y, r1, 0, Math.PI * 2); ctx.fill();
-    };
-    const coat: string | CanvasGradient = far ? col(L.coat) : grad, low = col(L.lower), hoofC = col(L.hoof);
-    if (lg.fore) {
-      // [kořen lopatky, rameno, loket, zápěstí, spěnka, korunka, kopyto]
-      seg(p[1], p[2], 0.26, 0.2, coat); // paže (pod kůží trupu)
-      seg(p[2], p[3], 0.19, 0.095, coat); // předloktí
-      seg(p[3], p[4], 0.095, 0.085, low); // holeň (se šlachou)
-      dot(p[3], 0.052, low); dot(p[4], 0.05, low);
-      seg(p[4], p[5], 0.072, 0.075, low); // spěnka
-      // šlacha: světlejší hrana vpředu předloktí
-      if (!far) stroke([lerp(p[2], p[3], 0.1), lerp(p[2], p[3], 0.85)], 'rgba(255,220,190,0.12)', 0.02);
-    } else {
-      // [kyčel, koleno, hlezno, spěnka, korunka, kopyto]
-      seg(p[0], p[1], 0.4, 0.26, coat); // stehno
-      seg(p[1], p[2], 0.21, 0.095, coat); // bérec
-      dot(p[2], 0.05, coat); // hlezno
-      seg(p[2], p[3], 0.1, 0.085, low); dot(p[3], 0.05, low);
-      seg(p[3], p[4], 0.072, 0.075, low);
-      if (!far) stroke([lerp(p[1], p[2], 0.15), lerp(p[1], p[2], 0.9)], 'rgba(30,15,10,0.18)', 0.018);
+  // ---------------------------------------------------------------- pomocné: obrys končetiny
+  const fs = { x: M(1, 0, 1.2).x - M(0, 0, 1.2).x, y: M(1, 0, 1.2).y - M(0, 0, 1.2).y }, sgn = fs.x >= 0 ? 1 : -1;
+  const nrm = (v: Vec2) => { const d = Math.hypot(v.x, v.y) || 1; return { x: v.x / d, y: v.y / d }; };
+  /** [článek, poloha 0–1, šířka vpředu, šířka vzadu] (m modelu) → přední a zadní obrys */
+  type Spec = [number, number, number, number];
+  const outline = (ch: Vec2[], spec: Spec[]) => {
+    const F: Vec2[] = [], B: Vec2[] = [];
+    for (const [si, t, f, b] of spec) {
+      const a = ch[si], c = ch[Math.min(si + 1, ch.length - 1)], P = lerp(a, c, t);
+      let d = nrm({ x: c.x - a.x, y: c.y - a.y });
+      if (t === 0 && si > 0) { const e = nrm({ x: a.x - ch[si - 1].x, y: a.y - ch[si - 1].y }); d = nrm({ x: d.x + e.x, y: d.y + e.y }); }
+      const q = sgn > 0 ? { x: d.y, y: -d.x } : { x: -d.y, y: d.x };
+      F.push({ x: P.x + q.x * f * ppm, y: P.y + q.y * f * ppm }); B.push({ x: P.x - q.x * b * ppm, y: P.y - q.y * b * ppm });
     }
-    // kopyto: pata, špička, korunka vpředu a vzadu
-    const toe = S(lg.toe), heel = S(lg.heel), cor = p[p.length - 2];
-    const up = { x: cor.x - (toe.x + heel.x) / 2, y: cor.y - (toe.y + heel.y) / 2 };
-    ctx.fillStyle = hoofC; ctx.beginPath(); ctx.moveTo(heel.x, heel.y); ctx.lineTo(toe.x, toe.y);
-    ctx.lineTo(toe.x + up.x * 0.85 - (toe.x - heel.x) * 0.25, toe.y + up.y * 0.85 - (toe.y - heel.y) * 0.25); ctx.lineTo(heel.x + up.x * 0.95 + (toe.x - heel.x) * 0.05, heel.y + up.y * 0.95 + (toe.y - heel.y) * 0.05); ctx.closePath(); ctx.fill();
-    // rousy nad kopytem (tmavé chomáčky vzadu spěnky)
-    const fet = p[p.length - 3];
-    ctx.fillStyle = col(L.points); ctx.beginPath(); ctx.ellipse(fet.x + (heel.x - toe.x) * 0.25, fet.y + lw(0.04), lw(0.035), lw(0.05), 0, 0, Math.PI * 2); ctx.fill();
+    return { F, B };
+  };
+  const fillPath = (pts: Vec2[], style: string | CanvasGradient) => { ctx.fillStyle = style; ctx.beginPath(); smooth(ctx, pts, true); ctx.fill(); };
+  const line = (pts: Vec2[], color: string, w: number) => { ctx.strokeStyle = color; ctx.lineWidth = lw(w); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); smooth(ctx, pts, false); ctx.stroke(); };
+  const DARK = (a: number) => `rgba(28,14,8,${a})`, LIGHT = (a: number) => `rgba(255,228,196,${a})`;
+
+  // ---------------------------------------------------------------- nohy (obrys s anatomií)
+  const FORE_SPEC: Spec[] = [[1, 0, 0.11, 0.17], [1, 0.5, 0.12, 0.19], [2, 0, 0.1, 0.13], [2, 0.12, 0.095, 0.088], [2, 0.35, 0.084, 0.07], [2, 0.7, 0.056, 0.043], [2, 0.92, 0.05, 0.048], [3, 0, 0.053, 0.06], [3, 0.13, 0.04, 0.049], [3, 0.32, 0.033, 0.045], [3, 0.82, 0.032, 0.044], [4, 0, 0.043, 0.064], [4, 0.35, 0.034, 0.037], [4, 0.8, 0.037, 0.037], [5, 0, 0.046, 0.045]];
+  const HIND_SPEC: Spec[] = [[1, 0, 0.09, 0.22], [1, 0.2, 0.086, 0.16], [1, 0.45, 0.07, 0.1], [1, 0.75, 0.05, 0.062], [2, 0, 0.055, 0.088], [2, 0.12, 0.043, 0.052], [2, 0.4, 0.035, 0.05], [2, 0.85, 0.034, 0.048], [3, 0, 0.043, 0.065], [3, 0.4, 0.034, 0.037], [3, 0.8, 0.037, 0.037], [4, 0, 0.046, 0.045]];
+  const leg = (i: number, far: boolean) => {
+    const lg = H.legs[i], ch = lg.pts.map(S), dk = (c: string) => (far ? mix(c, '#2a2030', 0.3) : c);
+    const zN = (lg.left ? 1 : -1) * 0.2;
+    const spec = lg.fore ? FORE_SPEC : HIND_SPEC, { F, B } = outline(ch, spec);
+    // horní uzávěr ve trupu (pleco / stehno navazuje na trup)
+    const topF = lg.fore ? [M(0.5, zN, 1.5), M(0.64, zN, 1.36)] : [M(-0.46, zN, 1.42), M(-0.36, zN, 1.16)];
+    const topB = lg.fore ? [M(0.3, zN, 1.22), M(0.3, zN, 1.45)] : [M(-0.86, zN, 1.12), M(-0.9, zN, 1.3), M(-0.84, zN, 1.42), M(-0.66, zN, 1.46)];
+    const coat: string | CanvasGradient = far ? dk(L.shade) : grad;
+    fillPath([...topF, ...F, ...B.slice().reverse(), ...topB], coat);
+    // spodní část nohy v barvě „ponožek“ (hnědák: černé) – plynulý přechod nad zápěstím / hleznem
+    const k0 = lg.fore ? 5 : 3, k1 = lg.fore ? 7 : 4, A = lerp(ch[lg.fore ? 2 : 1], ch[lg.fore ? 3 : 2], lg.fore ? 0.55 : 0.6), C = ch[lg.fore ? 3 : 2];
+    const lg2 = ctx.createLinearGradient(A.x, A.y, C.x, C.y); lg2.addColorStop(0, rgba(dk(L.lower), 0)); lg2.addColorStop(1, rgba(dk(L.lower), 1));
+    fillPath([...F.slice(k0), ...B.slice(k0).reverse()], lg2);
+    void k1;
+    if (!far) {
+      // anatomické linky: šlachy na holeni, kloub, svaly
+      const fi = lg.fore ? 9 : 6, fe = lg.fore ? 11 : 8;
+      line([lerp(B[fi], F[fi], 0.3), lerp(B[fe - 1], F[fe - 1], 0.3)], LIGHT(0.1), 0.01); // šlacha
+      line([lerp(B[fi - 1], F[fi - 1], 0.55), lerp(B[fi], F[fi], 0.7)], DARK(0.2), 0.008);
+      if (lg.fore) {
+        line([lerp(F[3], B[3], 0.15), lerp(F[5], B[5], 0.2)], LIGHT(0.14), 0.014); // přední hrana předloktí (natahovač)
+        line([lerp(F[2], B[2], 0.62), lerp(F[4], B[4], 0.55)], DARK(0.16), 0.012); // rýha mezi svaly předloktí
+        line([B[0], lerp(B[1], F[1], 0.1), lerp(B[2], F[2], 0.15)], DARK(0.18), 0.016); // trojhlavý sval
+        line([lerp(F[0], B[0], 0.35), M(0.42, zN, 1.5)], DARK(0.14), 0.014); // hřeben lopatky
+        dot(lerp(F[7], B[7], 0.5), 0.02, LIGHT(0.12)); // zápěstí
+      } else {
+        line([lerp(F[0], B[0], 0.25), M(-0.5, zN, 1.3), M(-0.52, zN, 1.44)], DARK(0.14), 0.016); // přední hrana stehna
+        line([lerp(F[1], B[1], 0.85), M(-0.72, zN, 1.2), M(-0.74, zN, 1.44)], DARK(0.16), 0.016); // rýha zadních svalů stehna
+        line([lerp(F[2], B[2], 0.88), lerp(F[4], B[4], 0.95)], LIGHT(0.14), 0.012); // Achillova šlacha
+        dot(lerp(F[0], B[0], 0.12), 0.035, LIGHT(0.12)); // koleno
+        dot(lerp(F[4], B[4], 0.75), 0.018, LIGHT(0.14)); // patní hrbol
+      }
+    }
+    // rousy na spěnce (chomáček vzadu)
+    const fe = lg.fore ? 11 : 8, Bf = B[fe], Bn = B[fe + 1];
+    ctx.fillStyle = dk(L.points); ctx.beginPath(); ctx.moveTo(lerp(B[fe - 1], Bf, 0.6).x, lerp(B[fe - 1], Bf, 0.6).y); ctx.quadraticCurveTo(Bf.x + (Bf.x - F[fe].x) * 0.25, Bf.y + lw(0.03), Bn.x, Bn.y + lw(0.015)); ctx.lineTo(lerp(Bf, F[fe], 0.4).x, lerp(Bf, F[fe], 0.4).y); ctx.closePath(); ctx.fill();
+    // kopyto: stěna ze korunky k zemi, korunkový lem, podkova
+    const toe = S(lg.toe), heel = S(lg.heel), cf = F[F.length - 1], cb = B[B.length - 1];
+    const hg = ctx.createLinearGradient(cf.x, cf.y, toe.x, toe.y); hg.addColorStop(0, dk(L.hoof)); hg.addColorStop(1, dk(mix(L.hoof, '#000000', 0.35)));
+    ctx.fillStyle = hg; ctx.beginPath(); ctx.moveTo(cb.x, cb.y); ctx.lineTo(cf.x, cf.y); ctx.quadraticCurveTo(lerp(cf, toe, 0.5).x + (toe.x - heel.x) * 0.06, lerp(cf, toe, 0.5).y, toe.x, toe.y); ctx.lineTo(heel.x, heel.y); ctx.quadraticCurveTo(lerp(cb, heel, 0.5).x - (toe.x - heel.x) * 0.08, lerp(cb, heel, 0.5).y, cb.x, cb.y); ctx.closePath(); ctx.fill();
+    if (!far) line([lerp(cf, toe, 0.25), lerp(cf, toe, 0.85)], LIGHT(0.16), 0.008); // lesk stěny
+    line([cb, lerp(cb, cf, 0.5), cf], dk(mix(L.lower, '#ffffff', 0.08)), 0.018); // korunka (chlupy)
+    line([heel, toe], far ? 'rgba(120,120,128,0.6)' : 'rgba(176,178,186,0.9)', 0.012); // podkova
   };
   const farLegs = [0, 1, 2, 3].filter((i) => (H.legs[i].left ? 1 : -1) !== n), nearLegs = [0, 1, 2, 3].filter((i) => (H.legs[i].left ? 1 : -1) === n);
+  // zadní nohy dřív než přední (přední jsou blíž hlavě – překryv u břicha nevadí)
+  nearLegs.sort((a, b) => Number(H.legs[a].fore) - Number(H.legs[b].fore));
+  farLegs.sort((a, b) => Number(H.legs[a].fore) - Number(H.legs[b].fore));
 
   // ---------------------------------------------------------------- oje a postraňky
   const shaft = (z: 1 | -1) => {
@@ -124,74 +158,102 @@ export function drawHorse(ctx: Ctx, cam: Camera, H: HorsePose, o: HorseDrawOpts)
   for (const i of farLegs) leg(i, true);
   shaft(-n as 1 | -1); trace(-n as 1 | -1);
 
-  // ---------------------------------------------------------------- ocas
+  // ---------------------------------------------------------------- ocas (oháňka a prameny žíní)
   const tail = () => {
-    const sw = o.swish, ph = o.t * 1.3, pts: Vec2[] = [], wds: number[] = [];
-    for (let j = 0; j <= 8; j++) {
-      const f = j / 8, z = (0.05 * Math.sin(ph + f * 1.5) + 0.22 * sw * Math.sin(o.t * 9 + f * 2)) * f ** 1.3, back = 0.05 * f + 0.06 * sw * f;
-      pts.push(M(-0.87 - 0.1 * Math.min(1, f * 3) - back, z, 1.47 - 0.8 * f));
-      wds.push(0.08 + 0.17 * Math.sin(Math.PI * Math.min(1, f * 1.15)) - 0.04 * f);
-    }
+    const sw = o.swish, ph = o.t * 1.3;
+    const at = (f: number, off: number) => {
+      const z = (0.05 * Math.sin(ph + f * 1.5) + 0.22 * sw * Math.sin(o.t * 9 + f * 2)) * f ** 1.3 + off * 0.3 * f, back = 0.04 * f + 0.06 * sw * f;
+      return M(-0.86 - 0.1 * Math.min(1, f * 3) - back + off * (0.03 + 0.16 * f), z, 1.48 - 0.82 * f - off * 0.03 * f);
+    };
+    // objem: obrys z krajních pramenů
     const left: Vec2[] = [], right: Vec2[] = [];
-    for (let j = 0; j < pts.length; j++) { const a = pts[Math.max(0, j - 1)], b = pts[Math.min(pts.length - 1, j + 1)], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, r = lw(wds[j]) / 2; left.push({ x: pts[j].x - (dy / d) * r, y: pts[j].y + (dx / d) * r }); right.push({ x: pts[j].x + (dy / d) * r, y: pts[j].y - (dx / d) * r }); }
+    for (let j = 0; j <= 10; j++) { const f = j / 10, w = 0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, f * 1.1)) ** 0.8 * (1 - 0.35 * f); left.push(at(f, -w)); right.push(at(f, w)); }
     ctx.fillStyle = L.mane; ctx.beginPath(); smooth(ctx, left, false); smooth(ctx, right.reverse(), false, false); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,240,220,0.13)'; ctx.lineWidth = lw(0.008);
-    for (let s = -1; s <= 1; s++) { ctx.beginPath(); smooth(ctx, pts.slice(1).map((p, j) => ({ x: p.x + s * lw(0.025) * Math.sin(j), y: p.y })), false); ctx.stroke(); }
+    // oháňka (krátká, osrstěná) u kořene
+    // prameny: světlé i tmavé tahy
+    for (let s = 0; s < 9; s++) {
+      const off = -0.5 + s / 8, pts: Vec2[] = [];
+      for (let j = 1; j <= 9; j++) pts.push(at(j / 10 * (0.85 + 0.15 * Math.sin(s * 2.7)), off * (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, j / 9 * 1.1)))));
+      line(pts, s % 2 ? LIGHT(0.12) : DARK(0.28), 0.008);
+    }
   };
 
   // ---------------------------------------------------------------- trup
-  const BODY: [number, number][] = [[0.3, 1.6], [0.12, 1.555], [-0.1, 1.52], [-0.32, 1.53], [-0.52, 1.575], [-0.7, 1.555], [-0.83, 1.48], [-0.905, 1.36], [-0.895, 1.2], [-0.83, 1.05], [-0.74, 0.95], [-0.6, 0.91], [-0.47, 0.94], [-0.36, 0.97], [-0.15, 0.92], [0.12, 0.89], [0.3, 0.875], [0.42, 0.9], [0.56, 0.95], [0.7, 1.03], [0.8, 1.17], [0.83, 1.31], [0.62, 1.52]];
+  const BODY: [number, number][] = [[0.3, 1.605], [0.2, 1.585], [0.02, 1.535], [-0.18, 1.52], [-0.36, 1.535], [-0.48, 1.565], [-0.58, 1.585], [-0.7, 1.565], [-0.8, 1.52], [-0.87, 1.45], [-0.915, 1.35], [-0.91, 1.25], [-0.86, 1.12], [-0.8, 1.02], [-0.68, 0.98], [-0.54, 1.0], [-0.44, 1.04], [-0.32, 1.0], [-0.1, 0.93], [0.12, 0.895], [0.3, 0.88], [0.4, 0.9], [0.52, 0.96], [0.66, 1.02], [0.76, 1.1], [0.83, 1.22], [0.84, 1.32], [0.65, 1.5], [0.45, 1.6]];
   const body = () => {
-    ctx.fillStyle = grad; ctx.beginPath(); smooth(ctx, BODY.map(([u, h]) => M(u, 0, h)), true); ctx.fill();
-    // objem: světlo na zádi a plecích, stín pod břichem a za plecí
-    glow(M(-0.58, n * 0.25, 1.32), 0.3, 'rgba(255,225,190,0.18)');
-    glow(M(0.52, n * 0.25, 1.3), 0.22, 'rgba(255,225,190,0.12)');
-    ctx.strokeStyle = 'rgba(30,15,10,0.16)'; ctx.lineWidth = lw(0.02);
-    ctx.beginPath(); smooth(ctx, [M(0.34, n * 0.25, 1.48), M(0.42, n * 0.27, 1.2), M(0.4, n * 0.26, 1.0)], false); ctx.stroke(); // za plecí
-    ctx.beginPath(); smooth(ctx, [M(-0.36, n * 0.27, 1.42), M(-0.42, n * 0.29, 1.15), M(-0.45, n * 0.27, 1.0)], false); ctx.stroke(); // slabina
+    fillPath(BODY.map(([u, h]) => M(u, 0, h)), grad);
+    const z = n * 0.04;
+    // objem: světlo na zádi, kyčli, plecích a hřbetě; stín pod břichem
+    glow(M(-0.6, z, 1.36), 0.32, LIGHT(0.16)); glow(M(-0.47, z, 1.47), 0.1, LIGHT(0.14)); glow(M(0.5, z, 1.32), 0.24, LIGHT(0.12)); glow(M(0.0, z, 1.42), 0.28, LIGHT(0.07));
+    const bl = ctx.createLinearGradient(M(0.1, z, 1.12).x, M(0.1, z, 1.12).y, M(0.1, z, 0.9).x, M(0.1, z, 0.9).y); bl.addColorStop(0, DARK(0)); bl.addColorStop(1, DARK(0.28));
+    fillPath([M(-0.45, 0, 1.12), M(0.45, 0, 1.12), M(0.42, 0, 0.9), M(0.12, 0, 0.895), M(-0.1, 0, 0.93), M(-0.32, 0, 1.0), M(-0.44, 0, 1.04)], bl);
+    // žebra (jemně), záhyb slabiny, hrana hřbetu
+    for (const u of [-0.06, 0.04, 0.14]) line([M(u + 0.05, z, 1.3), M(u, z, 1.15), M(u - 0.04, z, 1.02)], DARK(0.07), 0.012);
+    line([M(-0.44, z, 1.05), M(-0.4, z, 1.16), M(-0.42, z, 1.25)], DARK(0.18), 0.014); // slabina
+    line([M(0.28, 0, 1.6), M(0.02, 0, 1.54), M(-0.36, 0, 1.54), M(-0.58, 0, 1.59), M(-0.78, 0, 1.53)], LIGHT(0.18), 0.012); // odlesk hřbetu
+    line([M(0.76, z, 1.12), M(0.7, z, 1.2), M(0.72, z, 1.3)], DARK(0.14), 0.012); // prsní sval
   };
   const glow = (c: Vec2, r: number, col: string) => { const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, lw(r)); g.addColorStop(0, col); g.addColorStop(1, 'rgba(255,225,190,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x, c.y, lw(r), 0, Math.PI * 2); ctx.fill(); };
 
   // ---------------------------------------------------------------- krk, hlava, uši, hříva
-  const NECK: [number, number][] = [[0.28, 1.6], [0.5, 1.73], [0.72, 1.87], [0.93, 1.98], [1.06, 1.72], [0.96, 1.52], [0.86, 1.36], [0.79, 1.2], [0.6, 1.3]];
-  const HEAD: [number, number][] = [[0.97, 2.0], [1.08, 1.99], [1.19, 1.86], [1.31, 1.66], [1.4, 1.51], [1.445, 1.44], [1.43, 1.375], [1.36, 1.345], [1.29, 1.39], [1.17, 1.55], [1.06, 1.66], [0.97, 1.8]];
+  const NECK: [number, number][] = [[0.26, 1.6], [0.42, 1.68], [0.58, 1.78], [0.74, 1.88], [0.88, 1.96], [0.985, 1.995], [1.04, 1.8], [1.03, 1.7], [0.98, 1.58], [0.92, 1.47], [0.87, 1.36], [0.84, 1.26], [0.7, 1.25], [0.5, 1.4]];
+  const HEAD: [number, number][] = [[0.985, 2.0], [1.07, 1.995], [1.13, 1.95], [1.2, 1.85], [1.28, 1.72], [1.35, 1.6], [1.405, 1.505], [1.44, 1.455], [1.455, 1.42], [1.445, 1.385], [1.42, 1.37], [1.415, 1.355], [1.385, 1.335], [1.35, 1.348], [1.3, 1.385], [1.24, 1.43], [1.17, 1.475], [1.1, 1.515], [1.05, 1.575], [1.025, 1.66], [1.02, 1.76], [0.99, 1.9]];
   const neck = () => {
-    const g = ctx.createLinearGradient(N(0.6, 0, 1.85).x, N(0.6, 0, 1.85).y, N(0.85, 0, 1.3).x, N(0.85, 0, 1.3).y);
-    g.addColorStop(0, L.light); g.addColorStop(0.5, L.coat); g.addColorStop(1, L.shade);
-    ctx.fillStyle = g; ctx.beginPath(); smooth(ctx, NECK.map(([u, h]) => N(u, 0, h)), true); ctx.fill();
+    const a = N(0.62, 0, 1.86), b = N(0.86, 0, 1.3), g = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+    g.addColorStop(0, L.light); g.addColorStop(0.45, L.coat); g.addColorStop(1, L.shade);
+    fillPath(NECK.map(([u, h]) => N(u, 0, h)), g);
+    const z = n * 0.02;
+    line([N(0.92, z, 1.72), N(0.86, z, 1.55), N(0.8, z, 1.4)], DARK(0.18), 0.014); // jugulární žlábek
+    line([N(0.5, z, 1.62), N(0.66, z, 1.7), N(0.84, z, 1.8)], LIGHT(0.12), 0.03); // šíjový sval
+    glow(N(0.7, z, 1.62), 0.16, LIGHT(0.09));
   };
   const ear = (z: number, a: number, far: boolean) => {
-    const b0 = hdp(0.99, 1.985), b1 = hdp(1.05, 1.975), tipM = rot(hdp(0.995, 2.16), { x: (b0.x + b1.x) / 2, y: (b0.y + b1.y) / 2 }, -a);
-    const mid = rot(hdp(0.975, 2.07), { x: (b0.x + b1.x) / 2, y: (b0.y + b1.y) / 2 }, -a * 0.6);
-    ctx.fillStyle = far ? L.shade : L.coat; ctx.beginPath(); smooth(ctx, [M(b0.x, z, b0.y), M(mid.x, z, mid.y), M(tipM.x, z, tipM.y), M(b1.x, z, b1.y)], true); ctx.fill();
-    if (!far) { const c = M((b0.x + b1.x + tipM.x) / 3, z, (b0.y + b1.y + tipM.y) / 3); dot(c, 0.012, 'rgba(40,20,15,0.35)'); }
+    const c = { x: 1.005, y: 1.99 }, E = (u: number, h: number, k = 1) => { const p = rot(hdp(u, h), hdp(c.x, c.y), -a * k); return M(p.x, z, p.y); };
+    fillPath([E(0.982, 1.99, 0), E(0.962, 2.07, 0.6), E(0.99, 2.175), E(1.03, 2.08, 0.6), E(1.035, 1.985, 0)], far ? L.shade : L.coat);
+    if (!far) { fillPath([E(0.99, 2.0, 0.2), E(0.985, 2.07, 0.6), E(0.993, 2.14), E(1.016, 2.07, 0.6), E(1.02, 2.0, 0.2)], DARK(0.4)); line([E(0.985, 2.02, 0.3), E(0.99, 2.13)], 'rgba(230,205,180,0.35)', 0.006); }
   };
   const head = () => {
-    ctx.fillStyle = L.coat; ctx.beginPath(); smooth(ctx, HEAD.map(([u, h]) => Hd(u, 0, h)), true); ctx.fill();
-    // líc (lícní kost) a stín pod ní
-    const ch = Hd(1.16, n * 0.08, 1.66); glow(ch, 0.11, 'rgba(255,225,190,0.12)');
-    ctx.strokeStyle = 'rgba(30,15,10,0.22)'; ctx.lineWidth = lw(0.012); ctx.beginPath(); smooth(ctx, [Hd(1.05, n * 0.09, 1.78), Hd(1.1, n * 0.09, 1.62), Hd(1.22, n * 0.08, 1.52)], false); ctx.stroke();
-    if (L.blaze) { ctx.fillStyle = 'rgba(245,236,224,0.92)'; ctx.beginPath(); smooth(ctx, [Hd(1.12, n * 0.02, 1.93), Hd(1.2, n * 0.03, 1.8), Hd(1.36, n * 0.03, 1.55), Hd(1.43, n * 0.02, 1.45), Hd(1.38, n * 0.02, 1.52), Hd(1.16, n * 0.02, 1.85)], true); ctx.fill(); }
-    // chřípí (při výdechu rozšířené), ústa, oko s mrknutím
-    const ns = Hd(1.405, n * 0.07, 1.46); ctx.fillStyle = 'rgba(25,12,10,0.75)'; ctx.beginPath(); ctx.ellipse(ns.x, ns.y, lw(0.018 + 0.008 * o.breath), lw(0.011 + 0.005 * o.breath), -0.6, 0, Math.PI * 2); ctx.fill();
-    stroke([Hd(1.425, n * 0.06, 1.395), Hd(1.36, n * 0.07, 1.39)], 'rgba(25,12,10,0.55)', 0.008);
-    const e = Hd(1.135, n * 0.085, 1.845), ex = lw(0.026), ey = lw(0.016) * (1 - 0.9 * o.blink);
-    ctx.fillStyle = '#1a1110'; ctx.beginPath(); ctx.ellipse(e.x, e.y, ex, Math.max(0.4, ey), -0.35, 0, Math.PI * 2); ctx.fill();
-    if (o.blink < 0.5) dot({ x: e.x - ex * 0.3, y: e.y - ey * 0.4 }, 0.006, 'rgba(255,255,255,0.8)');
-    stroke([Hd(1.105, n * 0.085, 1.875), Hd(1.165, n * 0.085, 1.86)], 'rgba(30,15,10,0.35)', 0.008); // víčko
+    const a = Hd(1.05, 0, 1.95), b = Hd(1.35, 0, 1.38), g = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+    g.addColorStop(0, L.light); g.addColorStop(0.4, L.coat); g.addColorStop(1, L.shade);
+    fillPath(HEAD.map(([u, h]) => Hd(u, 0, h)), g);
+    const z = n * 0.02;
+    // čelist (velký kulatý sval), lícní hřeben, nosní kost, brada
+    line([Hd(1.035, z, 1.78), Hd(1.06, z, 1.62), Hd(1.12, z, 1.56), Hd(1.24, z, 1.5)], DARK(0.22), 0.014);
+    glow(Hd(1.11, z, 1.68), 0.1, LIGHT(0.14));
+    line([Hd(1.13, z, 1.8), Hd(1.2, z, 1.72), Hd(1.27, z, 1.64)], LIGHT(0.18), 0.01);
+    line([Hd(1.16, n * 0.05, 1.9), Hd(1.3, n * 0.05, 1.68), Hd(1.4, n * 0.04, 1.52)], LIGHT(0.14), 0.012);
+    line([Hd(1.35, z, 1.36), Hd(1.385, z, 1.352)], DARK(0.3), 0.01); // brada
+    // nozdra (tvar čárky; při výdechu rozšířená), pysky, tmavší / světlejší mulec
+    glow(Hd(1.41, z, 1.42), 0.07, L.blaze ? 'rgba(80,50,40,0.25)' : 'rgba(150,110,80,0.28)');
+    const ns0 = Hd(1.415, z, 1.49), ns1 = Hd(1.43, z, 1.455), ns2 = Hd(1.4, z, 1.44), wide = 0.006 * o.breath;
+    ctx.fillStyle = 'rgba(22,10,8,0.85)'; ctx.beginPath(); ctx.moveTo(ns0.x, ns0.y); ctx.quadraticCurveTo(ns1.x + lw(0.012 + wide), ns1.y, ns2.x, ns2.y); ctx.quadraticCurveTo(ns1.x - lw(0.006 + wide), ns1.y - lw(0.004), ns0.x, ns0.y); ctx.fill();
+    line([Hd(1.405, z, 1.5), Hd(1.435, z, 1.47)], LIGHT(0.2), 0.006);
+    line([Hd(1.44, z, 1.395), Hd(1.415, z, 1.385), Hd(1.39, z, 1.38)], DARK(0.55), 0.007); // ústa
+    if (L.blaze) fillPath([Hd(1.1, n * 0.02, 1.95), Hd(1.17, n * 0.03, 1.86), Hd(1.3, n * 0.03, 1.66), Hd(1.4, n * 0.03, 1.5), Hd(1.43, n * 0.02, 1.45), Hd(1.41, n * 0.02, 1.48), Hd(1.36, n * 0.02, 1.56), Hd(1.2, n * 0.02, 1.82), Hd(1.13, n * 0.02, 1.92)], 'rgba(245,236,224,0.92)');
+    // oko: nadočnicový oblouk, víčko, duhovka, odlesk, řasy; mrknutí
+    const e = Hd(1.125, z, 1.835), e0 = Hd(1.1, z, 1.845), e1 = Hd(1.152, z, 1.825), op = 1 - 0.92 * o.blink;
+    line([Hd(1.08, z, 1.88), Hd(1.125, z, 1.885), Hd(1.165, z, 1.86)], LIGHT(0.2), 0.014); // nadočnicový oblouk
+    ctx.fillStyle = '#140c0a'; ctx.beginPath(); ctx.moveTo(e0.x, e0.y); ctx.quadraticCurveTo(e.x, e.y - lw(0.022) * op, e1.x, e1.y); ctx.quadraticCurveTo(e.x, e.y + lw(0.014) * op, e0.x, e0.y); ctx.fill();
+    if (o.blink < 0.5) { ctx.fillStyle = 'rgba(70,40,26,0.9)'; ctx.beginPath(); ctx.arc(e.x, e.y - lw(0.003), lw(0.009), 0, Math.PI * 2); ctx.fill(); dot({ x: e.x - lw(0.006), y: e.y - lw(0.008) }, 0.004, 'rgba(255,255,255,0.85)'); }
+    line([e0, { x: e.x, y: e.y - lw(0.022) * op }, e1], DARK(0.55), 0.006); // horní víčko
+    line([e1, { x: e1.x + (e1.x - e0.x) * 0.25, y: e1.y - lw(0.012) }], DARK(0.4), 0.004); // řasy
   };
   const mane = () => {
-    const sway = 0.02 * Math.sin(H.phi * Math.PI * 4 + 0.8);
-    const crest: Vec2[] = [], hang: Vec2[] = [];
-    const C: [number, number][] = [[0.3, 1.62], [0.45, 1.7], [0.6, 1.79], [0.75, 1.88], [0.88, 1.95], [0.97, 2.0]];
-    for (const [j, [u, h]] of C.entries()) {
-      crest.push(N(u, 0, h + 0.025));
-      const len = 0.065 + 0.025 * Math.sin(j * 2.3) + (j === 0 ? -0.04 : 0);
-      hang.push(N(u - 0.02 + sway, n * 0.08, h - len));
+    const sway = 0.02 * Math.sin(H.phi * Math.PI * 4 + 0.8), w = (o.t * 0.7) % 1;
+    const C: [number, number][] = [[0.3, 1.62], [0.38, 1.66], [0.46, 1.71], [0.54, 1.755], [0.62, 1.8], [0.7, 1.85], [0.78, 1.9], [0.86, 1.94], [0.93, 1.975], [0.975, 1.995]];
+    // základ hřívy podél hřbetu krku (trochu nad ním – objem)
+    const crest = C.map(([u, h]) => N(u, 0, h + 0.03)), base = C.map(([u, h], j) => N(u - 0.02 + sway, n * 0.07, h - 0.05 - 0.02 * Math.sin(j * 1.9)));
+    ctx.fillStyle = L.mane; ctx.beginPath(); smooth(ctx, crest, false); smooth(ctx, base.slice().reverse(), false, false); ctx.closePath(); ctx.fill();
+    // prameny visící na bližší stranu, různě dlouhé, špičky se zpožďují za pohybem krku
+    for (let j = 0; j < C.length - 1; j++) for (let s = 0; s < 3; s++) {
+      const f = (j + s / 3) / (C.length - 1), u = C[j][0] + (C[j + 1][0] - C[j][0]) * (s / 3), h = C[j][1] + (C[j + 1][1] - C[j][1]) * (s / 3);
+      const len = 0.07 + 0.045 * Math.abs(Math.sin(j * 2.3 + s * 1.7)) - (f < 0.1 ? 0.03 : 0), lag = sway * 1.6 + 0.008 * Math.sin(w * 6.28 + j);
+      const p0 = N(u, 0, h + 0.02), p1 = N(u - 0.015 + lag * 0.5, n * 0.06, h - len * 0.5), p2 = N(u - 0.03 + lag, n * 0.09, h - len);
+      ctx.fillStyle = L.mane; ctx.beginPath(); ctx.moveTo(p0.x - lw(0.012), p0.y); ctx.quadraticCurveTo(p1.x, p1.y, p2.x, p2.y); ctx.quadraticCurveTo(p1.x + lw(0.02), p1.y, p0.x + lw(0.014), p0.y); ctx.fill();
+      if (s === 1) line([p0, p1, p2], LIGHT(0.1), 0.004);
     }
-    ctx.fillStyle = L.mane; ctx.beginPath(); smooth(ctx, crest, false); for (let j = hang.length - 1; j >= 0; j--) { const a = hang[j], b = hang[Math.max(0, j - 1)]; ctx.lineTo(a.x, a.y); ctx.lineTo((a.x + b.x) / 2 + lw(0.015), (a.y + b.y) / 2 - lw(0.03)); } ctx.closePath(); ctx.fill();
-    // ofina mezi ušima
-    const fl0 = Hd(1.03, n * 0.03, 1.99), fl1 = Hd(1.12, n * 0.05, 1.9); ctx.fillStyle = L.mane; ctx.beginPath(); ctx.moveTo(fl0.x, fl0.y); ctx.quadraticCurveTo(fl1.x + lw(0.02), fl1.y - lw(0.02), fl1.x, fl1.y + lw(0.02)); ctx.lineTo(Hd(1.0, 0, 1.94).x, Hd(1.0, 0, 1.94).y); ctx.closePath(); ctx.fill();
+    // ofina mezi ušima, přes čelo
+    for (let s = 0; s < 4; s++) { const a = Hd(1.0 + s * 0.012, n * 0.03, 2.0), b = Hd(1.05 + s * 0.012, n * 0.04, 1.96 - s * 0.01), c = Hd(1.07 + s * 0.014, n * 0.05, 1.905 - s * 0.006); ctx.fillStyle = L.mane; ctx.beginPath(); ctx.moveTo(a.x - lw(0.012), a.y); ctx.quadraticCurveTo(b.x, b.y, c.x, c.y); ctx.quadraticCurveTo(b.x + lw(0.012), b.y, a.x + lw(0.012), a.y); ctx.fill(); }
   };
 
   // ---------------------------------------------------------------- postroj
@@ -220,10 +282,10 @@ export function drawHorse(ctx: Ctx, cam: Camera, H: HorsePose, o: HorseDrawOpts)
     // uzdečka: temeník, čelenka, lícnice, nánosník, podhrdelník, udidlo
     stroke([Hd(1.0, n * 0.08, 1.985), Hd(1.06, n * 0.09, 1.88), Hd(1.2, n * 0.09, 1.66), Hd(1.37, n * 0.08, 1.45)], LEATHER, 0.02, true);
     stroke([Hd(1.05, n * 0.07, 1.97), Hd(1.12, n * 0.08, 1.95)], BRASS, 0.016);
-    stroke([Hd(1.3, n * 0.09, 1.6), Hd(1.36, n * 0.06, 1.64), Hd(1.41, n * 0.02, 1.58)], LEATHER, 0.02, true);
+    stroke([Hd(1.26, n * 0.06, 1.55), Hd(1.3, n * 0.05, 1.59), Hd(1.342, n * 0.02, 1.615)], LEATHER, 0.022, true);
     stroke([Hd(1.03, n * 0.08, 1.93), Hd(1.02, n * 0.06, 1.75), Hd(1.08, n * 0.03, 1.66)], LEATHER, 0.014, true);
     const bit = Hd(1.37, n * 0.08, 1.43); ctx.strokeStyle = BRASS; ctx.lineWidth = lw(0.01); ctx.beginPath(); ctx.arc(bit.x, bit.y, lw(0.026), 0, Math.PI * 2); ctx.stroke();
-    if (o.decorations) { const pl = Hd(1.0, 0, 2.06); dot(pl, 0.05, '#c3242c'); dot({ x: pl.x - lw(0.015), y: pl.y - lw(0.018) }, 0.016, 'rgba(255,200,200,0.6)'); }
+    if (o.decorations) { const pl = Hd(0.955, 0, 2.03); dot(pl, 0.05, '#c3242c'); dot({ x: pl.x - lw(0.015), y: pl.y - lw(0.018) }, 0.016, 'rgba(255,200,200,0.6)'); }
   };
   const reins = () => {
     for (const z of [-n, n] as (1 | -1)[]) {
@@ -236,14 +298,19 @@ export function drawHorse(ctx: Ctx, cam: Camera, H: HorsePose, o: HorseDrawOpts)
 
   // ---------------------------------------------------------------- pořadí
   ear(-n * 0.07, o.ears[0], true);
-  body(); tail(); neck(); head(); mane(); ear(n * 0.07, o.ears[1], false);
-  harness();
+  body(); tail(); neck(); head();
   for (const i of nearLegs) leg(i, false);
+  mane(); ear(n * 0.07, o.ears[1], false);
+  harness();
   trace(n); shaft(n); tug(n);
   reins();
 }
 
 const lerp = (a: Vec2, b: Vec2, f: number): Vec2 => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
+function rgba(c: string, a: number): string {
+  if (c.startsWith('rgb(')) return c.replace('rgb(', 'rgba(').replace(')', `,${a})`);
+  const n = parseInt(c.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
 function mix(a: string, b: string, f: number): string {
   const p = (h: string) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   const A = p(a), B = p(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * f)).join(',')})`;
