@@ -113,7 +113,7 @@ export const fallPhaseAt = (v: FallVariant, t: number): FallPhase => sampleFall(
  * `change`: předklon, jedna noha zvednutá, obě ruce u boty (šněrování), v polovině druhá noha.
  * Klíč je vůči bodu na zemi pod pánví (místo k sezení); prolíná se vahou (sednutí / vstávání).
  */
-export function benchPose(kind: 'rest' | 'feed' | 'change' | 'kneel' | 'bend' | 'squat' | 'sled' | 'lift' | 'tuck' | 'angel' | 'climb' | 'ski' | 'drive', t: number, dur: number, r?: number, seatH?: number): FallKey {
+export function benchPose(kind: 'rest' | 'feed' | 'change' | 'kneel' | 'bend' | 'squat' | 'sled' | 'lift' | 'tuck' | 'angel' | 'climb' | 'ski' | 'drive' | 'reins' | 'ride', t: number, dur: number, r?: number, seatH?: number): FallKey {
   if (kind === 'ski') return skiPose(t, r ?? 0);
   if (kind === 'climb') return climbPose(t, r ?? 0);
   if (kind === 'angel') return sampleKeys(ANGEL_KEYS, t);
@@ -137,6 +137,18 @@ export function benchPose(kind: 'rest' | 'feed' | 'change' | 'kneel' | 'bend' | 
     // volantem a pohled střídavě vpřed a k radlici (r = natočení volantu −1…1)
     const st = Math.sin(t * 0.9) * 0.6 + (r ?? 0), lk = Math.sin(t * 0.23) > 0.6 ? -10 : 2;
     return { t: 0, ph: 'pause', hip: W(-0.12, SEAT), pitch: 6, head: lk + Math.sin(t * 0.5) * 2, roll: st * 0.8, feet: [W(0.52, 0.06, -0.1), W(0.56, 0.06, 0.1)], hands: [W(0.5, 1.02 + st * 0.03, -0.14), W(0.52, 1.02 - st * 0.03, 0.14)], c: ['s'] };
+  }
+  if (kind === 'reins') {
+    // kočí na kozlíku: sed, chodidla opřená vpředu, obě ruce s opratěmi nízko před tělem; ruce se
+    // jemně pohupují s jízdou, občas lehce přitáhne (r = tah 0–1)
+    const bob = Math.sin(t * 7.8) * 0.012, pull = r ?? 0;
+    return { t: 0, ph: 'pause', hip: W(-0.12, SEAT), pitch: 4 - 6 * pull, head: 3 + Math.sin(t * 0.3) * 3, feet: [W(0.5, 0.02, -0.12), W(0.54, 0.04, 0.12)], hands: [W(0.44 - 0.1 * pull, 0.84 + bob, -0.1), W(0.46 - 0.1 * pull, 0.84 - bob, 0.1)], c: ['s'] };
+  }
+  if (kind === 'ride') {
+    // cestující v saních: sed pod dekou, ruce v klíně; občas gesto (r > 0: blízká ruka ukazuje / mává)
+    const g = Math.max(0, Math.min(1, r ?? 0)), wave = Math.sin(t * 9) * 0.04 * g;
+    const hands: [P3, P3] = [W(0.24, 0.56, -0.12), W(0.26 + 0.3 * g, 0.56 + 0.62 * g + wave, 0.14 + 0.06 * g)];
+    return { t: 0, ph: 'pause', hip: W(-0.12, SEAT), pitch: -2 + 3 * g, head: 2 + Math.sin(t * 0.37) * 6 - 6 * g, feet: [W(0.42, 0, -0.1), W(0.46, 0, 0.1)], hands, c: ['s', 'f0', 'f1'] };
   }
   const half = dur / 2, i = t < half ? 0 : 1, tt = (t % half) / half, up = Math.sin(Math.PI * Math.min(1, Math.max(0, (tt - 0.05) / 0.9)));
   const side = i === 0 ? -1 : 1, lace = Math.sin(t * 7) * 0.025 * up;

@@ -39,6 +39,7 @@ export function editPaths(p: ProjectFile): EditPath[] {
     if (b.nests?.length) out.push({ id: 'birds:nests', label: 'Hnízdní místa', icon: '🪺', color: '#c792ea', round: 0, offscreenEnds: false, style: 'points', fixed: true, hint: 'Škvíra, dutina, budka, keř, římsa nebo otvor pod střechou; tažením se posune i bod země pod ním.' });
     if (b.feeders?.length) out.push({ id: 'birds:feeders', label: 'Krmítka', icon: '🏠', color: '#e08a5a', round: 0, offscreenEnds: false, style: 'points', fixed: true, hint: 'Úchyt krmítka (u zavěšeného bod na větvi, u domku pata sloupku).' });
   }
+  if (p.horseSleigh) out.push({ id: 'horse', label: 'Trasa koně se saněmi', icon: '🐴', color: '#e0b060', round: PLOW_ROUND, offscreenEnds: true, hint: 'Spřežení jede od bodu 1 k poslednímu (nebo obráceně podle nastavení směru). Začátek i konec musí být daleko mimo obraz.' });
   if (p.sled) out.push({ id: 'sled', label: 'Dráha saní', icon: '🛷', color: '#c9a0ff', round: 0, offscreenEnds: true, hint: 'Rodič táhne sáně od bodu 1 k poslednímu.' });
   if (p.pram) out.push({ id: 'pram', label: 'Trasa kočárku', icon: '👶', color: '#ff9ad0', round: 0, offscreenEnds: true, hint: 'Procházka s kočárkem od bodu 1 k poslednímu.' });
   return out;
@@ -47,6 +48,7 @@ export function editPaths(p: ProjectFile): EditPath[] {
 /** body trasy (živé pole v projektu – lze měnit uvnitř store.edit) */
 export function pathPts(p: ProjectFile, id: string): Vec2[] | undefined {
   if (id === 'plow') return p.plow?.path;
+  if (id === 'horse') return p.horseSleigh?.path;
   if (id === 'sled') return p.sled?.path;
   if (id === 'pram') return p.pram?.path;
   if (id === 'cozy:windows') return p.cozy?.windows;

@@ -223,7 +223,7 @@ export interface CharacterInstance {
    * Chování: `wander` = volná procházka po trasách (původní), `visitor` = návštěvník: přijde vstupem,
    * scénou buď jen projde, nebo si dojde na kávu, nebo se potká s přítelem a jdou na kávu spolu; pak odejde.
    */
-  routine?: 'wander' | 'visitor' | 'sled' | 'shovel' | 'baker' | 'rider' | 'pram' | 'actor' | 'hill' | 'plow' | 'driver' | 'caroler';
+  routine?: 'wander' | 'visitor' | 'sled' | 'shovel' | 'baker' | 'rider' | 'pram' | 'actor' | 'hill' | 'plow' | 'driver' | 'caroler' | 'coachman' | 'sleigh';
   /** Zpěvák koled (routine „caroler“): místo, kde stojí (obraz), role (zpěvník, lucerna na tyči, zvonek), směr pohledu (rad v obraze), pohlaví (oblečení), hlas (fáze dýchání a pohybů). */
   carol?: { x: number; y: number; role: 'book' | 'lantern' | 'bell'; dir: number; sex?: 'm' | 'f'; voice?: number; /** konkrétní dobový oděv (CAROL_OUTFITS) */ outfit?: string };
   /** Postava venčí psa (Z01). */
@@ -369,6 +369,8 @@ export interface ProjectFile {
   street?: import('../sim/street').StreetConfig;
   /** Traktor s radlicí: občasný průjezd po silnici, odhrnutý pás a val na bližší krajnici. */
   plow?: import('../sim/plow').PlowConfig;
+  /** Kůň se saněmi: občasný průjezd spřežení (čtyřdobá chůze, postroj, kočí a cestující, stopy ve sněhu). */
+  horseSleigh?: import('../horse/team').HorseSleighConfig;
   /** Ptáci (holub, vrabec, kos, koňadra, rorýs): značky posedů, plochy země, obloha, krmítka, hustota a druhy. */
   birds?: import('../birds/birds').BirdsConfig;
   /** Útulnost: dýchající okna, záře pod okny, stmívání, rozsvěcení lamp, světýlka na stromku. */

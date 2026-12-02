@@ -74,7 +74,7 @@ export function newPlowState(project: ProjectFile): PlowState {
   return { phase: 'off', until: f0 + (f1 - f0) * hashNoise(project.seed, 9500, 0), n: 0, s: 0, v: 0, vT: 0, dist: 0, cleared: new Array(nb).fill(0), berm: new Array(nb).fill(0) };
 }
 
-export function stepPlow(project: ProjectFile, st: PlowState, t: number, log: (m: string) => void): void {
+export function stepPlow(project: ProjectFile, st: PlowState, t: number, log: (m: string) => void, blocked?: () => boolean): void {
   const cfg = project.plow!, cam = cameraFor(project.scene), ax = plowAxis(cam, cfg), dt = SIM_DT;
   // zapadání odhrnutého pásu (při sněžení rychleji); po 0,5 s – levné a stejné výsledky
   if (Math.floor(t * 2) !== Math.floor((t - dt) * 2)) {
@@ -83,6 +83,7 @@ export function stepPlow(project: ProjectFile, st: PlowState, t: number, log: (m
   }
   if (st.phase === 'off') {
     if (t < st.until || cfg.enabled === false) return;
+    if (blocked?.()) { st.until = t + 5; return; } // na silnici jsou saně – traktor počká
     const [a, b] = cfg.traversal ?? [25, 40], dur = a + (b - a) * hashNoise(project.seed, 9510, st.n);
     st.phase = 'run'; st.s = 0; st.v = 0; st.vT = ax.len / dur; st.dist = 0;
     log('Traktor s radlicí vyjíždí odhrnovat silnici.');

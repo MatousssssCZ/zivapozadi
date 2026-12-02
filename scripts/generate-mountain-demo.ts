@@ -5,6 +5,7 @@
  * (stejný poměr, U() převádí). Trasy a měřítko jsou vizuálně doladěné vůči malbě (viz dokument scény).
  * Spuštění: npx tsx scripts/generate-mountain-demo.ts [cílová složka]
  */
+import { addHorseSleigh } from './horseSleigh';
 import path from 'node:path';
 import { MOUNTAIN_BIRDS } from './birdMarkers';
 import { promises as fs } from 'node:fs';
@@ -128,6 +129,7 @@ export async function generateMountain(dir: string): Promise<ProjectFile> {
   p.characters.push({ id: 'ch_traktorista', name: 'Traktorista Pepa', assetId: 'builtin_postava_cg', startNodeId: 'c0', baseScale: 1, walkSpeed: 54, palette: pal, wander: false, appearance: drvApp, routine: 'plow', activities: {} });
   // traktor s radlicí po silnici (osa podle obou okrajů silnice; začátek i konec mimo obraz)
   p.plow = { path: V([[-320, 968], [300, 965], [800, 960], [1200, 951], [1600, 936], [1950, 918], [2260, 902]]), firstDelay: [60, 120], interval: [240, 420], traversal: [25, 40], bandW: 2.6, enabled: true, driverId: 'ch_traktorista' };
+  addHorseSleigh(p, 'mountain'); // kůň se saněmi (střídá se s traktorem na silnici)
   p.crowd = { walkersN: 6, dogs: 2, walkSpeed: 0.95 };
   p.birds = structuredClone(MOUNTAIN_BIRDS);
   p.export = { ...p.export, durationSec: 60, chunkSec: 20 };

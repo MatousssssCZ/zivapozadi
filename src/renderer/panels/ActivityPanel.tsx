@@ -10,6 +10,7 @@ import { sceneActivities, type SceneActivity } from '../sceneActivities';
 import { editPaths, pathPts } from '../editPaths';
 import { ZoneProps, HillProps, PlowProps, live, simAct, upd } from './RightPanel';
 import { CrowdMix } from './CrowdMix';
+import { HorseSleighProps } from './HorseSleighPanel';
 import { BirdsProps } from './BirdsPanel';
 import { CozyProps, NEW_COZY } from './CozyPanel';
 
@@ -102,6 +103,7 @@ export function ActivityProps({ p, id }: { p: ProjectFile; id: string }) {
     case 'zone': body = <ZoneProps id={String(a.ref)} p={p} />; break;
     case 'hill': body = <HillProps p={p} />; break;
     case 'plow': body = <PlowProps p={p} />; break;
+    case 'horse': body = <HorseSleighProps p={p} />; break;
     case 'episode': {
       const e = p.episodes!.find((x) => x.id === a.ref)!;
       const set = (label: string, fn: (x: typeof e) => void) => upd(label, (d) => fn(d.episodes!.find((x) => x.id === e.id)!));

@@ -58,6 +58,8 @@ export function vectorPlan(tpl: SkeletonTemplate & { id: string }, app: Characte
   const body = bodyOf(app.seed, age, paintedHeads && hid?.sex ? hid.sex : undefined);
   // pracovní role (traktorista): pracovní mundúr místo náhodného oblečení
   if (routine === 'plow' && !child) { const w = outfitById('w_workwear'); if (w) return { body, outfit: w, tpl: templateFor(tpl, body) }; }
+  // kočí: dlouhý kabát, cylindr a šála (dobový vzhled ke saním)
+  if (routine === 'coachman' && !child) { const b = bodyOf(app.seed, age === 'senior' ? 'senior' : 'adult', 'm'); return { body: b, outfit: carolOutfit(app.seed >> 3, 'adult', 'm'), tpl: templateFor(tpl, b) }; }
   // oblečení podle pohlaví: z malované hlavy (malované hlavy), jinak ze stavby těla (vektorová hlava)
   const sex = child ? undefined : paintedHeads && hid?.sex ? hid.sex : body.sex;
   return { body, outfit: outfitFor(app.seed >> 3, age, sex), tpl: templateFor(tpl, body) };

@@ -225,6 +225,7 @@ export interface SimState {
   sled?: import('./sled').SledState;
   /** doprava v ulici (project.street) */ street?: import('./street').StreetState;
   /** traktor s radlicí (project.plow) */ plow?: import('./plow').PlowState;
+  /** kůň se saněmi (project.horseSleigh) */ horse?: import('../horse/team').TeamState;
   /** bobování na svahu (project.hill) */ hill?: import('./hillSled').HillState;
   /** Upadlá rukavice (B03): stav jediné události ve scéně. */
   mitten?: import('./mitten').MittenIncident;

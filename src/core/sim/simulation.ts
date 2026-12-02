@@ -48,6 +48,10 @@ import { pickCarry, carryPose, carryBusy } from './carry';
 import { carGeo, seatX, SEAT_Z } from '../render/car3d';
 import { carScale } from './street';
 import { stepPlow, newPlowState, plowAxis, axisAt, bladeAhead, bandHalf } from './plow';
+import { stepTeam, newTeamState, teamPoses, teamActive, teamSecondary, type TeamCtx } from '../horse/team';
+import { teamRoute } from '../horse/route';
+import { horsePose } from '../horse/rig';
+import { SEATS, sleighPoints } from '../render/sleighRender';
 import { tractorScale, DRIVER_SEAT } from '../render/tractor3d';
 import { stepHill, initHill, type HillHost } from './hillSled';
 import { stepSled, sledObstacles, sledPathProblem, type SledHost } from './sled';
@@ -269,6 +273,7 @@ export class Simulation {
     a.pace = randRange(a.rng, 0.9, 1.1);
     if (c.routine === 'hill') a.onHill = true; // bobování: řídí hillSled.ts
     if (c.routine === 'plow') { a.vehicle = true; a.hidden = true; a.status = 'Čeká v garáži'; } // řidič traktoru
+    if (c.routine === 'coachman' || c.routine === 'sleigh') { a.vehicle = true; a.hidden = true; a.status = 'Čeká u stáje'; } // kočí a cestující saní
     if (c.routine === 'driver') { a.hidden = true; a.status = 'Doma (přijde k autu)'; } // majitel auta
     if (c.routine === 'caroler' && c.carol) { a.pos = { x: c.carol.x, y: c.carol.y }; a.facing = c.carol.dir; a.anim.dir = directionFromAngle(c.carol.dir, 'S'); a.status = 'Zpívá koledy'; } // zpěvák koled: stojí na svém místě
     if (c.routine === 'sled' || c.routine === 'shovel' || c.routine === 'rider' || c.routine === 'pram' || c.routine === 'actor') a.hidden = true; // přijdou později zpoza okraje (nikdy nestojí u vstupu v prvním snímku)
@@ -550,7 +555,7 @@ export class Simulation {
     if (this.project.street) this.stepStreetAll(t);
     if (this.project.plow) {
       const pl = (this.state.plow ??= newPlowState(this.project));
-      stepPlow(this.project, pl, t, (m) => this.log('info', m));
+      stepPlow(this.project, pl, t, (m) => this.log('info', m), () => teamActive(this.state.horse));
       this.placePlowDriver(pl, t);
       // sníh odletující z bližšího konce radlice k bližší krajnici
       if (pl.phase === 'run' && pl.v > 0.3 && Math.floor(t / 0.1) !== Math.floor((t - SIM_DT) / 0.1)) {
@@ -560,6 +565,7 @@ export class Simulation {
         for (let i = 0; i < 3; i++) emit((this.state.particles ??= []), { kind: 'snowPuff', x: q.x + (i - 1) * 5 * sc, y: q.y, t0: t, life: 0.5 + ((i * 37 + this.state.step) % 30) / 100, w0: 0, sc: sc * 1.4, seed: this.state.step * 7 + i * 13 });
       }
     }
+    if (this.project.horseSleigh) this.stepHorse(t);
     if (this.project.tram) this.stepTramAll(t);
     if (this.project.bakery) this.stepBakeryAll(t);
     if (this.project.pram) this.stepPramAll();
@@ -776,6 +782,80 @@ export class Simulation {
     this.state.props.push(p); x.holding = p.id; x.holdingKind = 'shovel';
     x.anim.tool = { u: 0.35, h: 0.55, beta: 1.25, crouch: 0, lean: 0 };
   }
+  // ---------------------------------------------------------------- kůň se saněmi
+  horseCtx(t: number): TeamCtx {
+    const cfg = this.project.horseSleigh!, r = teamRoute(this.project.scene, cfg), cam = r.cam;
+    return {
+      t, dt: SIM_DT, seed: this.project.seed, cfg, len: r.len, at: r.at, kAt: r.kAt, offscreen: r.offscreen,
+      blockers: () => {
+        const out = this.state.agents.filter((a) => !a.hidden && !a.vehicle).map((a) => toWorld(cam, a.pos));
+        const pl = this.state.plow; if (pl?.phase === 'run' && this.project.plow) out.push(axisAt(plowAxis(cam, this.project.plow), pl.s).P);
+        return out;
+      },
+      blocked: () => this.state.plow?.phase === 'run',
+      log: (m) => this.log('info', m),
+    };
+  }
+  private stepHorse(t: number) {
+    const ctx = this.horseCtx(t), st = (this.state.horse ??= newTeamState(ctx)), cfg = ctx.cfg;
+    stepTeam(ctx, st);
+    this.placeSleighRiders(ctx, t);
+    if (!teamActive(st)) return;
+    const cam = teamRoute(this.project.scene, cfg).cam, ps = teamPoses(ctx, st);
+    // sníh odletující od kopyt při zdvihu (jen když se jede)
+    if (cfg.snowParticles !== false && st.v > 0.2 * ps.horse.k) for (const e of st.evts) {
+      if (e.kind !== 'lift') continue;
+      const q = toScreen(cam, e.P), sc = depthScaleAt(this.project.scene.depth, q.y);
+      for (let i = 0; i < 2; i++) emit((this.state.particles ??= []), { kind: 'snowPuff', x: q.x + (i - 0.5) * 3 * sc, y: q.y, t0: t, life: 0.35 + i * 0.1, w0: 0, sc: sc * 0.9, seed: this.state.step * 5 + e.leg * 11 + i });
+    }
+    // dech koně: výdech každé ~2,4 s (v chůzi v rytmu kroku), obláček od chřípí
+    if (cfg.breath !== false && t - st.breathAt > (st.v > 0.1 ? 1.6 * 1.5 : 3.2)) {
+      st.breathAt = t;
+      const sec = teamSecondary(st, t), hp = horsePose(ps.horse.P, ps.horse.hd, ps.horse.k, st.gait, t, sec.headUp);
+      const W = hp.M(1.44, 0, 1.44), q = toScreen(cam, { X: W.X, Z: W.Z }, W.H), sc = depthScaleAt(this.project.scene.depth, toScreen(cam, ps.horse.P).y);
+      const dirX = toScreen(cam, { X: ps.horse.P.X + Math.cos(ps.horse.hd), Z: ps.horse.P.Z + Math.sin(ps.horse.hd) }).x - toScreen(cam, ps.horse.P).x;
+      for (let i = 0; i < 2; i++) emit((this.state.particles ??= []), { kind: 'breath', x: q.x, y: q.y + i * 1.5 * sc, t0: t + i * 0.08, life: 1.6, w0: windIntegral(this.project.seed, t, !!this.project.scene.environment?.gusts), sc: sc * 2.1, seed: (Math.floor(t * 991) + i * 17) % 100000, vx: dirX >= 0 ? 1 : -1 });
+    }
+  }
+  /** Kočí a cestující sedí v saních (poloha sedadla podle modelu saní a měřítka postav), jinak nejsou vidět. */
+  private placeSleighRiders(ctx: TeamCtx, t: number) {
+    const cfg = ctx.cfg, st = this.state.horse!, ids = [cfg.coachmanId, ...(cfg.passengers === 'family' ? (cfg.passengerIds ?? []).slice(0, 2) : [])];
+    const all = [cfg.coachmanId, ...(cfg.passengerIds ?? [])];
+    const on = teamActive(st), cam = teamRoute(this.project.scene, cfg).cam;
+    const ps = on ? teamPoses(ctx, st) : null, sp = ps ? sleighPoints(cam, ps.sleigh) : null, sec = on ? teamSecondary(st, t) : null;
+    for (const id of all) {
+      if (!id) continue;
+      const a = this.state.agents.find((x) => x.id === id); if (!a) continue;
+      const slot = ids.indexOf(id);
+      if (!on || slot < 0 || !sp || !ps || !sec) { if (!a.hidden) { a.hidden = true; a.anim.sit = null; a.status = 'Čeká u stáje'; } continue; }
+      const seat = slot === 0 ? SEATS.coachman : SEATS.passengers[slot - 1], W = sp.seat(seat), p = toScreen(cam, { X: W.X, Z: W.Z }, W.H), g = toScreen(cam, { X: W.X, Z: W.Z });
+      const hd = ps.sleigh.hd, ahead = toScreen(cam, { X: W.X + Math.cos(hd), Z: W.Z + Math.sin(hd) });
+      a.hidden = false; a.pos = p; a.lift = g.y - p.y; a.off = undefined; a.speed = 0; a.vel = { X: 0, Z: 0 };
+      a.facing = Math.atan2(ahead.y - g.y, ahead.x - g.x); a.groundHeading = hd;
+      const kind = slot === 0 ? 'reins' as const : 'ride' as const, s0 = a.anim.sit;
+      const r = slot === 0 ? sec.pull : sec.who === slot - 1 ? sec.gesture : 0;
+      a.anim.sit = { kind, t: (s0?.kind === kind ? s0.t : 0) + SIM_DT, dur: 1e9, w: 1, r };
+      a.status = slot === 0 ? 'Řídí koně se saněmi' : 'Jede na saních';
+    }
+  }
+  /** Kůň se saněmi hned vyjede (kontrola, galerie). */
+  sleighNow(): { ok: boolean; msg: string } {
+    if (!this.project.horseSleigh) return { ok: false, msg: 'Scéna nemá koně se saněmi.' };
+    const st = (this.state.horse ??= newTeamState(this.horseCtx(this.time())));
+    if (st.phase !== 'EXITED') return { ok: false, msg: 'Saně už jedou.' };
+    if (this.project.horseSleigh.enabled === false) return { ok: false, msg: 'Kůň se saněmi je vypnutý.' };
+    st.until = this.time(); return { ok: true, msg: 'Kůň se saněmi vyjíždí.' };
+  }
+  /** Stopa spřežení pro chodce (kůň, oje, saně) – obdélníky ve světě. */
+  private teamObstacles(): ObstacleW[] {
+    const st = this.state.horse; if (!this.project.horseSleigh || !teamActive(st)) return [];
+    const ctx = this.horseCtx(this.time()), ps = teamPoses(ctx, st!);
+    const rect = (P: { X: number; Z: number }, hd: number, k: number, back: number, front: number, half: number) => {
+      const f = { X: Math.cos(hd) * k, Z: Math.sin(hd) * k }, l = { X: -Math.sin(hd) * k, Z: Math.cos(hd) * k };
+      return { poly: [[back, -half], [front, -half], [front, half], [back, half]].map(([u, z]) => ({ X: P.X + u * f.X + z * l.X, Z: P.Z + u * f.Z + z * l.Z })) };
+    };
+    return [rect(ps.horse.P, ps.horse.hd, ps.horse.k, -1.0, 2.2, 0.7), rect(ps.sleigh.P, ps.sleigh.hd, ps.sleigh.k, -1.3, 1.3, 0.68)];
+  }
   /** Řidič traktoru: sedí v kabině (poloha sedadla podle modelu a měřítka postav), jinak není vidět. */
   private placePlowDriver(pl: import('./plow').PlowState, t: number) {
     const id = this.project.plow?.driverId; if (!id) return;
@@ -899,7 +979,7 @@ export class Simulation {
   /** Hustota davu (0–1, podíl chodců a bruslařů ve scéně) – mění se za běhu bez přestavění simulace. */
   setCrowd(c: { walkers?: number; skaters?: number }) { this.patchProject((p) => { p.crowd = { ...(p.crowd ?? {}), ...c }; }); }
   /** Úprava nastavení, které nemění minulý průběh (hustota, zdroje kouře): bez přestavění simulace. */
-  patchProject(fn: (p: ProjectFile) => void) { const env = this.project.scene.environment; if (env) this.project.scene.environment = structuredClone(env); this.project.crowd = this.project.crowd ? { ...this.project.crowd } : undefined; if (this.project.hill) this.project.hill = { ...this.project.hill }; if (this.project.plow) this.project.plow = { ...this.project.plow }; if (this.project.birds) this.project.birds = { ...this.project.birds }; fn(this.project); }
+  patchProject(fn: (p: ProjectFile) => void) { const env = this.project.scene.environment; if (env) this.project.scene.environment = structuredClone(env); this.project.crowd = this.project.crowd ? { ...this.project.crowd } : undefined; if (this.project.hill) this.project.hill = { ...this.project.hill }; if (this.project.plow) this.project.plow = { ...this.project.plow }; if (this.project.horseSleigh) this.project.horseSleigh = { ...this.project.horseSleigh }; if (this.project.birds) this.project.birds = { ...this.project.birds }; fn(this.project); }
   /** smí postava (podle pořadí ve své skupině a hustoty davu) do scény? */
   private crowdAllows(a: AgentState, kind: 'walkers' | 'skaters'): boolean {
     const cr = this.project.crowd, N = kind === 'walkers' ? cr?.walkersN : cr?.skatersN;
@@ -1721,6 +1801,7 @@ export class Simulation {
     const sl = this.state.sled?.phase === 'run' ? sledObstacles(this.sledHost(), this.state.sled, this.sledHost().parent()?.pos ?? null) : [];
     // bedýnka s pečivem venku (A18c) – chodci ji obejdou (0,5 × 0,3 m)
     const pr = pramObstacle(this.state.pram); if (pr) sl.push(pr);
+    if (this.state.horse && this.state.horse.phase !== 'EXITED') sl.push(...this.teamObstacles());
     const cr = this.state.bakery?.crate;
     if (cr?.out && this.project.bakery?.crateSpot) { const C = toWorld(this.cam(), cr), w = 0.3, d = 0.2; sl.push({ poly: [{ X: C.X - w, Z: C.Z - d }, { X: C.X + w, Z: C.Z - d }, { X: C.X + w, Z: C.Z + d }, { X: C.X - w, Z: C.Z + d }] }); }
     if (sl.length) return [...this.obstaclesW, ...sl, ...this.runtimeObstacles()];

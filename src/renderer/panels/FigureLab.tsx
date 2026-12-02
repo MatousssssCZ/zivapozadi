@@ -14,6 +14,7 @@ import { drawVectorFigure } from '../../core/vector/figure';
 import { BASE_TEMPLATES } from '../../core/vector/templates';
 import { Q } from '../../core/scene/camera';
 import { LAB_ANIMALS, drawLabAnimal } from './figureLabAnimals';
+import { HorseLab } from './HorseLab';
 
 type PoseId = 'walk' | 'stand' | 'squat' | 'bend' | 'kneel' | 'rest' | 'lift' | 'reach' | 'hold2' | 'angel';
 const POSES: [PoseId, string][] = [['walk', 'Chůze'], ['stand', 'Stoj'], ['squat', 'Dřep'], ['bend', 'Předklon'], ['kneel', 'Klek'], ['rest', 'Sed'], ['lift', 'Zvedání'], ['reach', 'Zvednutá ruka'], ['hold2', 'Držení oběma rukama'], ['angel', 'Leh (anděl)']];
@@ -92,11 +93,12 @@ export function FigureLab() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  if (kind === 'horse') return <HorseLab onBack={() => setKind('human')} />;
   return (
     <div className="figure-lab">
       <div className="fl-side">
         <div className="fl-head"><h2>Laboratoř postav</h2><button className="ghost" onClick={() => store.set({ labOpen: false })} title="Zpět do menu">✕</button></div>
-        <label>Postava<select value={kind} onChange={(e) => setKind(e.target.value)}><option value="human">Člověk</option>{LAB_ANIMALS.map(([id, l]) => <option key={id} value={id}>{l}</option>)}</select></label>
+        <label>Postava<select value={kind} onChange={(e) => setKind(e.target.value)}><option value="human">Člověk</option>{LAB_ANIMALS.map(([id, l]) => <option key={id} value={id}>{l}</option>)}<option value="horse">Kůň se saněmi</option></select></label>
         {kind === 'human' && <>
           <label>Oděv<select value={outfit} onChange={(e) => setOutfit(e.target.value)}>{OUTFITS.map((o, i) => <option key={o.id} value={o.id}>{i + 1}. {o.label}</option>)}</select></label>
           <label>Tělesný typ (seed) <input type="range" min={1} max={60} value={bodySeed} onChange={(e) => setBodySeed(+e.target.value)} /> <span className="muted">{bodySeed}</span></label>

@@ -29,6 +29,11 @@ export function refreshDemoLayers(user: ProjectFile, bundled: ProjectFile): bool
   if (bundled.cozy?.air?.fog !== undefined && user.cozy?.air && user.cozy.air.fog === undefined) { user.cozy.air.fog = bundled.cozy.air.fog; ch = true; } // prostorová mlha
   // zpěváci koled (nové postavy přibalené scény) – do kopie, jen pokud tam ještě nejsou
   for (const c of bundled.characters) if (c.routine === 'caroler' && !user.characters.some((x) => x.id === c.id)) { user.characters.push(structuredClone(c)); ch = true; }
+  // kůň se saněmi: spřežení a jeho posádka (kočí, cestující) – jen pokud kopie spřežení ještě nemá
+  if (bundled.horseSleigh && !user.horseSleigh) {
+    user.horseSleigh = structuredClone(bundled.horseSleigh); ch = true;
+    for (const c of bundled.characters) if ((c.routine === 'coachman' || c.routine === 'sleigh') && !user.characters.some((x) => x.id === c.id)) user.characters.push(structuredClone(c));
+  }
   // body světýlek u stejného obrázku stromu
   for (const a of user.assets) { const b = bundled.assets.find((x) => x.id === a.id); if (b?.sparkle?.length && !a.sparkle?.length) { a.sparkle = structuredClone(b.sparkle); ch = true; } }
   return ch;

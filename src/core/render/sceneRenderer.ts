@@ -54,6 +54,11 @@ import { episodeItems } from './episodeRender';
 import { pramPoints } from '../sim/pram';
 import { depthScaleAt, objectLocalToScene } from '../scene/geometry';
 import { hashNoise } from '../math/rng';
+import { teamRoute } from '../horse/route';
+import { teamPoses, teamSecondary } from '../horse/team';
+import { horsePose } from '../horse/rig';
+import { drawHorse, drawTeamTracks, HORSE_LOOKS } from './horseRender';
+import { drawSleigh, sleighPoints, SEATS } from './sleighRender';
 import { clamp, smoothstep } from '../math/vec';
 
 export interface ImageLike { width: number; height: number }
@@ -1165,6 +1170,26 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
         const { P, hd } = axisAt(ax, pl.s), c = toScreen(cam, P), ppm = depthScaleAt(sc.depth, c.y) / Q;
         const dId = sim.project.plow?.driverId, drv = dId ? sim.state.agents.find((x) => x.id === dId && !x.hidden) : undefined;
         items.push({ key: c.y + 0.6 * ppm, tie: 13000, draw: () => drawTractor(ctx, cam, P, hd, pl.dist, opts.time, ppm, drv ? () => drawAgent(ctx, project, sim, drv, 1, images) : undefined, project.plow!.bandW ?? 2.6) });
+      }
+    }
+    // kůň se saněmi: stopy ve sněhu (zem) a spřežení (saně s cestujícími, pak kůň – vrstvy podle strany ke kameře)
+    if (sim.state.horse && project.horseSleigh) {
+      const cfg = project.horseSleigh, st = sim.state.horse, r = teamRoute(sc, cfg);
+      if (cfg.tracks !== false && (st.prints.length || st.runners[0].length)) items.push({ key: -1e6, tie: 1, draw: () => drawTeamTracks(ctx, cam, st.prints, st.runners, opts.time, !!sc.snowfall?.enabled, r.kAt, r.ppmAt) });
+      if (st.phase !== 'EXITED') {
+        const ps = teamPoses(r, st), sec = teamSecondary(st, opts.time), hp = horsePose(ps.horse.P, ps.horse.hd, ps.horse.k, st.gait, opts.time, sec.headUp);
+        const l = { X: -Math.sin(ps.horse.hd), Z: Math.cos(ps.horse.hd) }, near: 1 | -1 = -(ps.horse.P.X * l.X + ps.horse.P.Z * l.Z) > 0 ? 1 : -1;
+        const ppm = r.ppmAt(ps.horse.P), sp = sleighPoints(cam, ps.sleigh);
+        const ids = [cfg.coachmanId, ...(cfg.passengers === 'family' ? (cfg.passengerIds ?? []).slice(0, 2) : [])];
+        const riders = ids.map((id, i) => ({ id, seat: i === 0 ? SEATS.coachman : SEATS.passengers[i - 1] })).filter((x) => x.id).map((x) => ({ a: sim.state.agents.find((g) => g.id === x.id && !g.hidden), seat: x.seat })).filter((x) => x.a);
+        const coach = riders.find((x) => x.a!.id === cfg.coachmanId)?.a;
+        const keyP = toScreen(cam, { X: ps.horse.P.X + l.X * near * 0.75 * ps.horse.k, Z: ps.horse.P.Z + l.Z * near * 0.75 * ps.horse.k });
+        items.push({ key: keyP.y, tie: 13100, draw: () => {
+          let hands: { x: number; y: number }[] | null = null;
+          if (coach) { const oc = sim.characterOf(coach.id), om = oc ? sim.manifests[oc.assetId] : undefined; if (oc && om) { const cv = characterVisual(coach, om, oc, sc); hands = [localToScene(cv, cv.pose.arms[0].end), localToScene(cv, cv.pose.arms[1].end)]; } }
+          drawSleigh(ctx, cam, ps.sleigh, { style: cfg.sleighStyle ?? 'wine', decorations: cfg.decorations !== false, gifts: cfg.passengers === 'gifts', t: opts.time, ppm: r.ppmAt(ps.sleigh.P), near, riders: riders.map((x) => ({ seat: x.seat, draw: () => drawAgent(ctx, project, sim, x.a!, 1, images) })), blanket: cfg.passengers === 'family', dusk: 0.5 });
+          drawHorse(ctx, cam, hp, { t: opts.time, ppm, look: HORSE_LOOKS[cfg.horseAppearance ?? 'bay'], near, decorations: cfg.decorations !== false, ears: sec.ears, blink: sec.blink, swish: sec.swish, pivot: sp.pivot, single: sp.single, hands, breath: Math.max(0, 1 - (opts.time - st.breathAt) / 0.6) });
+        } });
       }
     }
     // bobování na svahu: boby (3D model ve výšce terénu, sklon svahu) + šňůra od ruky dítěte při tahání

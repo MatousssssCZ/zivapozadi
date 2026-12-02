@@ -6662,6 +6662,181 @@
         "voice": 4,
         "outfit": "c_vic_k_red"
       }
+    },
+    {
+      "id": "ch_koci",
+      "name": "Kočí Vojtěch",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "pl",
+      "baseScale": 1,
+      "walkSpeed": 58.7,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": false,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 810007,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_coat_cg",
+          "hat": "hat_rib_cg",
+          "scarf": "scarf_long_cg",
+          "trousers": "trousers_slim_cg",
+          "boots": "boots_cg",
+          "gloves": "gloves_puffer_cg",
+          "head": "head_01_cg"
+        },
+        "colors": {
+          "jacket": "kremova",
+          "hat": "vinova",
+          "scarf": "tmave-seda",
+          "gloves": "tmave-seda",
+          "trousers": "hneda",
+          "boots": "tmave-seda"
+        },
+        "proportions": {
+          "height": 0.994,
+          "build": 1
+        },
+        "motion": {
+          "strideScale": 1.068,
+          "armSwing": 0.854,
+          "bob": 1.088,
+          "sway": 0.847,
+          "idleTempo": 1.094,
+          "lean": 2.184,
+          "speed": 0.979,
+          "phase": 0.066,
+          "armLag": -0.744,
+          "armLR": 1.099
+        },
+        "locks": []
+      },
+      "routine": "coachman",
+      "activities": {}
+    },
+    {
+      "id": "ch_sane_1",
+      "name": "Cestující na saních",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "pl",
+      "baseScale": 1,
+      "walkSpeed": 58.7,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": false,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 810143,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_coat_cg",
+          "hat": "hat_rib_cg",
+          "scarf": "scarf_long_cg",
+          "trousers": "trousers_slim_cg",
+          "boots": "boots_cg",
+          "gloves": "gloves_puffer_cg",
+          "head": "head_01_cg"
+        },
+        "colors": {
+          "jacket": "kremova",
+          "hat": "vinova",
+          "scarf": "tmave-seda",
+          "gloves": "tmave-seda",
+          "trousers": "hneda",
+          "boots": "tmave-seda"
+        },
+        "proportions": {
+          "height": 0.994,
+          "build": 1
+        },
+        "motion": {
+          "strideScale": 1.068,
+          "armSwing": 0.854,
+          "bob": 1.088,
+          "sway": 0.847,
+          "idleTempo": 1.094,
+          "lean": 2.184,
+          "speed": 0.979,
+          "phase": 0.066,
+          "armLag": -0.744,
+          "armLR": 1.099
+        },
+        "locks": []
+      },
+      "routine": "sleigh",
+      "activities": {}
+    },
+    {
+      "id": "ch_sane_2",
+      "name": "Dítě na saních",
+      "assetId": "builtin_postava_dite",
+      "startNodeId": "pl",
+      "baseScale": 1,
+      "walkSpeed": 51.2,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": false,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-dite-v1",
+        "seed": 810287,
+        "bodyTemplate": "child-cg",
+        "variants": {
+          "jacket": "jacket_coat_child",
+          "hat": "hat_beanie_child",
+          "scarf": "scarf_long_child",
+          "trousers": "trousers_child",
+          "boots": "boots_child",
+          "gloves": "gloves_child",
+          "head": "head_child"
+        },
+        "colors": {
+          "jacket": "hneda",
+          "hat": "okrova",
+          "scarf": "olivova",
+          "gloves": "okrova",
+          "trousers": "olivova",
+          "boots": "hneda"
+        },
+        "proportions": {
+          "height": 1.009,
+          "build": 0.989
+        },
+        "motion": {
+          "strideScale": 0.951,
+          "armSwing": 1.249,
+          "bob": 0.939,
+          "sway": 1.11,
+          "idleTempo": 0.985,
+          "lean": 1.217,
+          "speed": 1.091,
+          "phase": 0.493,
+          "armLag": 1.196,
+          "armLR": 0.971
+        },
+        "locks": []
+      },
+      "routine": "sleigh",
+      "activities": {},
+      "companionSide": -1
     }
   ],
   "schedule": [],
@@ -8451,5 +8626,60 @@
       }
     ],
     "groundY": 727
+  },
+  "horseSleigh": {
+    "path": [
+      {
+        "x": -520,
+        "y": 764
+      },
+      {
+        "x": 400,
+        "y": 765
+      },
+      {
+        "x": 1000,
+        "y": 763
+      },
+      {
+        "x": 1600,
+        "y": 766
+      },
+      {
+        "x": 2460,
+        "y": 774
+      }
+    ],
+    "enabled": true,
+    "firstDelay": [
+      10,
+      18
+    ],
+    "interval": [
+      180,
+      360
+    ],
+    "maxConcurrent": 1,
+    "speed": 0.8,
+    "direction": "alternate",
+    "horseAppearance": "chestnut",
+    "sleighStyle": "green",
+    "passengers": "family",
+    "decorations": true,
+    "pauseAtStop": false,
+    "stopX": 0.5,
+    "stopFor": [
+      6,
+      10
+    ],
+    "breath": true,
+    "tracks": true,
+    "snowParticles": true,
+    "soundEnabled": false,
+    "coachmanId": "ch_koci",
+    "passengerIds": [
+      "ch_sane_1",
+      "ch_sane_2"
+    ]
   }
 }

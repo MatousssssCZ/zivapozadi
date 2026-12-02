@@ -10,6 +10,7 @@ import path from 'node:path';
 import { PASTEL_BIRDS } from './birdMarkers';
 import { cozyFor } from './cozyMarkers';
 import { addPastelCarolers } from './carolers';
+import { addHorseSleigh } from './horseSleigh';
 import { promises as fs } from 'node:fs';
 import { createEmptyProject } from '../src/core/model/defaults';
 import type { ProjectFile, SceneObject, NavNode, NavEdge, CharacterInstance, AssetEntry, InteractionPoint } from '../src/core/model/types';
@@ -268,6 +269,7 @@ export async function generatePastel(dir: string): Promise<ProjectFile> {
   p.birds = structuredClone(PASTEL_BIRDS);
   p.cozy = cozyFor('pastel');
   addPastelCarolers(p); // zpěváci koled u plotu vpravo od stromu
+  addHorseSleigh(p, 'pastel'); // kůň se saněmi podél promenády
   return p;
 }
 

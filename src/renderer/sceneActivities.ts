@@ -11,7 +11,7 @@ import { roundCorners } from '../core/math/smooth';
 import { PLOW_ROUND } from '../core/sim/plow';
 import { SKI_ROUND } from '../core/sim/ep/ski';
 
-export type ActivityKind = 'carol' | 'cozy' | 'birds' | 'crowd' | 'zone' | 'episode' | 'hill' | 'plow' | 'traffic' | 'truck' | 'tow' | 'clearing' | 'sled' | 'pram' | 'rink' | 'tram' | 'bakery';
+export type ActivityKind = 'carol' | 'cozy' | 'birds' | 'crowd' | 'zone' | 'episode' | 'hill' | 'plow' | 'horse' | 'traffic' | 'truck' | 'tow' | 'clearing' | 'sled' | 'pram' | 'rink' | 'tram' | 'bakery';
 /** část zóny působení: plocha (closed) nebo trasa, případně body */
 export interface ZoneShape { pts: Vec2[]; closed: boolean; label?: string; dots?: boolean }
 export interface SceneActivity {
@@ -60,6 +60,7 @@ export function sceneActivities(p: ProjectFile): SceneActivity[] {
     if (h.entry) zones.push({ pts: h.entry, closed: false, label: 'příchod' });
     out.push({ id: 'hill', kind: 'hill', icon: '🛷', name: 'Bobování na svahu', desc: 'Děti jezdí na bobech každé po své dráze, vracejí se pěšky nebo během, nahoru po schodech; čekají ve frontě. Rychlejší předbíhají, děti přicházejí a odcházejí, rodiče přihlížejí.', zones, color: '#7fd1ff' });
   }
+  if (p.horseSleigh) out.push({ id: 'horse', kind: 'horse', icon: '🐴', name: 'Kůň se saněmi', desc: 'Občas projede krokem spřežení s vánočními saněmi; kočí drží opratě, cestující se rozhlížejí. Ve sněhu zůstávají otisky kopyt a stopy ližin.', zones: [{ pts: roundCorners(p.horseSleigh.path, PLOW_ROUND), closed: false, label: 'trasa' }], color: '#e0b060', paths: ['horse'] });
   if (p.plow) out.push({ id: 'plow', kind: 'plow', icon: '🚜', name: 'Traktor s radlicí', desc: 'Občas projede po silnici; radlice odhrne pás sněhu k bližší krajnici, za ním zůstane val. Řídí ho traktorista v pracovním mundúru.', zones: [{ pts: roundCorners(p.plow.path, PLOW_ROUND), closed: false, label: 'trasa' }], color: '#ff962a', paths: ['plow'] });
   if (p.street) {
     const s = p.street, lanes: ZoneShape[] = s.lanes.map((l, i) => ({ pts: [{ x: 0, y: l.y }, { x: W, y: l.y }], closed: false, label: `pruh ${i + 1} ${l.dir > 0 ? '→' : '←'}` }));
