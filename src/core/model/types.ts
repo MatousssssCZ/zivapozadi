@@ -223,7 +223,9 @@ export interface CharacterInstance {
    * Chování: `wander` = volná procházka po trasách (původní), `visitor` = návštěvník: přijde vstupem,
    * scénou buď jen projde, nebo si dojde na kávu, nebo se potká s přítelem a jdou na kávu spolu; pak odejde.
    */
-  routine?: 'wander' | 'visitor' | 'sled' | 'shovel' | 'baker' | 'rider' | 'pram' | 'actor' | 'hill' | 'plow' | 'driver';
+  routine?: 'wander' | 'visitor' | 'sled' | 'shovel' | 'baker' | 'rider' | 'pram' | 'actor' | 'hill' | 'plow' | 'driver' | 'caroler';
+  /** Zpěvák koled (routine „caroler“): místo, kde stojí (obraz), role (zpěvník, lucerna na tyči, zvonek), směr pohledu (rad v obraze), pohlaví (oblečení), hlas (fáze dýchání a pohybů). */
+  carol?: { x: number; y: number; role: 'book' | 'lantern' | 'bell'; dir: number; sex?: 'm' | 'f'; voice?: number; /** konkrétní dobový oděv (CAROL_OUTFITS) */ outfit?: string };
   /** Postava venčí psa (Z01). */
   pet?: 'dog';
   /** Rasa psa (díly `animal_<rasa>_*`, např. `dog_collie`); chybí = původní pes. */

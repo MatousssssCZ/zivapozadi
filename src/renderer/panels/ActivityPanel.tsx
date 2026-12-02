@@ -4,7 +4,7 @@
  * její zóna působení (plochy, trasy, body). Upravitelné trasy se otevřou tlačítkem „Upravit trasu“.
  */
 import { store, useEditor, useSimTick } from '../store';
-import { Row, NumField, Section, Check } from './fields';
+import { Row, NumField, Section, Check, Select } from './fields';
 import type { ProjectFile } from '../../core/model/types';
 import { sceneActivities, type SceneActivity } from '../sceneActivities';
 import { editPaths, pathPts } from '../editPaths';
@@ -89,6 +89,16 @@ export function ActivityProps({ p, id }: { p: ProjectFile; id: string }) {
     }
     case 'birds': body = <BirdsProps p={p} />; break;
     case 'cozy': body = <CozyProps p={p} />; break;
+    case 'carol': body = (
+      <Section title="Zpěváci">
+        <div className="muted small">Polohu zpěváka posunete výběrem postavy na plátně; role, oblečení a směr pohledu jsou v jejích vlastnostech (pole „carol“). Zpěváky lze odebrat smazáním postav.</div>
+        {p.characters.filter((c) => c.routine === 'caroler' && c.carol).map((c) => (
+          <Row key={c.id} label={c.name}>
+            <Select value={c.carol!.role} options={[{ value: 'book', label: 'zpěvník' }, { value: 'lantern', label: 'lucerna na tyči' }, { value: 'bell', label: 'zvonek' }]} onChange={(v) => upd('Role zpěváka', (d) => { const x = d.characters.find((q) => q.id === c.id)!; x.carol = { ...x.carol!, role: v as 'book' | 'lantern' | 'bell' }; })} />
+          </Row>
+        ))}
+      </Section>
+    ); break;
     case 'zone': body = <ZoneProps id={String(a.ref)} p={p} />; break;
     case 'hill': body = <HillProps p={p} />; break;
     case 'plow': body = <PlowProps p={p} />; break;

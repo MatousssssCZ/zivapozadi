@@ -5,6 +5,7 @@ import { buildNavGraph, findPath, nearestAccessibleNode, type NavGraph } from '.
 import { interactionPointWorld } from '../scene/geometry';
 import { seedRng, rand, randRange, pickWeighted, hashString, hashNoise } from '../math/rng';
 import { paceOf, duskAt } from '../cozy/cozy';
+import { carolPhase, carolHands } from './carol';
 import { canonicalJson, fingerprint } from '../model/hash';
 import { ALL_DIRECTIONS, resolveDirection, resolveClip, type CharacterManifest } from '../anim/manifest';
 import { initialAnimState, playAction, stepAnimator, stopAction } from '../anim/animator';
@@ -269,6 +270,7 @@ export class Simulation {
     if (c.routine === 'hill') a.onHill = true; // bobování: řídí hillSled.ts
     if (c.routine === 'plow') { a.vehicle = true; a.hidden = true; a.status = 'Čeká v garáži'; } // řidič traktoru
     if (c.routine === 'driver') { a.hidden = true; a.status = 'Doma (přijde k autu)'; } // majitel auta
+    if (c.routine === 'caroler' && c.carol) { a.pos = { x: c.carol.x, y: c.carol.y }; a.facing = c.carol.dir; a.anim.dir = directionFromAngle(c.carol.dir, 'S'); a.status = 'Zpívá koledy'; } // zpěvák koled: stojí na svém místě
     if (c.routine === 'sled' || c.routine === 'shovel' || c.routine === 'rider' || c.routine === 'pram' || c.routine === 'actor') a.hidden = true; // přijdou později zpoza okraje (nikdy nestojí u vstupu v prvním snímku)
     if (c.gaitProfile) { a.anim.elder = elderState(c.gaitProfile, c.caneSide ?? 'R', hashString(c.id)); a.pace = 1; }
     a.lane = (rand(a.rng) < 0.5 ? -1 : 1) * randRange(a.rng, 3, 7);
@@ -938,6 +940,22 @@ export class Simulation {
    * nastavení) na 2,5–6 s zastaví – podívá se do rozsvíceného okna, na strom nebo k nebi na padající
    * sníh – a pak pokračuje po své trase. Jen ve vnitřní části obrazu, sám (bez dítěte, psa, přítele).
    */
+  /**
+   * Zpěvák koled: stojí na místě (natočený podle zadání, ve směru na zemi), ruce drží zpěvník /
+   * lucernu / zvonek, při zpěvu se hlava jemně pohupuje v rytmu; v pauze mezi písněmi se rozhlédne.
+   */
+  private stepCaroler(a: AgentState, k: NonNullable<CharacterInstance['carol']>, t: number) {
+    const ph = carolPhase(t, k.voice ?? 0, this.project.seed);
+    a.route = null; a.speed = 0; a.vel = { X: 0, Z: 0 }; a.facing = k.dir; a.groundHeading = worldAngleOfScreen(this.cam(), a.pos, k.dir);
+    const want = directionFromAngle(k.dir, a.anim.dir); if (a.anim.walkBlend < 0.3) a.anim.dir = want;
+    const tg = carolHands(k.role, ph), w = Math.min(1, (a.anim.hands?.w ?? 0) + SIM_DT * 2);
+    a.anim.hands = { t: tg, w };
+    const fx = Math.cos(k.dir), sc = depthScaleAt(this.project.scene.depth, a.pos.y);
+    // pohled: při zpěvu do zpěvníku / mírně před sebe s pohupováním, v pauze se rozhlédne
+    const lookX = ph.singing ? a.pos.x + fx * 120 * sc + ph.sway * 18 * sc : a.pos.x + Math.sin(t * 0.4 + (k.voice ?? 0) * 2) * 260 * sc;
+    a.look = { x: lookX, y: a.pos.y - (ph.singing && k.role === 'book' ? 60 : 130) * sc };
+    a.status = ph.singing ? (k.role === 'lantern' ? 'Zpívá koledy a drží lucernu' : k.role === 'bell' ? 'Zpívá a zvoní zvonkem' : 'Zpívá koledy ze zpěvníku') : 'Mezi písněmi (otáčí list)';
+  }
   private maybePause(a: AgentState, v: NonNullable<AgentState['visit']>, t: number): boolean {
     if (v.pauseUntil !== undefined) {
       if (t < v.pauseUntil) { this.stepCare(a, v, t); return true; }
@@ -957,7 +975,11 @@ export class Simulation {
     const dog = this.state.animals?.find((x) => x.ownerId === a.id && !x.hidden);
     // cizí sedící pes do 2,2 m: zastaví se u něj (a možná ho pohladí) – jednou za průchod
     const sitDog = !dog && !kid && !this.isChild(a) ? this.state.animals?.find((x) => x.species === 'dog' && !x.hidden && x.mode === 'sit' && x.ownerId !== a.id && (() => { const D = toWorld(cam, x.pos); return Math.hypot(D.X - P.X, D.Z - P.Z) < 2.2; })()) : undefined;
-    const want = sitDog ? hashNoise(this.project.seed, 17050 + Math.floor(t), h) < 0.6 : hashNoise(this.project.seed, 17000 + Math.floor(t * 2), h) < (pc.pauses ?? 0.4) / 40 * (kid || dog ? 1.4 : 1);
+    // zpěváci koled do ~7 m: zastaví se a poslouchají častěji (zhruba každý druhý průchod)
+    const carolers = this.state.agents.filter((x) => !x.hidden && this.chars.get(x.id)?.carol);
+    const nearCarol = carolers.find((x) => { const Q2 = toWorld(cam, x.pos); return Math.hypot(Q2.X - P.X, Q2.Z - P.Z) < 7; });
+    const listen = !!nearCarol && !dog && carolPhase(t, 0, this.project.seed).singing;
+    const want = sitDog ? hashNoise(this.project.seed, 17050 + Math.floor(t), h) < 0.6 : hashNoise(this.project.seed, 17000 + Math.floor(t * 2), h) < (listen ? 0.08 : (pc.pauses ?? 0.4) / 40 * (kid || dog ? 1.4 : 1));
     if (!want) return false;
     // tichý režisér: zastavení se nekupí – nejvýš `maxPauses` naráz a mezi začátky aspoň `gap` s,
     // aby scéna dýchala (setkání u cizího psa je výjimka – je to reakce, ne plánovaná chvilka)
@@ -969,6 +991,12 @@ export class Simulation {
     const r = hashNoise(this.project.seed, 17100 + Math.floor(t), h), u = hashNoise(this.project.seed, 17200 + Math.floor(t), h);
     v.pauseUntil = t + (sitDog ? 7 + 2 * u : dog ? 7 + 4 * u : kid ? 7 + 2 * u : 2.5 + 3.5 * u);
     if (sitDog) { v.petDog = sitDog.id; a.look = { ...sitDog.pos }; a.status = 'Zastavil se u psa'; return true; }
+    if (listen && nearCarol) {
+      const cx = carolers.reduce((q, x) => q + x.pos.x, 0) / carolers.length, cy = carolers.reduce((q, x) => q + x.pos.y, 0) / carolers.length;
+      v.pauseUntil = t + 8 + 8 * u; a.look = { x: cx, y: cy - 120 * depthScaleAt(this.project.scene.depth, cy) }; a.status = 'Poslouchá koledníky';
+      if (kid) a.status = 'Poslouchá koledníky s dítětem';
+      return true;
+    }
     if (kid && !(a.anim.hands && a.anim.hands.w > 0.05)) { v.care = kid.id; v.careT0 = t + 0.9; a.status = 'Zastavil se, upravuje dítěti šálu'; return true; }
     if (dog) { a.look = { ...dog.pos }; a.status = 'Zastavil se se psem'; return true; }
     // kam se dívá: rozsvícené okno nad ním, strom, nebo nahoru do sněžení
@@ -1605,6 +1633,7 @@ export class Simulation {
     for (const c of [...world.convs]) if (!this.conversationValid(c.members)) endConversationOf(world, c.members.find((m) => !m.startsWith('v:'))!, env);
     stepConversations(world, env);
     for (const a of this.state.agents) {
+      if (this.chars.get(a.id)?.carol) continue; // zpěváci koled: ruce drží zpěvník / lucernu – bez sociálních gest
       const s = ensureSocial(a, this.project.seed);
       // fronta: jak dlouho postava stojí bez posunu
       if (a.activity?.phase === 'queue' && a.speed < 0.5) s.stillSince ??= t; else s.stillSince = undefined;
@@ -1761,7 +1790,7 @@ export class Simulation {
       else if (a.route) { const ri = this.routeIntent(a, P, vmax); pref = ri.pref; mv.waitingNarrow = ri.waitingNarrow; }
       else fixed = true;
       // zdvořilé uhnutí (zácpa): krátký úkrok stranou, druhý projde
-      if ((a.yieldT ?? 0) > 0 && a.yieldDir && (!fixed || !a.activity)) { fixed = false; pref = { X: a.yieldDir.X * Math.min(vmax, 0.55), Z: a.yieldDir.Z * Math.min(vmax, 0.55) }; a.yieldT = Math.max(0, (a.yieldT ?? 0) - dt); }
+      if ((a.yieldT ?? 0) > 0 && a.yieldDir && (!fixed || !a.activity) && !this.chars.get(a.id)?.carol) { fixed = false; pref = { X: a.yieldDir.X * Math.min(vmax, 0.55), Z: a.yieldDir.Z * Math.min(vmax, 0.55) }; a.yieldT = Math.max(0, (a.yieldT ?? 0) - dt); }
       const partner = a.follow?.leaderId ?? this.state.agents.find((x) => x.follow?.leaderId === a.id)?.id ?? null;
       const hd = a.groundHeading;
       items.push({ id: a.id, p: P, v: a.vel ?? { X: 0, Z: 0 }, pref, vmax, fixed, r: R_BODY, rc: comfortRadius(a.id) + (a.carry && (a.carry.k === 'tree' || a.carry.k === 'sled') ? 0.3 : 0), partnerOf: partner, choice: a.crowdChoice ?? null, blocked: a.blockedT ?? 0, head: hd === undefined ? null : { X: Math.cos(hd), Z: Math.sin(hd) } });
@@ -1996,6 +2025,7 @@ export class Simulation {
     this.latchFootAnchors(a, c, m, heelsNow);
     if (a.carry) this.stepCarry(a, t);
     if (a.onHill || a.vehicle) return; // svah / vozidlo: poloha, sed a stav řídí jejich modul
+    if (c.routine === 'caroler' && c.carol) { this.stepCaroler(a, c.carol, t); return; }
     if (mv.waitingNarrow) a.status = 'Čeká před úzkým průchodem';
     // 3) rozhodování + účast v činnosti
     if (a.follow) { const l = this.state.agents.find((x) => x.id === a.follow!.leaderId); a.status = l ? (a.hidden ? 'Mimo scénu' : `Jde s postavou ${l.name}`) : 'Stojí'; return; }

@@ -9,6 +9,8 @@ import { drawFacade } from './facade';
 import { SPECIES } from '../sim/animals';
 import { ballAt } from '../activities/snowballFight';
 import { particleAt, snowDensityFactor, windIntegral } from '../sim/environment';
+import { drawCarolProp, drawCarolNotes } from './carolProps';
+import { carolPhase } from '../sim/carol';
 import { airOn, drawHaze, drawCrumbs, fogItems, drawBreath, drawNearFlakes, flakeGlow, type LightPt } from './atmosphere';
 import { drawWindowCats, drawCozyWindows, drawCozyGround, drawDusk, drawDuskWindows, drawTreeLights } from './cozyRender';
 import { drawGroundIntegration, drawObjectIntegration, gradedImage, characterLightAt, lightPoints } from './integration';
@@ -41,7 +43,7 @@ import { FOOTPRINT_LIFE, FOOTPRINT_FADE } from '../sim/types';
 import { getCanvasFactory, drawRig, type AccPart } from './rigRenderer';
 import { drawVectorFigure } from '../vector/figure';
 import { drawBladeVec, drawSnowLipVec, drawRigSlot } from './rigRenderer';
-import { drawHat, drawPompom, drawScarf, drawMitten, hatTop, scarfKnots, stepAccessoryPhysics, TAIL_SEGS } from './accessories';
+import { drawHat, drawPompom, drawScarf, drawCape, drawMitten, hatTop, scarfKnots, stepAccessoryPhysics, TAIL_SEGS } from './accessories';
 import { windFactor } from '../sim/environment';
 import { SIM_DT } from '../sim/types';
 import { drawVectorSled, sledRingScreen, drawRope } from './sledVector';
@@ -410,18 +412,22 @@ function drawAgent(ctx: Ctx, project: ProjectFile, sim: Simulation, a: AgentStat
     const rect = { x: cv.x - W / 2, y: cv.y - H, w: W, h: H + 6 * cv.scale };
     const soft = U?.soft && far > 0.3 ? 0.18 + 0.4 * (far - 0.3) : 0;
     if (drawLitROI(ctx, rect, (c) => { if (soft) c.filter = `blur(${soft.toFixed(2)}px)`; drawAgentBody(c, project, sim, a, cv, m, images); if (soft) c.filter = 'none'; },
-      (c) => { if (lit.g > 0.006) warmOverlay(c, rect, lit.g, lit.color, lit.dx, 0.55); if (amb) gradeOverlay(c, rect, amb, far, gk); })) { agentBreath(ctx, project, a, cv); return; }
+      (c) => { if (lit.g > 0.006) warmOverlay(c, rect, lit.g, lit.color, lit.dx, 0.55); if (amb) gradeOverlay(c, rect, amb, far, gk); })) { agentBreath(ctx, project, a, cv, sim.characterOf(a.id)?.carol); return; }
   }
   drawAgentBody(ctx, project, sim, a, cv, m, images);
-  agentBreath(ctx, project, a, cv);
+  agentBreath(ctx, project, a, cv, sim.characterOf(a.id)?.carol);
   void cupScaleFallback;
 }
 const BREATH_DIR: Record<string, number> = { E: 1, W: -1, SE: 0.5, SW: -0.5, NE: 0.6, NW: -0.6, N: 0, S: 0 };
 /** pára z dechu (útulnost – vzduch); mluvící a smějící se postavy mají vlastní obláčky ze simulace */
-function agentBreath(ctx: Ctx, project: ProjectFile, a: AgentState, cv: ReturnType<typeof characterVisual>) {
-  if (!airOn(project, 'breath') || a.vehicle || a.boardAt || a.anim.speaking || a.anim.gestures?.some((g) => g.fam === 'laugh') || !litCtx) return;
+function agentBreath(ctx: Ctx, project: ProjectFile, a: AgentState, cv: ReturnType<typeof characterVisual>, carol?: { role: string; voice?: number }) {
+  if (!litCtx) return;
   const mouth = localToScene(cv, { x: cv.pose.head.x + 4.5, y: cv.pose.head.y + 3 });
-  drawBreath(ctx, project, a.id, mouth, cv.scale, BREATH_DIR[a.anim.dir as string] ?? 0, Math.cos(a.facing) * (a.speed ?? 0), litCtx.t);
+  const singing = !!carol && carolPhase(litCtx.t, carol.voice ?? 0, project.seed).singing;
+  // zpěváci koled: notičky nad zpívajícími (jen u části hlasů – řídce)
+  if (singing && carol && (carol.voice ?? 0) % 2 === 0) drawCarolNotes(ctx, mouth, cv.scale, litCtx.t, (carol.voice ?? 0) * 31 + project.seed % 1000);
+  if (!airOn(project, 'breath') || a.vehicle || a.boardAt || a.anim.speaking || a.anim.gestures?.some((g) => g.fam === 'laugh')) return;
+  drawBreath(ctx, project, a.id, mouth, cv.scale, BREATH_DIR[a.anim.dir as string] ?? 0, Math.cos(a.facing) * (a.speed ?? 0), litCtx.t, singing);
 }
 function drawAgentBody(ctx: Ctx, project: ProjectFile, sim: Simulation, a: AgentState, cv: ReturnType<typeof characterVisual>, m: Simulation['manifests'][string], images: AssetImages) {
   const c = sim.characterOf(a.id)!;
@@ -442,6 +448,10 @@ function drawAgentBody(ctx: Ctx, project: ProjectFile, sim: Simulation, a: Agent
     const cs = a.carry && (a.anim.hands?.src === 'carry' || a.carry.k === 'backpack' || a.carry.k === 'sled') && !held ? a.carry : null;
     const tNow = sim.state.step * SIM_DT, cupAt = (x: number, y: number, tilt: number) => drawCup(ctx, x, y, 1, 0, tilt);
     if (cs) drawCarry(ctx, cv.pose, cs, 'back', tNow, cupAt);
+    // zpěvák koled: rekvizita (zpěvník, lucerna na tyči, zvonek) – svit lucerny na zemi před postavou
+    const cph = c.carol ? carolPhase(tNow, c.carol.voice ?? 0, project.seed) : null;
+    const cst = c.carol && cph ? { role: c.carol.role, t: tNow, ph: (c.carol.voice ?? 0) * 1.7, turn: cph.turn, ring: cph.ring } : null;
+    if (cst) drawCarolProp(ctx, cv.pose, cst, 'back');
     const nearCane = cane && cane.hand === 1 ? () => drawCane(ctx, cane) : undefined;
     if (cv.vec) {
       // vektorová postava: stejná póza a doplňky; držené předměty a hůl v blízké ruce navrch
@@ -457,6 +467,7 @@ function drawAgentBody(ctx: Ctx, project: ProjectFile, sim: Simulation, a: Agent
     } else
     drawRig(ctx, cv.rig, images, m.rigLibraryDir ?? '', softFar(m.rigLibrary.bodyTemplates[0]?.farShade ?? 0.8), heldFn || nearCane ? () => { nearCane?.(); heldFn?.(); } : undefined, snowColor, accessoryDrawer(ctx, project, sim, a, cv));
     if (cs) drawCarry(ctx, cv.pose, cs, 'front', tNow, cupAt);
+    if (cst) drawCarolProp(ctx, cv.pose, cst, 'front');
     // telefon při pohledu zezadu: displej před hlavou je vidět přes rameno → kreslit navrch
     if (held && top) drawHeld(ctx, held, cv);
   } else if (m.backend === 'procedural-test-figure') {
@@ -496,7 +507,7 @@ function accessoryDrawer(ctx: Ctx, project: ProjectFile, sim: Simulation, a: Age
       drawHat(ctx, spec, geo, far);
       if (top && ph.pom) drawPompom(ctx, spec, toL(ph.pom.p), geo.headR * 0.4, far);
       else if (spec.hat === 'earflap') drawPompom(ctx, spec, hatTop(spec, geo), geo.headR * 0.3, far);
-    } else if (part === 'scarf') drawScarf(ctx, spec, geo, ph.tails.map((tl) => tl.p.map(toL)), far);
+    } else if (part === 'scarf') { drawCape(ctx, spec, geo, far); drawScarf(ctx, spec, geo, ph.tails.map((tl) => tl.p.map(toL)), far); }
     else if (spec.mittens) {
       const i = part === 'mitten0' ? 0 : 1, hd = geo.hands[i];
       if (hd && !(a.holdingKind === 'mitten' && i === 1)) drawMitten(ctx, spec, hd, i === 0 ? 0.82 : 1, geo.back ? -1 : 1);

@@ -92,6 +92,7 @@ Volby `--container mkv`, `--10bit`, `--encoder auto|cpu|gpu`, `--workers N` – 
 * [docs/FORMAT_ASSETU.md](docs/FORMAT_ASSETU.md) – formát projektu, assetů a manifestu postavy
 * [docs/PRIDANI_CINNOSTI.md](docs/PRIDANI_CINNOSTI.md) – jak přidat činnost (+ návrh definice sněhuláka)
 * [docs/EXPORT.md](docs/EXPORT.md) – export: MP4/MKV, kodéry (grafická karta), 10 bitů, souběžné kreslení částí
+* [docs/KOLEDNICI.md](docs/KOLEDNICI.md) – zpěváci koled (dobové oblečení, zpěvníky, lucerna, posluchači)
 * [docs/STAV.md](docs/STAV.md) – hotové funkce, známá omezení, výsledky ověření
 * [docs/POSTAVY.md](docs/POSTAVY.md) – generátor malovaných postav (díly, kostra, pravidla, jak přidat bundu/čepici/pohled)
 * [docs/ZADANI_GRAFIKY_POSTAV.md](docs/ZADANI_GRAFIKY_POSTAV.md) – zadání grafiky dílů postav (pro výtvarníka / ChatGPT)

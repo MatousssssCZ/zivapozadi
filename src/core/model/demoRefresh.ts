@@ -27,6 +27,8 @@ export function refreshDemoLayers(user: ProjectFile, bundled: ProjectFile): bool
   for (const u of user.objects) { const b = bundled.objects.find((o) => o.id === u.id); if (!u.interaction || !b?.interaction) continue; for (const q of u.interaction.points) { const bq = b.interaction.points.find((x) => x.id === q.id); if (bq?.seatH && q.seatH === undefined) { q.seatH = bq.seatH; ch = true; } } }
   if (bundled.cozy?.unity && user.cozy && !user.cozy.unity) { user.cozy.unity = structuredClone(bundled.cozy.unity); ch = true; } // vizuální jednota (etapa E)
   if (bundled.cozy?.air?.fog !== undefined && user.cozy?.air && user.cozy.air.fog === undefined) { user.cozy.air.fog = bundled.cozy.air.fog; ch = true; } // prostorová mlha
+  // zpěváci koled (nové postavy přibalené scény) – do kopie, jen pokud tam ještě nejsou
+  for (const c of bundled.characters) if (c.routine === 'caroler' && !user.characters.some((x) => x.id === c.id)) { user.characters.push(structuredClone(c)); ch = true; }
   // body světýlek u stejného obrázku stromu
   for (const a of user.assets) { const b = bundled.assets.find((x) => x.id === a.id); if (b?.sparkle?.length && !a.sparkle?.length) { a.sparkle = structuredClone(b.sparkle); ch = true; } }
   return ch;

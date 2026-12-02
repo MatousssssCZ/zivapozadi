@@ -45,8 +45,8 @@ export function drawHaze(ctx: Ctx, p: ProjectFile, t: number) {
  * `mouth` = poloha úst v obraze, `sc` = měřítko postavy, `dir` = −1 / +1 (směr pohledu v obraze),
  * `vx` = rychlost postavy v obraze (px/s, vodorovně).
  */
-export function drawBreath(ctx: Ctx, p: ProjectFile, id: string, mouth: { x: number; y: number }, sc: number, dir: number, vx: number, t: number) {
-  const h = idn(id), P = 3 + 2 * hashNoise(h % 100003, 16101), ph = hashNoise(h % 100003, 16102) * P, age = (t + ph) % P, life = 1.5;
+export function drawBreath(ctx: Ctx, p: ProjectFile, id: string, mouth: { x: number; y: number }, sc: number, dir: number, vx: number, t: number, singing = false) {
+  const h = idn(id), P = singing ? 1.5 + 0.7 * hashNoise(h % 100003, 16101) : 3 + 2 * hashNoise(h % 100003, 16101), ph = hashNoise(h % 100003, 16102) * P, age = (t + ph) % P, life = 1.5;
   if (age > life) return;
   const u = age / life, k = 1 - Math.exp(-age * 2.4), I = cozyIntensity(p.cozy) / 0.6;
   const wind = p.scene.snowfall.wind, drift = (windIntegral(p.seed, t, !!p.scene.environment?.gusts) - windIntegral(p.seed, t - age, !!p.scene.environment?.gusts)) * wind * 22 * sc;

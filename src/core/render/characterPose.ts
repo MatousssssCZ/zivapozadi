@@ -21,7 +21,7 @@ import { ELDER_PROFILES } from '../anim/elderGait';
 import { BLADE_H } from '../sim/rink';
 import type { MotionParams, SkeletonTemplate } from '../anim/skeleton';
 import { bodyOf, templateFor, type BodyProfile } from '../vector/body';
-import { outfitById, outfitFor, type Outfit } from '../vector/outfit';
+import { outfitById, outfitFor, carolOutfit, type Outfit } from '../vector/outfit';
 import { figureGeo } from '../vector/figure';
 import type { FootGeom } from '../anim/gaitKinematics';
 
@@ -49,10 +49,12 @@ export function headIdentity(app: CharacterAppearance | undefined): { sex: 'm' |
 }
 
 /** Vektorový plán postavy: tělesný profil, outfit (stabilní ze seedu) a kostra podle profilu. */
-export function vectorPlan(tpl: SkeletonTemplate & { id: string }, app: CharacterAppearance, routine?: string): { body: BodyProfile; outfit: Outfit; tpl: SkeletonTemplate } {
+export function vectorPlan(tpl: SkeletonTemplate & { id: string }, app: CharacterAppearance, routine?: string, carol?: { sex?: 'm' | 'f'; outfit?: string }): { body: BodyProfile; outfit: Outfit; tpl: SkeletonTemplate } {
   const child = /child/.test(tpl.id), hid = headIdentity(app);
   // s malovanou hlavou: věk a stavba podle hlavy (senior s šedivou hlavou nedostane mladý outfit)
   const age = child ? 'child' : paintedHeads && hid ? (hid.age === 'senior' ? 'senior' : 'adult') : app.seed % 7 === 0 ? 'senior' : 'adult';
+  // zpěvák koled: dobové oblečení podle zadaného pohlaví (stavba těla s ním souhlasí)
+  if (routine === 'caroler') { const of = carol?.outfit ? outfitById(carol.outfit) : undefined, sx = child ? undefined : (carol?.sex ?? of?.sex); const b = bodyOf(app.seed, child ? 'child' : of?.age === 'senior' ? 'senior' : 'adult', sx); return { body: b, outfit: of ?? carolOutfit(app.seed >> 3, child ? 'child' : 'adult', sx ?? b.sex), tpl: templateFor(tpl, b) }; }
   const body = bodyOf(app.seed, age, paintedHeads && hid?.sex ? hid.sex : undefined);
   // pracovní role (traktorista): pracovní mundúr místo náhodného oblečení
   if (routine === 'plow' && !child) { const w = outfitById('w_workwear'); if (w) return { body, outfit: w, tpl: templateFor(tpl, body) }; }
@@ -82,7 +84,7 @@ export function motionOf(agent: AgentState, m: MotionParams): MotionParams {
   return { ...m, lean: m.lean + p.leanDeg + e.dLean, armSwing: m.armSwing * p.armSwing, bob: m.bob * p.bob, sway: m.sway * 1.15 };
 }
 
-export interface CharacterLook { baseScale: number; appearance?: CharacterAppearance; routine?: string }
+export interface CharacterLook { baseScale: number; appearance?: CharacterAppearance; routine?: string; carol?: { sex?: 'm' | 'f'; outfit?: string } }
 
 /**
  * Jediný zdroj pravdy pro vizuální polohu postavy a jejích úchopových bodů
@@ -103,7 +105,7 @@ export function characterVisual(agent: AgentState, m: CharacterManifest, look: C
     const angel = agent.anim.sit?.kind === 'angel';
     const req = angel ? { view: 'front' as ViewId, mirror: false } : viewForDirection(agent.anim.dir);
     const rv = { ...resolveView(tpl, req.view) };
-    const vp = vectorFigures && look.routine !== 'baker' ? vectorPlan(scaledTemplate(tpl, app.proportions) as SkeletonTemplate & { id: string }, app, look.routine) : null;
+    const vp = vectorFigures && look.routine !== 'baker' ? vectorPlan(scaledTemplate(tpl, app.proportions) as SkeletonTemplate & { id: string }, app, look.routine, look.carol) : null;
     const stpl = vp ? vp.tpl : scaledTemplate(tpl, app.proportions);
     const paintedView = rv.use; // malované díly (pomocná sestava: úchopy, kotvy) jen v ¾ pohledech
     if (vp && !paintedHeads && vp.tpl.views[req.view]) { rv.use = req.view; rv.substituted = false; } // vektorová postava má všechny pohledy
@@ -188,7 +190,7 @@ export function gaitContextFor(m: CharacterManifest, look: CharacterLook): GaitC
   if (m.backend === 'skeleton' && lib && app) {
     const tpl = lib.bodyTemplates.find((t) => t.id === app.bodyTemplate) ?? lib.bodyTemplates[0];
     const st0 = scaledTemplate(tpl, app.proportions);
-    const st = vectorFigures && look.routine !== 'baker' ? vectorPlan(st0 as SkeletonTemplate & { id: string }, app, look.routine).tpl : st0;
+    const st = vectorFigures && look.routine !== 'baker' ? vectorPlan(st0 as SkeletonTemplate & { id: string }, app, look.routine, look.carol).tpl : st0;
     return { legLen: st.bones.thigh + st.bones.shin, strideScale: app.motion.strideScale, foot: footGeomOf(st) };
   }
   const L = TEST_FIGURE_TEMPLATE.bones.thigh + TEST_FIGURE_TEMPLATE.bones.shin;
@@ -202,6 +204,6 @@ export function localToScene(cv: CharacterVisual, p: Vec2): Vec2 {
 /** Doplňky (čepice, šála) z outfitu vektorové postavy – sladěné barvy, stabilní ze seedu. */
 function specOfOutfit(of: Outfit, seed: number): AccessorySpec {
   const c = of.colors;
-  return { hat: of.hat === 'fitted' ? 'beanie' : of.hat, hatColor: of.hat === 'fitted' ? c.support : c.accent, hatColor2: c.support, hatStripes: (seed & 3) === 1, slouch: of.hat === 'fitted' ? 0 : ((seed >> 4) % 5) * 0.05,
+  return { cape: of.cape, hat: of.hat === 'fitted' ? 'beanie' : of.hat, hatColor: of.hat === 'tophat' ? '#211e24' : of.hat === 'bonnet' ? c.support : of.hat === 'fitted' ? c.support : c.accent, hatColor2: of.hat === 'tophat' || of.hat === 'bonnet' ? c.accent : c.support, hatStripes: (seed & 3) === 1, slouch: of.hat === 'fitted' ? 0 : ((seed >> 4) % 5) * 0.05,
     scarf: of.scarf, scarfColor: of.scarf === 'tube' ? c.support : c.accent, scarfColor2: c.support, scarfStripes: (seed & 4) === 4, tailLen: 0.9 + ((seed >> 6) % 4) * 0.1, mittens: false, mittenColor: c.accent, mittenCuff: c.support };
 }

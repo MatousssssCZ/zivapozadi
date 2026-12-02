@@ -43,7 +43,8 @@ export interface Outfit {
   id: string; label: string; age: 'adult' | 'child' | 'senior';
   /** střih pro ženy / muže (chybí = unisex) – vybírá se podle pohlaví postavy */ sex?: 'm' | 'f';
   top: Top; bottom: Bottom; boots: Boots; hair: Hair; colors: OutfitColors;
-  hat: 'pompom' | 'beanie' | 'earflap' | 'fitted' | 'none'; scarf: 'long' | 'wrap' | 'tube' | 'none';
+  hat: 'pompom' | 'beanie' | 'earflap' | 'fitted' | 'tophat' | 'bonnet' | 'none'; scarf: 'long' | 'wrap' | 'tube' | 'none';
+  /** pelerína přes ramena (barva; lem kožešinou v barvě support) – dobové oblečení zpěváků koled */ cape?: string;
   hands: 'mittens' | 'gloves' | 'none'; bag?: 'shoulder' | 'backpack' | 'tote' | 'none';
   /** zvláštní oděv (pracovní) – nepřiděluje se náhodně chodcům */ special?: boolean;
 }
@@ -130,7 +131,27 @@ export function compatible(o: Outfit): Outfit {
   if (o.bag === 'backpack' && o.top.length > 0.45) r.bag = 'shoulder';
   return r;
 }
-export function outfitById(id: string): Outfit | undefined { return OUTFITS.find((o) => o.id === id); }
+export function outfitById(id: string): Outfit | undefined { return OUTFITS.find((o) => o.id === id) ?? CAROL_OUTFITS.find((o) => o.id === id); }
+
+/**
+ * Dobové oblečení zpěváků koled (pohlednicový vzhled): muži dlouhý kabát a cylindr s dlouhou šálou,
+ * ženy dlouhá sukeň, kabátek s pelerínou lemovanou kožešinou a čepec se stuhou, děti kabátek
+ * s pelerínou a pletenou čepicí. Nepřiděluje se kolemjdoucím.
+ */
+export const CAROL_OUTFITS: Outfit[] = [
+  { id: 'c_vic_m_green', special: true, sex: 'm', label: 'Koledník – kabát a cylindr (zelený)', age: 'adult', top: { ...coatLong('fitted', 'double'), length: 0.78, collar: 'lapel' }, bottom: T('straight'), boots: B('ankle', BOOTS.black, '#1d1d20'), hair: { style: 'short', color: '#3b2a22', beard: true }, colors: { main: '#2f4a3a', support: '#e9e0cc', accent: '#a8322e', bottom: '#2a2a30' }, hat: 'tophat', scarf: 'long', hands: 'gloves' },
+  { id: 'c_vic_m_navy', special: true, sex: 'm', label: 'Koledník – kabát a cylindr (modrý)', age: 'adult', top: { ...coatLong('fitted', 'buttons'), length: 0.75, collar: 'lapel' }, bottom: T('straight'), boots: B('ankle', BOOTS.black, '#1d1d20'), hair: { style: 'short', color: '#6b4a2e' }, colors: { main: '#2c3b5e', support: '#e2d6c2', accent: '#cf9a3a', bottom: '#2f3036' }, hat: 'tophat', scarf: 'long', hands: 'gloves' },
+  { id: 'c_vic_m_brown', special: true, sex: 'm', label: 'Koledník – kabát a cylindr (hnědý)', age: 'senior', top: { ...coatLong('straight', 'double'), length: 0.8, collar: 'lapel' }, bottom: T('straight'), boots: B('ankle', BOOTS.brown, '#2b211c'), hair: { style: 'short', color: '#cfcac4', beard: true }, colors: { main: '#5a3a2a', support: '#e9e0cc', accent: '#3d6639', bottom: '#2f2a28' }, hat: 'tophat', scarf: 'wrap', hands: 'gloves' },
+  { id: 'c_vic_f_wine', special: true, sex: 'f', label: 'Koledníce – pelerína a čepec (vínová)', age: 'adult', top: { ...coatLong('fitted', 'buttons'), length: 0.5, collar: 'stand' }, bottom: SK(0.95, '#3a2a30'), boots: B('ankle', BOOTS.black, '#1d1d20'), hair: { style: 'bun', color: '#6b4426' }, colors: { main: '#73283a', support: '#f1ebe0', accent: '#2f4a3a', bottom: '#5a2030' }, hat: 'bonnet', scarf: 'none', hands: 'gloves', cape: '#73283a' },
+  { id: 'c_vic_f_green', special: true, sex: 'f', label: 'Koledníce – pelerína a čepec (zelená)', age: 'adult', top: { ...coatLong('fitted', 'buttons'), length: 0.5, collar: 'stand' }, bottom: SK(0.95, '#2a3a30'), boots: B('ankle', BOOTS.brown, '#2b211c'), hair: { style: 'long', color: '#c08a4a' }, colors: { main: '#3d6639', support: '#f1ebe0', accent: '#a8322e', bottom: '#2f4a3a' }, hat: 'bonnet', scarf: 'none', hands: 'gloves', cape: '#2f5a3a' },
+  { id: 'c_vic_f_blue', special: true, sex: 'f', label: 'Koledníce – pelerína a čepec (modrá)', age: 'adult', top: { ...coatLong('fitted', 'buttons'), length: 0.5, collar: 'stand' }, bottom: SK(0.95, '#2a2e3e'), boots: B('ankle', BOOTS.black, '#1d1d20'), hair: { style: 'bob', color: '#2f2420' }, colors: { main: '#3a4a72', support: '#f1ebe0', accent: '#cf9a3a', bottom: '#2c3550' }, hat: 'bonnet', scarf: 'none', hands: 'gloves', cape: '#34446a' },
+  { id: 'c_vic_k_red', special: true, label: 'Dítě koledník – kabátek s pelerínou', age: 'child', top: { ...coatLong('aline', 'buttons'), length: 0.45, collar: 'stand' }, bottom: { kind: 'trousers', width: 'slim', tights: '#3a2a30' }, boots: B('tall', BOOTS.black, '#1d1d20'), hair: { style: 'curly', color: '#8a5a2e' }, colors: { main: '#a8322e', support: '#f1ebe0', accent: '#f1ebe0', bottom: '#2f2a2e' }, hat: 'pompom', scarf: 'long', hands: 'mittens', cape: '#8f2a28' },
+];
+/** dobové oblečení zpěváka podle věku a pohlaví (stabilní ze seedu) */
+export function carolOutfit(seed: number, age: Outfit['age'], sex?: 'm' | 'f'): Outfit {
+  const pool = CAROL_OUTFITS.filter((o) => (age === 'child' ? o.age === 'child' : o.age !== 'child' && (!sex || o.sex === sex)));
+  return pool[Math.abs(seed) % pool.length] ?? CAROL_OUTFITS[0];
+}
 /**
  * Stabilní outfit podle seedu a věku: ruční základ + řízená obměna (sladěná paleta, účes a barva vlasů,
  * pokrývka hlavy, doplněk) → stejný seed = stejný vzhled ve všech pohledech i po návratu do záběru.

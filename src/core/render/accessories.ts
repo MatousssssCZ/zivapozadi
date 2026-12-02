@@ -16,7 +16,8 @@ import type { CharacterAppearance } from '../anim/partLibrary';
 import { drawHat3D, hatTop3D, drawNeck3D } from './accessories3d';
 
 export interface AccessorySpec {
-  hat: 'pompom' | 'beanie' | 'earflap' | 'none'; hatColor: string; hatColor2: string; hatStripes: boolean; slouch: number;
+  hat: 'pompom' | 'beanie' | 'earflap' | 'tophat' | 'bonnet' | 'none'; hatColor: string; hatColor2: string; hatStripes: boolean; slouch: number;
+  /** pelerína přes ramena (barva) – lem v barvě scarfColor2 / support */ cape?: string;
   scarf: 'long' | 'wrap' | 'tube' | 'none'; scarfColor: string; scarfColor2: string; scarfStripes: boolean; tailLen: number;
   mittens: boolean; mittenColor: string; mittenCuff: string;
 }
@@ -163,7 +164,62 @@ type Ctx = CanvasRenderingContext2D;
 /** Pletená čepice – 3D model (accessories3d.ts): kopule, ohrnutý lem, žebra, pruhy, ušanky. */
 export function drawHat(ctx: Ctx, s: AccessorySpec, g: AccessoryGeo, far: number) {
   if (s.hat === 'none') return;
+  if (s.hat === 'tophat' || s.hat === 'bonnet') return drawPeriodHat(ctx, s, g, far);
   return drawHat3D(ctx, s, g, far);
+}
+
+/**
+ * Dobová pokrývka hlavy (zpěváci koled): cylindr (krempa, mírně rozšířená koruna, stuha, lesk)
+ * nebo čepec (rám kolem obličeje, nařasený okraj, stuha pod bradou s mašlí). V soustavě hlavy:
+ * osa „nahoru“ = headUp, poloměr hlavy R.
+ */
+function drawPeriodHat(ctx: Ctx, s: AccessorySpec, g: AccessoryGeo, far: number) {
+  const R = g.headR, ang = Math.atan2(g.headUp.y, g.headUp.x) + Math.PI / 2;
+  ctx.save(); ctx.translate(g.headC.x, g.headC.y); ctx.rotate(ang); ctx.lineJoin = 'round';
+  const out = 'rgba(30,24,28,0.6)', lw = Math.max(0.3, R * 0.05);
+  if (s.hat === 'tophat') {
+    const y0 = -R * 0.5, hC = R * 1.45, wB = R * 1.42, wT = R * 1.56;
+    // krempa (zadní polovina), koruna, stuha, krempa vpředu
+    ctx.fillStyle = shade(s.hatColor, 0.8 * far); ctx.beginPath(); ctx.ellipse(0, y0, R * 1.28, R * 0.24, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = shade(s.hatColor, far); ctx.beginPath(); ctx.moveTo(-wB / 2, y0); ctx.lineTo(-wT / 2, y0 - hC); ctx.lineTo(wT / 2, y0 - hC); ctx.lineTo(wB / 2, y0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = out; ctx.lineWidth = lw; ctx.stroke();
+    ctx.fillStyle = shade(s.hatColor, 1.25 * far); ctx.beginPath(); ctx.ellipse(0, y0 - hC, wT / 2, R * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = shade(s.hatColor2, 0.95 * far); ctx.beginPath(); ctx.moveTo(-wB / 2, y0 - R * 0.05); ctx.lineTo(-wB / 2 - R * 0.015, y0 - R * 0.32); ctx.lineTo(wB / 2 + R * 0.015, y0 - R * 0.32); ctx.lineTo(wB / 2, y0 - R * 0.05); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = R * 0.12; ctx.beginPath(); ctx.moveTo(-wB * 0.28, y0 - R * 0.4); ctx.lineTo(-wT * 0.3, y0 - hC + R * 0.15); ctx.stroke();
+    ctx.fillStyle = shade(s.hatColor, 0.9 * far); ctx.beginPath(); ctx.ellipse(0, y0, R * 1.28, R * 0.24, 0, 0, Math.PI); ctx.fill(); ctx.strokeStyle = out; ctx.lineWidth = lw; ctx.stroke();
+  } else {
+    // čepec: rám kolem obličeje (zezadu celý týl), nařasený okraj, stuha a mašle pod bradou
+    const back = g.back;
+    ctx.fillStyle = shade(s.hatColor, far);
+    ctx.beginPath();
+    if (back) ctx.ellipse(0, -R * 0.08, R * 1.18, R * 1.12, 0, Math.PI * 0.9, Math.PI * 2.1);
+    else { ctx.arc(0, -R * 0.1, R * 1.22, Math.PI * 0.86, Math.PI * 2.14); ctx.arc(0, R * 0.02, R * 0.92, Math.PI * 2.08, Math.PI * 0.92, true); }
+    ctx.closePath(); ctx.fill(); ctx.strokeStyle = out; ctx.lineWidth = lw; ctx.stroke();
+    if (!back) { // nařasený okraj kolem obličeje
+      ctx.fillStyle = shade(s.hatColor, 1.12 * far);
+      for (let i = 0; i <= 10; i++) { const a = Math.PI * 0.92 + (i / 10) * Math.PI * 1.16; ctx.beginPath(); ctx.arc(Math.cos(a) * R * 0.95, R * 0.02 + Math.sin(a) * R * 0.95, R * 0.12, 0, Math.PI * 2); ctx.fill(); }
+    }
+    ctx.strokeStyle = shade(s.hatColor2, 0.9 * far); ctx.lineWidth = R * 0.12; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-R * 1.02, R * 0.25); ctx.quadraticCurveTo(-R * 0.6, R * 1.05, 0, R * 1.08); ctx.quadraticCurveTo(R * 0.6, R * 1.05, R * 1.02, R * 0.25); ctx.stroke();
+    if (!back) { ctx.fillStyle = shade(s.hatColor2, far); for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sx * R * 0.22, R * 1.1, R * 0.22, R * 0.12, sx * 0.4, 0, Math.PI * 2); ctx.fill(); } ctx.beginPath(); ctx.moveTo(-R * 0.05, R * 1.12); ctx.lineTo(-R * 0.18, R * 1.55); ctx.lineTo(-R * 0.05, R * 1.5); ctx.moveTo(R * 0.05, R * 1.12); ctx.lineTo(R * 0.2, R * 1.52); ctx.lineTo(R * 0.06, R * 1.48); ctx.lineWidth = R * 0.08; ctx.stroke(); }
+  }
+  ctx.restore();
+}
+
+/** Pelerína přes ramena: od krku šikmo přes ramena, zaoblený lem s kožešinovým okrajem; čelem i zezadu. */
+export function drawCape(ctx: Ctx, s: AccessorySpec, g: AccessoryGeo, far: number) {
+  if (!s.cape) return;
+  const R = g.headR, ang = Math.atan2(g.torsoUp.y, g.torsoUp.x) + Math.PI / 2;
+  ctx.save(); ctx.translate(g.neck.x, g.neck.y); ctx.rotate(ang); ctx.lineJoin = 'round';
+  const top = g.neckW * 0.42, sh = R * 1.95, L = R * 2.3, fur = shade(s.scarfColor2 ?? '#f1ebe0', far);
+  ctx.fillStyle = shade(s.cape, far); ctx.beginPath();
+  ctx.moveTo(-top, -R * 0.05); ctx.quadraticCurveTo(-sh * 0.95, R * 0.25, -sh, L * 0.85); ctx.quadraticCurveTo(0, L * 1.12, sh, L * 0.85); ctx.quadraticCurveTo(sh * 0.95, R * 0.25, top, -R * 0.05); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(30,24,28,0.5)'; ctx.lineWidth = Math.max(0.3, R * 0.05); ctx.stroke();
+  // záhyby a kožešinový lem dole a u krku
+  ctx.strokeStyle = shade(s.cape, 0.75 * far); ctx.lineWidth = R * 0.06; for (const x of [-0.55, 0.05, 0.6]) { ctx.beginPath(); ctx.moveTo(x * sh * 0.5, R * 0.4); ctx.quadraticCurveTo(x * sh * 0.85, L * 0.6, x * sh * 0.95, L * 0.92); ctx.stroke(); }
+  ctx.strokeStyle = fur; ctx.lineWidth = R * 0.24; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-sh, L * 0.85); ctx.quadraticCurveTo(0, L * 1.12, sh, L * 0.85); ctx.stroke();
+  if (!g.back) { ctx.lineWidth = R * 0.3; ctx.beginPath(); ctx.moveTo(-top * 1.2, 0); ctx.quadraticCurveTo(0, R * 0.25, top * 1.2, 0); ctx.stroke(); }
+  ctx.restore();
 }
 /** Temeno čepice (lokálně) – kotva pružiny bambule. */
 export function hatTop(s: AccessorySpec, g: AccessoryGeo): Vec2 {
