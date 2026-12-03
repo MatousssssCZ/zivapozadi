@@ -22,7 +22,8 @@ self.onmessage = async (ev: MessageEvent) => {
     project = m.project as ProjectFile; manifests = m.manifests as Record<string, CharacterManifest>; W = m.width as number; H = m.height as number; fps = m.fps as number;
     const map = new Map<string, ImageBitmap | null>(m.images as [string, ImageBitmap | null][]);
     images = { get: (id: string) => map.get(id) } as AssetImages;
-    ctx = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true })!;
+    // gpu: plátno zůstane na grafické kartě (Chromium kreslí přes Skia GPU); po snímku se pixely jednou přečtou
+    ctx = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: m.raster !== 'gpu' })!;
     post({ type: 'ready' }); return;
   }
   if (m.type !== 'job') return;

@@ -13,6 +13,7 @@ překódování a připojí se zvuk.
 | Kodér (`encoder`) | **automaticky** / procesor / jen grafická karta | Automaticky zkusí NVIDIA NVENC, Intel Quick Sync, AMD AMF, Apple VideoToolbox (zkušebním zakódováním – kodér musí opravdu fungovat), jinak libx264 / libx265. Zvolený kodér se ukáže ve výsledku exportu. |
 | Barevná hloubka (`bitDepth`) | 8 bitů – H.264 / **10 bitů – HEVC Main10** | 10 bitů potlačí pruhy v plynulých přechodech (modrá hodina, opar, záře). V MP4 se značkou `hvc1` (přehraje i Apple). |
 | Souběžně kreslit částí (`workers`) | 0 = podle jader (jádra − 1, max. 8), 1 = postupně, N | Části se kreslí současně, každá do vlastního FFmpeg. Výsledek je pixel po pixelu stejný jako při postupném exportu. |
+| Kreslení snímků (`raster`, jen aplikace) | **procesor** / grafická karta (experimentální) | Procesor: softwarové plátno Canvas 2D (ověřené, výchozí). Grafická karta: plátno se kreslí přes GPU (Skia) – zrychlí hlavně rozmazání (stíny, mlha, opar), přechody a 4K; po každém snímku se jednou přečtou pixely. Výsledek se může nepatrně lišit ve vyhlazení hran; při změně volby se rozpracované části nepřevezmou. Export z příkazové řádky kreslí vždy na procesoru. |
 
 Změna kontejneru nebo počtu vláken nezneplatní hotové části (navázání funguje dál); změna kodéru,
 hloubky, kvality nebo projektu ano.
@@ -50,5 +51,5 @@ Další volby: `--chunk S`, `--crf N`, `--preset medium`, `--no-audio`, `--png` 
 * Přibalený FFmpeg pro Linux (johnvansickle) kodéry grafické karty nemá – na Linuxu se kóduje
   procesorem, pokud nenastavíte vlastní FFmpeg (`ZIMNI_SCENA_FFMPEG`). Verze pro Windows / macOS je
   obvykle mají; o skutečném použití rozhoduje zkušební zakódování.
-* Kreslení samo běží na procesoru (Canvas 2D s čtením pixelů); grafická karta urychlí jen kódování.
+* Kreslení ve výchozím nastavení běží na procesoru (Canvas 2D s čtením pixelů); grafická karta urychlí kódování a – s volbou „Kreslení snímků: grafická karta“ – i kreslení (jen aplikace).
 * Export v prohlížeči (webová verze) kóduje přes WebCodecs postupně, jen MP4.

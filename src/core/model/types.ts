@@ -281,6 +281,8 @@ export interface ExportSettings {
   bitDepth?: 8 | 10;
   /** Počet souběžně kreslených částí (0 / chybí = podle počtu jader procesoru). */
   workers?: number;
+  /** Kreslení snímků (aplikace): cpu = softwarové plátno (výchozí, ověřené), gpu = plátno na grafické kartě (rychlejší rozmazání, přechody, velká rozlišení). */
+  raster?: 'cpu' | 'gpu';
 }
 
 export interface DepthSettings {

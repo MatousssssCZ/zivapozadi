@@ -51,7 +51,7 @@ async function workerRenderers(project: ProjectFile, manifests: Record<string, C
     const w = new ExportWorker();
     const imgs: [string, ImageBitmap | null][] = await Promise.all(all.map(async ([id, b]) => [id, b ? await createImageBitmap(b) : null] as [string, ImageBitmap | null]));
     const ready = new Promise<void>((res, rej) => { w.onmessage = (e) => (e.data?.type === 'ready' ? res() : rej(new Error('Kreslící vlákno se nespustilo.'))); w.onerror = (e) => rej(new Error(e.message)); });
-    w.postMessage({ type: 'init', project, manifests, images: imgs, width: plan.width, height: plan.height, fps: plan.fps }, imgs.map(([, b]) => b).filter((b): b is ImageBitmap => !!b));
+    w.postMessage({ type: 'init', project, manifests, images: imgs, width: plan.width, height: plan.height, fps: plan.fps, raster: plan.raster }, imgs.map(([, b]) => b).filter((b): b is ImageBitmap => !!b));
     await ready;
     out.push({
       renderChunk: (job, onFrame, signal) => new Promise<void>((resolve, reject) => {
@@ -78,6 +78,6 @@ export async function exportVideo(project: ProjectFile, manifests: Record<string
   // prohlížeč (WebCodecs) kóduje postupně z plátna; aplikace kreslí části souběžně ve vláknech
   const n = zs().exportCanvasFrame || plan.workers === 1 ? 1 : exportWorkers(plan.workers);
   if (n > 1) return runExportParallel(project, manifests, plan, host, await workerRenderers(project, manifests, images, plan, n), { onProgress, signal });
-  const renderer = offscreenRenderer(project, images, plan.width, plan.height, !zs().exportCanvasFrame);
+  const renderer = offscreenRenderer(project, images, plan.width, plan.height, !zs().exportCanvasFrame && plan.raster !== 'gpu');
   return runExport(project, manifests, plan, host, renderer, { onProgress, signal });
 }
