@@ -35,6 +35,13 @@ export interface AnimState {
   hands?: { t: [HandTarget | null, HandTarget | null]; w: number; /** 'hold' = držení za ruce (řídí simulace dvojic), 'carry' = rekvizita chodce (carry.ts) */ src?: 'hold' | 'carry' } | null;
   walkPhase: number;
   walkBlend: number;
+  /** přepnutí pohledu (8 směrů): předchozí směr a jak dlouho od změny (s) – kostra se krátce prolne */
+  lastDir?: Direction; viewFrom?: Direction; viewAge?: number;
+  /** předchozí ještě běžící prolnutí (rychlé otáčení: W → NW → NE) – stará póza je pak sama prolnutá */ viewPrev?: { from: Direction; age: number } | null;
+  /** přechod chůze ↔ dokročení (zastavení / pokračování): póza se krátce prolne z předchozího režimu */
+  /** vyhlazený světový směr chůze pro pózu (rad) – náhlá změna směru se otočí plynule, švihová noha nepřeskočí */ ghVis?: number;
+  /** jak dlouho už postava stojí (s) – krátké zastavení (pár snímků) nespouští dokročení */ stopT?: number;
+  modeFade?: { kind: 'toSettle'; age: number; wb: number } | { kind: 'fromSettle'; age: number; settle: NonNullable<AnimState['settle']>; wb?: number } | null;
   idleTime: number;
   action: ActionState | null;
   /** Délka cyklu (2 kroky) v jednotkách postavy – mění se jen při došlapu (žádný skok fáze ani posun opory). */
@@ -44,7 +51,7 @@ export interface AnimState {
   /** Aktuální rychlost v m/s (diagnostika). */
   speedMps?: number;
   /** Zastavení: fáze, ve které postava zastavila, a průběh dokročení (0–1). Zůstává i v klidu. */
-  settle?: { phase: number; stride: number; w: number; t: number; heelRel?: [number | null, number | null] } | null;
+  settle?: { phase: number; stride: number; w: number; t: number; heelRel?: [number | null, number | null]; /** prolnutí chůze v okamžiku zastavení (pomalá chůze < 1) */ b0?: number } | null;
   /** Rozejití: klidové polohy chodidel, ze kterých se vychází. */
   startRest?: [number, number] | null;
   /** Uražená dráha (jednotky postavy) a světové kotvy pat obou nohou (dráha, kde je pata opřená). */
@@ -137,12 +144,20 @@ export function stepAnimator(a: AnimState, m: CharacterManifest, dt: number, spe
       const ci = caneIndices(el, a.dir);
       if (el.h !== ci.hand) { el.h = ci.hand; el.tip = null; }
     }
-    if (speed > 0.5) {
+    if (speed <= 0.5) a.stopT = (a.stopT ?? 0) + dt; else a.stopT = 0;
+    if (speed <= 0.5 && a.walkBlend > 0 && !a.settle && !a.startRest && a.stopT < 0.15) {
+      // velmi krátké zastavení (navázání trasy, posun ve frontě): póza chůze zůstane, nohy stojí – žádné
+      // dokročení a hned zase rozejití (to by nohama cuklo)
+    } else if (speed > 0.5) {
+      // pokračování těsně po zastavení (na jeden – dva snímky, např. při navázání nové trasy): chůze jede
+      // dál ve stejné fázi, žádné nové rozejití (to by póza přeskočila z chůze do klidu a zpět)
+      if (a.settle && a.stride !== undefined && a.settle.t <= 0.2) { a.modeFade = { kind: 'fromSettle', age: 0, settle: { ...a.settle } }; a.walkBlend = 1 - smoothstep(a.settle.t); a.settle = null; }
       if (a.stride === undefined || a.walkBlend < 0.02 || a.settle) {
         // rozejití z místa: vpředu stojící noha zůstane, zadní vykročí; první krok je kratší (nízká rychlost).
         // Rozejití během dokračování (např. po otočce na místě) začíná z aktuální polohy chodidel.
         let rest: [number, number] = [0.03 * gait.legLen, -0.03 * gait.legLen];
         if (a.settle) {
+          a.modeFade = { kind: 'fromSettle', age: 0, settle: { ...a.settle }, wb: a.walkBlend }; // rozejití z dokročení: póza se prolne
           const st = a.settle, tt = smoothstep(st.t);
           const r = restFeet(st.phase, st.stride, st.w, gait.foot, st.heelRel);
           rest = [0, 1].map((i) => { const f = footAt(st.phase + i * 0.5, st.stride, st.w, gait.foot, st.heelRel?.[i] ?? undefined); return f.u + (r[i] - f.u) * tt; }) as [number, number];
@@ -179,10 +194,10 @@ export function stepAnimator(a: AnimState, m: CharacterManifest, dt: number, spe
       // zastavení hned po rozejití (chůze ještě nenaběhla): plynule zpět do klidového postoje, ze kterého
       // vyšla – dokročení z plné chůze by tu skočilo (póza je zatím skoro klidová)
       a.walkBlend = Math.max(0, a.walkBlend - dt * 3);
-      if (a.walkBlend === 0) { a.startRest = null; a.stride = undefined; }
+      if (a.walkBlend === 0) a.stride = undefined; // klidový postoj zůstává ten, ze kterého vyšla (žádný přeskok chodidel)
     } else if (a.walkBlend > 0) {
       // zastavení: opřená noha zůstává, švihová dokročí; pak klid
-      if (!a.settle) a.settle = { phase: a.walkPhase, stride: a.stride ?? targetS, w: a.gaitW ?? targetW, t: 0, heelRel: heelRelOf(a) };
+      if (!a.settle) { a.modeFade = { kind: 'toSettle', age: 0, wb: a.walkBlend }; a.settle = { phase: a.walkPhase, stride: a.stride ?? targetS, w: a.gaitW ?? targetW, t: 0, heelRel: heelRelOf(a), b0: a.walkBlend }; }
       a.settle.t = Math.min(1, a.settle.t + dt / 0.5);
       a.walkBlend = 1 - a.settle.t;
       a.startRest = null;
@@ -208,4 +223,24 @@ export function stepAnimator(a: AnimState, m: CharacterManifest, dt: number, spe
     }
   }
   return fired;
+}
+
+/** doba prolnutí kostry při přepnutí pohledu (s) */
+export const VIEW_FADE = 0.22;
+/** Zaznamená změnu směru (pohledu) postavy – kresba pak kostru krátce prolne ze starého pohledu do nového. */
+export function trackViewChange(a: AnimState, dt: number): void {
+  if (a.modeFade) { a.modeFade.age += dt; if (a.modeFade.age >= VIEW_FADE) a.modeFade = null; }
+  if (a.lastDir === undefined) { a.lastDir = a.dir; return; }
+  if (a.viewPrev) { a.viewPrev.age += dt; if (a.viewPrev.age >= VIEW_FADE) a.viewPrev = null; }
+  if (a.dir !== a.lastDir) { a.viewPrev = a.viewFrom !== undefined && (a.viewAge ?? VIEW_FADE) < VIEW_FADE ? { from: a.viewFrom, age: a.viewAge ?? 0 } : null; a.viewFrom = a.lastDir; a.viewAge = 0; a.lastDir = a.dir; return; }
+  if (a.viewFrom !== undefined) { a.viewAge = (a.viewAge ?? 0) + dt; if (a.viewAge >= VIEW_FADE) { a.viewFrom = undefined; a.viewAge = undefined; } }
+}
+
+/** Vyhladí směr chůze použitý pro pózu (otočka ~0,1 s, nejvýš 9 rad/s). */
+export function trackHeading(a: AnimState, target: number | undefined, dt: number): void {
+  if (target === undefined || !Number.isFinite(target)) return;
+  if (a.ghVis === undefined) { a.ghVis = target; return; }
+  let d = target - a.ghVis; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
+  const step = d * (1 - Math.exp(-dt / 0.04)), cap = 12 * dt;
+  a.ghVis += Math.max(-cap, Math.min(cap, step));
 }

@@ -138,4 +138,18 @@ describe('kůň se saněmi – krok', () => {
     expect(phases).toEqual(['PREPARE_START', 'STARTING', 'WALKING', 'STOPPING', 'SETTLING', 'WAITING', 'PREPARE_START', 'STARTING', 'WALKING', 'EXITED']);
     void sleighFollow;
   });
+
+  it('plynulost: žádný kloub nohy nepřeskočí (rozjezd, chůze, zastavení, srovnání, znovurozjezd)', () => {
+    const S = setup(); const hist: { x: number; y: number }[][][] = []; let maxAcc = 0;
+    for (let i = 0; i < 60 * 50; i++) {
+      S.block.on = (i > 60 * 15 && i < 60 * 25) || (i > 60 * 33 && i < 60 * 36);
+      S.step();
+      const { P, hd } = routeAt(S.ctx, S.st.dir, S.st.d), k = S.ctx.kAt(P), hp = horsePose(P, hd, k, S.st.gait, S.ctx.t);
+      hist.push(hp.legs.map((L) => L.pts.map((w) => ({ x: (w.X - P.X) / k, y: w.H / k }))));
+      if (hist.length > 3) hist.shift();
+      if (hist.length === 3) { const [a, b, c] = hist; for (let l = 0; l < 4; l++) for (let j = 0; j < a[l].length; j++) maxAcc = Math.max(maxAcc, Math.hypot(c[l][j].x - 2 * b[l][j].x + a[l][j].x, c[l][j].y - 2 * b[l][j].y + a[l][j].y)); }
+    }
+    // druhá diference polohy kloubu za snímek (m modelu): přirozený vrchol ohybu ≈ 0,017; skok by byl ≥ 0,05
+    expect(maxAcc).toBeLessThan(0.03);
+  });
 });

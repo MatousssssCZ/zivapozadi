@@ -8,7 +8,7 @@ import { paceOf, duskAt } from '../cozy/cozy';
 import { carolPhase, carolHands } from './carol';
 import { canonicalJson, fingerprint } from '../model/hash';
 import { ALL_DIRECTIONS, resolveDirection, resolveClip, type CharacterManifest } from '../anim/manifest';
-import { initialAnimState, playAction, stepAnimator, stopAction } from '../anim/animator';
+import { trackViewChange, trackHeading, initialAnimState, playAction, stepAnimator, stopAction } from '../anim/animator';
 import { getActivity } from '../activities/registry';
 import { coffeeFreeSlots } from '../activities/coffee';
 import { characterVisual, localToScene, gaitContextFor, setVectorFigures, setPaintedHeads, VECTOR_ENV, headIdentity } from '../render/characterPose';
@@ -574,6 +574,11 @@ export class Simulation {
     if (this.holdPairs.length) this.stepHandHold();
     if (this.state.angels?.length && t - this.state.angels[0].t0 > ANGEL_LIFE) this.state.angels.shift();
     this.stepProps(t);
+    const camV = this.cam();
+    for (const a of this.state.agents) {
+      trackViewChange(a.anim, SIM_DT); // plynulé přepnutí pohledu při zatáčení
+      if (a.hidden) a.anim.ghVis = undefined; else trackHeading(a.anim, a.groundHeading ?? worldAngleOfScreen(camV, a.pos, a.facing), SIM_DT);
+    }
     this.state.step++;
   }
 

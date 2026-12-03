@@ -7,6 +7,8 @@ import type { DepthSettings, SceneSettings } from '../model/types';
 import { cameraFor, groundStepLocal, worldAngleOfScreen, Q, type Camera } from '../scene/camera';
 import type { CharacterAppearance } from '../anim/partLibrary';
 import { resolveView } from '../anim/partLibrary';
+import { VIEW_FADE } from '../anim/animator';
+import { gaitEvents } from '../anim/gaitProfile';
 import { skeletonPose, viewForDirection, footGeomOf, type SkeletonPose, type ViewId, type PoseOptions, type Anchor } from '../anim/skeleton';
 import { depthScaleAt } from '../scene/geometry';
 import { assembleRig, scaledTemplate, type RigAssembly } from './rigRenderer';
@@ -112,6 +114,34 @@ export function characterVisual(agent: AgentState, m: CharacterManifest, look: C
     const paintedView = rv.use; // malované díly (pomocná sestava: úchopy, kotvy) jen v ¾ pohledech
     if (vp && !paintedHeads && vp.tpl.views[req.view]) { rv.use = req.view; rv.substituted = false; } // vektorová postava má všechny pohledy
     const pose = skeletonPose(stpl, rv.use, req.mirror, agent.anim, agent.holding !== null && agent.holdingKind !== 'bag' && agent.holdingKind !== 'mitten' && agent.holdingKind !== 'shovel', motionOf(agent, app.motion), hashString(agent.id), { ...groundOptions(agent, x, y, scale, req.mirror, cam), snowSink: (agent.snowDepth ?? 0) > 0 && agent.anim ? (agent.snowDepth ?? 0) / Q : 0 });
+    // zastavení / pokračování v chůzi: póza se krátce prolne z předchozího režimu (dokročení ↔ chůze)
+    const mf = agent.anim.modeFade;
+    if (mf && mf.age < VIEW_FADE && !angel) {
+      const alt = mf.kind === 'toSettle' ? { ...agent.anim, settle: null, walkBlend: mf.wb } : { ...agent.anim, settle: mf.settle, walkBlend: mf.wb ?? agent.anim.walkBlend };
+      const altAgent = { ...agent, anim: alt } as AgentState;
+      const old = skeletonPose(stpl, rv.use, req.mirror, alt, agent.holding !== null && agent.holdingKind !== 'bag' && agent.holdingKind !== 'mitten' && agent.holdingKind !== 'shovel', motionOf(agent, app.motion), hashString(agent.id), { ...groundOptions(altAgent, x, y, scale, req.mirror, cam), snowSink: (agent.snowDepth ?? 0) > 0 && agent.anim ? (agent.snowDepth ?? 0) / Q : 0 });
+      const k = mf.age / VIEW_FADE, s = k * k * (3 - 2 * k);
+      // opřená noha (kotva ve světě) se neprolíná – stojí; prolne se jen švihová noha a trup
+      const ev = gaitEvents(agent.anim.gaitW ?? 0), keep = [0, 1].map((i) => (mf.kind === 'fromSettle' && ((agent.anim.walkPhase + i * 0.5) % 1) < ev.toeOff ? { leg: structuredClone(pose.legs[i]), heel: pose.heelPts ? { ...pose.heelPts[i] } : null, foot: pose.feet[i] } : null));
+      blendPose(pose as unknown as Record<string, unknown>, old as unknown as Record<string, unknown>, 1 - s, false, new Set());
+      keep.forEach((kp, i) => { if (!kp) return; pose.legs[i] = kp.leg; if (kp.heel && pose.heelPts) pose.heelPts[i] = kp.heel; pose.feet[i] = kp.foot; });
+    }
+    // přepnutí pohledu při zatáčení: kostra se krátce prolne ze starého pohledu (nohy nepřeskočí)
+    const vf = agent.anim.viewFrom, va = agent.anim.viewAge ?? VIEW_FADE;
+    if (vf && !angel && va < VIEW_FADE) {
+      const ro = viewForDirection(vf); let oldView = resolveView(tpl, ro.view).use; if (vp && !paintedHeads && vp.tpl.views[ro.view]) oldView = ro.view;
+      const old = skeletonPose(stpl, oldView, ro.mirror, agent.anim, agent.holding !== null && agent.holdingKind !== 'bag' && agent.holdingKind !== 'mitten' && agent.holdingKind !== 'shovel', motionOf(agent, app.motion), hashString(agent.id), { ...groundOptions(agent, x, y, scale, ro.mirror, cam), snowSink: (agent.snowDepth ?? 0) > 0 && agent.anim ? (agent.snowDepth ?? 0) / Q : 0 });
+      // ještě starší prolnutí (rychlé otáčení): stará póza sama prolnutá z předchozího pohledu
+      const vp2 = agent.anim.viewPrev;
+      if (vp2 && vp2.age < VIEW_FADE) {
+        const r2 = viewForDirection(vp2.from); let v2 = resolveView(tpl, r2.view).use; if (vp && !paintedHeads && vp.tpl.views[r2.view]) v2 = r2.view;
+        const old2 = skeletonPose(stpl, v2, r2.mirror, agent.anim, agent.holding !== null && agent.holdingKind !== 'bag' && agent.holdingKind !== 'mitten' && agent.holdingKind !== 'shovel', motionOf(agent, app.motion), hashString(agent.id), { ...groundOptions(agent, x, y, scale, r2.mirror, cam), snowSink: (agent.snowDepth ?? 0) > 0 && agent.anim ? (agent.snowDepth ?? 0) / Q : 0 });
+        const k2 = vp2.age / VIEW_FADE, s2 = k2 * k2 * (3 - 2 * k2);
+        blendPose(old as unknown as Record<string, unknown>, old2 as unknown as Record<string, unknown>, 1 - s2, r2.mirror !== ro.mirror, new Set());
+      }
+      const k = va / VIEW_FADE, s = k * k * (3 - 2 * k);
+      blendPose(pose as unknown as Record<string, unknown>, old as unknown as Record<string, unknown>, 1 - s, ro.mirror !== req.mirror, new Set());
+    }
     const vSpec = vp ? specOfOutfit(vp.outfit, app.seed) : null;
     const rig = assembleRig(lib, tpl, app, pose, paintedView, vSpec ?? (vectorAccessories && look.routine !== 'baker' ? accessoriesOf(app, /child/.test(tpl.id)) : null));
     // závěj přes spodek zabořené boty (kreslí se hned po botě; barvu dodá vykreslování z pozadí)
@@ -170,7 +200,7 @@ function groundVec(cam: Camera, at: Vec2, worldAngle: number, sx: number): Vec2 
 function groundOptions(agent: AgentState, x: number, y: number, scale: number, mirror: boolean, cam: Camera): PoseOptions {
   const sx = mirror ? -1 : 1;
   // anděl: směr těla ke kameře (dolů po obrazovce), ať leží podél hloubky scény
-  const gh = agent.anim.sit?.kind === 'angel' ? worldAngleOfScreen(cam, agent.pos, Math.PI / 2) : agent.groundHeading ?? worldAngleOfScreen(cam, agent.pos, agent.facing); // světový směr chůze
+  const gh = agent.anim.sit?.kind === 'angel' ? worldAngleOfScreen(cam, agent.pos, Math.PI / 2) : agent.anim.ghVis ?? agent.groundHeading ?? worldAngleOfScreen(cam, agent.pos, agent.facing); // světový směr chůze (vyhlazený)
   const g0 = groundVec(cam, { x, y: y + (agent.lift ?? 0) }, gh, sx);
   // anděl: hloubka ležícího těla zesílená (čitelně leží, nohy k divákovi), ne jen reálné zkrácení
   const ground = g0;
@@ -208,4 +238,24 @@ function specOfOutfit(of: Outfit, seed: number): AccessorySpec {
   const c = of.colors;
   return { cape: of.cape, hat: of.hat === 'fitted' ? 'beanie' : of.hat, hatColor: of.hat === 'tophat' ? '#211e24' : of.hat === 'bonnet' ? c.support : of.hat === 'fitted' ? c.support : c.accent, hatColor2: of.hat === 'tophat' || of.hat === 'bonnet' ? c.accent : c.support, hatStripes: (seed & 3) === 1, slouch: of.hat === 'fitted' ? 0 : ((seed >> 4) % 5) * 0.05,
     scarf: of.scarf, scarfColor: of.scarf === 'tube' ? c.support : c.accent, scarfColor2: c.support, scarfStripes: (seed & 4) === 4, tailLen: 0.9 + ((seed >> 6) % 4) * 0.1, mittens: false, mittenColor: c.accent, mittenCuff: c.support };
+}
+
+/** Prolne body kostry (na místě) se starou pózou vahou w; flip = starý pohled byl zrcadlený (x obráceně). Úhly jen bez zrcadlení. */
+function blendPose(t: Record<string, unknown>, o: Record<string, unknown>, w: number, flip: boolean, seen: Set<unknown>): void {
+  if (seen.has(t)) return; seen.add(t);
+  for (const key of Object.keys(t)) {
+    // zrcadlení mění, která ruka drží hůl / rekvizitu – ruce a hůl se při něm neprolínají (jen nohy a trup)
+    if (flip && (key === 'arms' || key === 'handR' || key === 'cane' || key === 'tool')) continue;
+    const tv = t[key] as unknown, ov = o?.[key] as unknown;
+    if (ov === undefined || ov === null || tv === null) continue;
+    if (typeof tv === 'number' && typeof ov === 'number') { if (!flip) t[key] = tv + (ov - tv) * w; continue; }
+    if (typeof tv !== 'object' || typeof ov !== 'object') continue;
+    const tp = tv as Record<string, unknown>, op = ov as Record<string, unknown>;
+    if (typeof tp.x === 'number' && typeof tp.y === 'number' && typeof op.x === 'number' && typeof op.y === 'number' && !Array.isArray(tp)) {
+      if (seen.has(tp)) continue; seen.add(tp);
+      tp.x = (tp.x as number) + ((flip ? -(op.x as number) : (op.x as number)) - (tp.x as number)) * w; tp.y = (tp.y as number) + ((op.y as number) - (tp.y as number)) * w;
+      continue;
+    }
+    blendPose(tp, op, w, flip, seen);
+  }
 }

@@ -336,7 +336,9 @@ export function stepHill(h: HillHost, st: HillState): void {
         // konec cesty během předbíhání: nejdřív zpět na osu (další cesta má jiný směr – bez skoku)
         if (k.s >= S.len - 1e-3 && Math.abs(k.lat ?? 0) > 0.02) { k.latT = 0; k.passId = null; k.s = S.len; k.v = 0; break; }
         if (k.s >= S.len - 1e-3) {
-          k.v = 0;
+          // navazující úsek cesty: rychlost se přenese (žádné zastavení na jeden snímek – nohy by cukly);
+          // zastaví se jen, když dítě opravdu končí (fronta, pokládání bobů, odchod)
+          const vKeep = k.v; k.v = 0;
           if (k.next === 'off') { k.ph = 'off'; k.path = undefined; k.leave = false; k.passId = null; k.lat = 0; a.hidden = true; a.status = 'Doma (přijde bobovat)'; h.log(`${a.name} odešel/odešla domů.`, a.id); break; }
           if (k.next === 'asc' && k.path!.k === 'line') { k.path = { k: 'ret', i: k.lane }; k.s = 0; }
           else if (k.next === 'asc' && k.leave && k.path!.k === 'ret') { k.path = { k: 'exit' }; k.next = 'off'; k.s = 0; k.lat = 0; k.latT = 0; k.passId = null; }
@@ -353,6 +355,7 @@ export function stepHill(h: HillHost, st: HillState): void {
           else if (k.next === 'top') { k.qn = st.qn++; k.next = 'queue'; const q = queueSpot(cam, cfg, queued.length); k.path = { k: 'line', a: { ...a.pos }, b: { ...q } }; k.s = 0; }
           else if (k.next === 'queue') { const shift = k.ph === 'walk' && k.path!.k === 'line' && (k.qT ?? -1) >= 0; k.ph = 'queue'; k.t0 = t; k.wait = shift ? 0.4 : 2 + 4 * hashNoise(seed, 8820, k.n * 7 + kids.indexOf(k)); k.qT = t; }
           else if (k.next === 'place') { k.ph = 'place'; k.t0 = t; k.from = undefined; }
+          if (k.ph === 'walk' && k.s === 0 && k.path) k.v = vKeep;
         }
         break;
       }

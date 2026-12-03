@@ -35,6 +35,7 @@ export interface LegGait {
   /** švih: odkud, kam, postup 0–1, výška zdvihu (svět) */ from: GP; to: GP; u: number; lift: number;
   /** postup opory 0–1 (kvůli zatížení spěnky a odvalení) – počítá se z fáze, ve stoji 0,4 */ f: number;
   /** čeká na zvednutí (nastala fáze zdvihu, ale nebylo bezpečné) */ pend: boolean;
+  /** očekávaná dráha opory (svět) – postup f roste s uraženou dráhou; f v okamžiku zdvihu (navázání švihu) */ fLen: number; f0: number;
   /** čas posledního došlapu (s) */ tLand: number;
 }
 export interface GaitEvent { leg: number; kind: 'lift' | 'land'; P: GP; t: number }
@@ -62,7 +63,7 @@ export const minJerk = (u: number) => { const x = Math.max(0, Math.min(1, u)); r
 export function newGait(neutral: (leg: number) => GP): GaitState {
   return {
     phi: DUTY - 0.002, // první se zvedne levá zadní
-    legs: [0, 1, 2, 3].map((i) => { const A = neutral(i); return { stance: true, A, from: A, to: A, u: 0, lift: 0, f: 0.4, pend: false, tLand: 0 }; }),
+    legs: [0, 1, 2, 3].map((i) => { const A = neutral(i); return { stance: true, A, from: A, to: A, u: 0, lift: 0, f: 0.4, pend: false, tLand: 0, fLen: 0, f0: 0.4 }; }),
     events: [], w: 0,
   };
 }
@@ -95,14 +96,20 @@ export function stepGait(g: GaitState, I: GaitInput): void {
     if (l.stance) continue;
     l.u += Math.max(dphi / (1 - DUTY), I.dt / SWING_MAX);
     if (l.u >= 1) {
-      l.stance = true; l.u = 0; l.A = { ...l.to }; l.tLand = I.t; l.pend = false;
+      l.stance = true; l.u = 0; l.A = { ...l.to }; l.tLand = I.t; l.pend = false; l.f = 0;
       g.events.push({ leg: i, kind: 'land', P: l.A, t: I.t });
     }
   }
   // 2) fáze opory (pro pózu spěnky) a zdvihy
   for (let i = 0; i < 4; i++) {
     const l = g.legs[i], p0 = frac(phi0 - LEG_OFFSET[i]), p1 = p0 + dphi;
-    if (l.stance) l.f = I.mode === 'walk' ? Math.min(1, Math.max(0, frac(g.phi - LEG_OFFSET[i]) / DUTY)) : l.f + (0.4 - l.f) * aw;
+    if (l.stance) {
+      // postup opory podle uražené dráhy od došlapu (plynule – žádný skok pózy spěnky ani kopyta);
+      // ve stoji se pomalu vrací k uvolněnému postoji
+      if (l.fLen <= 0) l.fLen = STRIDE * I.k * DUTY;
+      if (I.mode === 'walk') l.f = Math.min(1, l.f + (I.v * I.dt) / l.fLen);
+      else l.f += (0.4 - l.f) * (1 - Math.exp(-I.dt / 1.2));
+    }
     if (!l.stance) continue;
     if (dphi > 0 && ((p0 < DUTY && p1 >= DUTY) || p1 >= 1 + DUTY)) l.pend = true;
     // pojistka při rozjezdu (zrychlování prodlužuje oporu): noha příliš vzadu se zvedne dřív
@@ -114,7 +121,7 @@ export function stepGait(g: GaitState, I: GaitInput): void {
     // bezpečnost: v chůzi zůstanou na zemi aspoň dvě nohy, při srovnávání tři
     if (stanceCount(g) - 1 < (I.mode === 'settle' ? 3 : 2)) continue;
     // cíl došlapu: kde bude tělo v okamžiku došlapu (+ polovina délky opory dopředu)
-    let to: GP;
+    let to: GP, offL = 0;
     if (I.mode === 'settle') to = nS;
     else {
       const tau = Math.min((1 - DUTY) / rate, SWING_MAX);
@@ -127,11 +134,13 @@ export function stepGait(g: GaitState, I: GaitInput): void {
       if (I.sStop !== undefined && sTd >= I.sStop - 1e-6) { sTd = I.sStop; off = 0; }
       // drobná přirozená nepravidelnost (± 1,5 cm), stabilní pro daný krok
       off += (hashNoise(Math.floor(g.phi), 7100 + i) - 0.5) * 0.03 * I.k;
+      offL = off;
       const N = I.neutral(sTd, i), F = I.fwd(sTd);
       to = { X: N.X + F.X * off, Z: N.Z + F.Z * off };
     }
     const d = Math.hypot(to.X - l.A.X, to.Z - l.A.Z);
-    l.stance = false; l.pend = false; l.from = { ...l.A }; l.to = to; l.u = 0;
+    l.stance = false; l.pend = false; l.from = { ...l.A }; l.to = to; l.u = 0; l.f0 = l.f;
+    l.fLen = Math.max(2 * offL, 0.5 * STRIDE * I.k * DUTY);
     l.lift = LIFT[i] * HORSE_H * I.k * Math.max(0.45, Math.min(1, d / (STRIDE * I.k * 0.9)));
     g.events.push({ leg: i, kind: 'lift', P: l.from, t: I.t });
   }

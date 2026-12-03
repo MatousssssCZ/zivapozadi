@@ -332,7 +332,19 @@ export interface PoseOptions {
 export interface Anchor { x: number; y: number; gx?: number; gy?: number }
 
 export function skeletonPose(tpl: SkeletonTemplate, view: ViewId, mirror: boolean, a: AnimState, holding: boolean, motion: MotionParams, seed = 0, opts: PoseOptions = {}): SkeletonPose {
-  const v = tpl.views[view] ?? tpl.views.side ?? Object.values(tpl.views)[0]!;
+  const v0 = tpl.views[view] ?? tpl.views.side ?? Object.values(tpl.views)[0]!;
+  // rozkročení kyčlí a „čelnost“ plynule podle skutečného natočení (ne skokem při přepnutí pohledu po 45°):
+  // z boku úzké, v ¾ pohledu podle šablony, zepředu / zezadu nejširší – nohy při otáčení nepřeskočí
+  let hipSpread = v0.hipSpread, frontK = view !== 'side' ? 1 : 0;
+  if (opts.footSide !== undefined && view !== 'side' || (opts.footSide !== undefined && opts.ground)) {
+    const toward = view === 'front3q' || view === 'front' || (view === 'side' && (opts.ground?.y ?? 0) >= 0);
+    const q3 = tpl.views[toward ? 'front3q' : 'back3q']?.hipSpread ?? v0.hipSpread;
+    const full = tpl.views[toward ? 'front' : 'back']?.hipSpread ?? q3 * 1.12, sideV = tpl.views.side?.hipSpread ?? q3 * 0.28;
+    const aS = Math.acos(clamp(opts.footSide ?? 1, 0, 1)), q = Math.PI / 4;
+    hipSpread = aS < q ? sideV + (q3 - sideV) * (aS / q) : q3 + (full - q3) * ((aS - q) / q);
+    frontK = clamp(aS / q, 0, 1);
+  }
+  const v = hipSpread === v0.hipSpread ? v0 : { ...v0, hipSpread };
   const B = tpl.bones, G = tpl.gait, I = tpl.idle;
   const fx = v.forward.x, fy = v.forward.y;
   // promítnutí země: skutečný směr pohybu (opora pak ve scéně drží i v zatáčkách); jinak stylizovaný pohled
@@ -367,7 +379,10 @@ export function skeletonPose(tpl: SkeletonTemplate, view: ViewId, mirror: boolea
   if (a.settle) {
     // zastavení: kontaktní body zůstávají, boty se položí, švihová noha dokročí s malým obloukem
     const st = a.settle, tt = smoothstep(st.t);
-    const fr = [footAt(st.phase, st.stride, st.w, geom, st.heelRel?.[0] ?? undefined), footAt(st.phase + 0.5, st.stride, st.w, geom, st.heelRel?.[1] ?? undefined)];
+    const fr0 = [footAt(st.phase, st.stride, st.w, geom, st.heelRel?.[0] ?? undefined), footAt(st.phase + 0.5, st.stride, st.w, geom, st.heelRel?.[1] ?? undefined)];
+    // zastavení z pomalé chůze (b0 < 1): začít z pózy, která byla vidět (prolnuté s klidovým postojem) – ne z plného kroku
+    const b0 = st.b0 ?? 1;
+    const fr = b0 >= 1 ? fr0 : fr0.map((f, i) => (f.contact !== 'swing' ? f : { ...f, u: idleFeet[i] + (f.u - idleFeet[i]) * b0, h: AH + (f.h - AH) * b0, theta: f.theta * b0 })); // opřená noha drží (kotva)
     const rest = restFeet(st.phase, st.stride, st.w, geom, st.heelRel);
     // bota, která se přesouvá (švihová nebo přisouvaná zadní), se zvedne malým obloukem
     feet = fr.map((f, i) => ({ u: f.u + (rest[i] - f.u) * tt, h: f.h + (AH - f.h) * tt + (f.contact === 'swing' || Math.abs(rest[i] - f.u) > 0.08 * L ? Math.sin(Math.PI * tt) * 0.03 * L : 0), theta: f.theta * (1 - tt) }));
@@ -376,7 +391,7 @@ export function skeletonPose(tpl: SkeletonTemplate, view: ViewId, mirror: boolea
       const o = opts.anchors?.[i], hr = st.heelRel?.[i];
       if (o && hr != null && fr[i].contact !== 'swing') settleShift[i] = { x: (o.x - (sideX(i) * v.hipSpread + gfx * hr)) * (1 - tt), y: (o.y - gfy * hr) * (1 - tt) };
     }
-    const hFrozen = (meanPelvisHeight(st.w) + sampleGait('pelvisVerticalLegLen', st.phase, st.w) * motion.bob) * L;
+    const hG = (meanPelvisHeight(st.w) + sampleGait('pelvisVerticalLegLen', st.phase, st.w) * motion.bob) * L, hFrozen = idleH + (hG - idleH) * b0;
     pelvisH = hFrozen + (idleH - hFrozen) * tt;
     gaitH = pelvisH;
   } else if (b < 1) {
@@ -389,11 +404,11 @@ export function skeletonPose(tpl: SkeletonTemplate, view: ViewId, mirror: boolea
   const centerShift = idleCenter * (1 - b) * (a.settle ? smoothstep(a.settle.t) : 1); // v klidu je pánev nad chodidly
   // pánev: boční posun, rotace (yaw) a obliquita jako malé posuny kyčlí (ne rotace obrázku)
   const front = view !== 'side';
-  const lateral = sampleGait('pelvisLateralLegLen', q0, w) * L * motion.sway * b * (front ? 1 : 0);
+  const lateral = sampleGait('pelvisLateralLegLen', q0, w) * L * motion.sway * b * frontK;
   const yaw = sampleGait('pelvisRotationDeg', q0, w) * DEG * b;
-  const obl = sampleGait('pelvisObliquityDeg', q0, w) * DEG * b * (front ? 1 : 0.3);
+  const obl = sampleGait('pelvisObliquityDeg', q0, w) * DEG * b * (0.3 + 0.7 * frontK);
   const halfHip = 0.08 * L;
-  const shiftIdle = weightShift(tIdle, I.shiftPeriod, seed) * I.shiftAmp * (1 - b) * (front ? 1 : 0.3);
+  const shiftIdle = weightShift(tIdle, I.shiftPeriod, seed) * I.shiftAmp * (1 - b) * (0.3 + 0.7 * frontK);
   const gScale = (B.upperArm + B.forearm) / 45; // tabulky gest jsou pro paži 24 + 21 j.
   // dřep (sociální vrstva): pánev dolů o až 30 % délky nohy – kolena se pokrčí (chodidla stojí)
   const tool = a.tool ?? null;
@@ -401,7 +416,7 @@ export function skeletonPose(tpl: SkeletonTemplate, view: ViewId, mirror: boolea
   const hip = { x: -ns * lateral * 0.7 + shiftIdle + gfx * centerShift + (soc ? soc.pelvisX * gScale * (1 - b) : 0) - gfx * crouch * 0.07 * L, y: -pelvisH + gfy * centerShift + crouch * 0.3 * L };
   const hipRoots = [0, 1].map((i) => {
     const sgn = i === 0 ? 1 : -1; // referenční (pravá) = noha 0
-    const fwd = sgn * halfHip * Math.sin(yaw) * (front ? 1 : 0.6);
+    const fwd = sgn * halfHip * Math.sin(yaw) * (0.6 + 0.4 * frontK);
     return { x: hip.x + sideX(i) * v.hipSpread + gfx * fwd, y: hip.y - sgn * halfHip * Math.sin(obl) + gfy * fwd };
   });
   // dosah: opřená noha nesmí být natažená přes délku. Odvalující se noha nejdřív víc zvedne patu
@@ -463,7 +478,10 @@ export function skeletonPose(tpl: SkeletonTemplate, view: ViewId, mirror: boolea
   };
   const swingShift: Vec2[] = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
   const swingCarry = [0, 0]; // jak moc noha v začátku švihu ještě „drží“ pánev (plynulé narovnání)
-  if (!a.settle && b >= 1) {
+  // váha úprav plné chůze (odvalení, přenos do švihu, zaboření): plynule podle prolnutí chůze – dřív
+  // se zapínaly skokem při b ≥ 1, takže drobný pokles rychlosti (b 1 → 0,97) nohou cukl
+  const kb = a.settle ? 0 : smoothstep(clamp((b - 0.3) / 0.7, 0, 1));
+  if (kb > 0) {
     const ev = gaitEvents(w);
     for (let i = 0; i < 2; i++) {
       const g = gaitFeet[i];
@@ -471,18 +489,20 @@ export function skeletonPose(tpl: SkeletonTemplate, view: ViewId, mirror: boolea
       // ~12 % kroku po zvednutí paty; zbytek mezitím dorovná pánev (jinak při zvednutí paty skok pánve)
       if (g.contact === 'toe') {
         const ra = reachAdjust(feet[i], i), k = smoothstep((qs[i] - ev.heelRise) / 0.12);
-        if (k >= 1) feet[i] = ra;
-        else {
-          const f0 = feet[i], toeU = f0.u - (-geom.toe * Math.cos(f0.theta) - geom.AH * Math.sin(f0.theta)), th = f0.theta + (ra.theta - f0.theta) * k;
-          feet[i] = { u: toeU + (-geom.toe * Math.cos(th) - geom.AH * Math.sin(th)), h: -geom.toe * Math.sin(th) + geom.AH * Math.cos(th), theta: th };
+        const f0 = feet[i];
+        let tgt = ra;
+        if (k < 1) {
+          const toeU = f0.u - (-geom.toe * Math.cos(f0.theta) - geom.AH * Math.sin(f0.theta)), th = f0.theta + (ra.theta - f0.theta) * k;
+          tgt = { u: toeU + (-geom.toe * Math.cos(th) - geom.AH * Math.sin(th)), h: -geom.toe * Math.sin(th) + geom.AH * Math.cos(th), theta: th };
         }
+        feet[i] = kb >= 1 ? tgt : { u: f0.u + (tgt.u - f0.u) * kb, h: f0.h + (tgt.h - f0.h) * kb, theta: f0.theta + (tgt.theta - f0.theta) * kb };
       }
       else if (g.contact === 'swing') {
         // úpravu z konce odvalení plynule přenést do začátku švihu (žádné cuknutí při odlepení)
         const sw = (qs[i] - ev.toeOff) / (1 - ev.toeOff);
         if (sw < 0.3) {
-          const k = 1 - smoothstep(sw / 0.3);
-          swingCarry[i] = k;
+          const k0 = 1 - smoothstep(sw / 0.3), k = k0 * kb;
+          swingCarry[i] = k0;
           const f0 = footAt(ev.toeOff - 1e-6, S, w, geom, rel[i] ?? undefined);
           let f1 = reachAdjust(f0, i);
           if (anchored[i]) {
@@ -513,12 +533,15 @@ export function skeletonPose(tpl: SkeletonTemplate, view: ViewId, mirror: boolea
   const sinkMax = opts.snowSink ?? 0;
   const sink = [0, 1].map((i) => {
     if (sinkMax <= 0) return 0;
-    if (a.settle || b < 1) return sinkMax;
+    if (a.settle) return sinkMax;
     const g = gaitFeet[i];
-    if (g.contact !== 'swing') return sinkMax * smoothstep(qs[i] / 0.08);
-    return sinkMax * swingCarry[i];
+    const walkS = g.contact !== 'swing' ? sinkMax * smoothstep(qs[i] / 0.08) : sinkMax * swingCarry[i];
+    return sinkMax + (walkS - sinkMax) * kb;
   });
-  const ankles: Vec2[] = feet.map((f, i) => { const p = ankleXY(f, i); return { x: p.x + swingShift[i].x + settleShift[i].x, y: p.y + swingShift[i].y + settleShift[i].y + sink[i] }; });
+  const ankles: Vec2[] = feet.map((f, i) => {
+    let p = ankleXY(f, i);
+    return { x: p.x + swingShift[i].x + settleShift[i].x, y: p.y + swingShift[i].y + settleShift[i].y + sink[i] };
+  });
   if (sinkMax > 0) { const avg = (sink[0] + sink[1]) / 2; hip.y += avg; for (const r of hipRoots) r.y += avg; }
   // dopředná složka nohy (jednotky, vodorovně ve směru chůze) – pro 3D řešení kolena
   // dopředná složka nohy v rovině kotvy: opřená noha i noha v prvních snímcích švihu (ještě „nese“ pánev)
@@ -545,8 +568,7 @@ export function skeletonPose(tpl: SkeletonTemplate, view: ViewId, mirror: boolea
 
   let lower = 0;
   for (let i = 0; i < 2; i++) {
-    const inContact = a.settle || b < 1 || gaitFeet[i].contact !== 'swing';
-    const w8 = inContact ? 1 : swingCarry[i];
+    const w8 = a.settle || gaitFeet[i].contact !== 'swing' ? 1 : 1 + (swingCarry[i] - 1) * kb;
     if (w8 <= 0) continue;
     const fa = flat(ankles[i], i);
     const dx = fa.x - hipRoots[i].x, dy = fa.y - hipRoots[i].y; // dy > 0: kotník pod kyčlí
@@ -888,7 +910,9 @@ function applyKey(o: SkeletonPose, k: import('./fallPoses').FallKey, w: number, 
   const legs = [0, 1].map((i) => {
     const q = k.feet[ix(i)], root = { x: hip.x + c.sideX(i) * v.hipSpread, y: hip.y };
     const A = mix(o.legs[i].end, P(q, AH));
-    const u = Math.abs(gfx) > 0.45 ? (A.x - root.x) / gfx : (q.u - k.hip.u) * L;
+    // dopředná složka: z obrazu (přesné při chůzi napříč) ↔ z klíče (ke kameře / od ní) – plynulý přechod, ne práh
+    const an = (q.u - k.hip.u) * L, kk = clamp((Math.abs(gfx) - 0.45) / 0.35, 0, 1);
+    const u = kk > 0 ? an + ((A.x - root.x) / gfx - an) * kk : an;
     return legIK3D(root, A, u, g, B.thigh, B.shin);
   }) as [Limb, Limb];
   const arms = [0, 1].map((i) => {

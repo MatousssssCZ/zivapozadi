@@ -14,14 +14,15 @@ export interface W3 { X: number; Z: number; H: number }
 export interface V2 { x: number; y: number }
 
 /** délky článků (m modelu) */
-export const FORE = { scap: 0.372, hum: 0.3, fore: 0.44, cannon: 0.26, pastern: 0.17 } as const;
+export const FORE = { scap: 0.372, hum: 0.33, fore: 0.47, cannon: 0.26, pastern: 0.17 } as const;
 export const HIND = { femur: 0.38, tibia: 0.53, cannon: 0.32, pastern: 0.16 } as const;
 /** kořeny nohou (u, h) a stopa (z) */
 export const SCAP0: V2 = { x: 0.4, y: 1.42 }, HIP0: V2 = { x: -0.58, y: 1.2 };
 export const HOOF_U = [-0.55, 0.5, -0.55, 0.5] as const, TRACK_Z = 0.19;
 /** úhel lopatky v klidu (od svislice, dolním koncem vpřed) */
 const SCAP_A0 = Math.atan2(0.22, 0.3);
-const NEUTRAL_LIMB = Math.atan2(HOOF_U[1] - SCAP0.x, SCAP0.y);
+let NL: number | null = null;
+const neutralLimb = () => { if (NL === null) { const d = distal(true, { x: HOOF_U[1], y: 0 }, true, 0.4, 0); NL = Math.atan2((HOOF_U[1] + d.up.x) / 2 - SCAP0.x, SCAP0.y - d.up.y / 2); } return NL; };
 /** kořen krku (otáčení krku) a týl (otáčení hlavy) */
 export const NECK0: V2 = { x: 0.62, y: 1.42 }, POLL: V2 = { x: 1.02, y: 1.98 };
 /** uchycení: postraňky (chomout), poutko ojí (sedélko), oko udidla, kroužky na sedélku */
@@ -34,6 +35,7 @@ export interface LegPose {
   fore: boolean; left: boolean;
   /** model (u, h) kloubů – pro kontrolu délek v testech */ m: V2[];
   /** chyba dosahu (m modelu): 0 = kopyto přesně tam, kam patří */ err: number;
+  /** diagnostika: použitá míra ohnutí a dodatečné natočení lopatky */ fk?: number; w?: number;
 }
 export interface HorsePose {
   P: { X: number; Z: number }; hd: number; k: number; f: { X: number; Z: number }; l: { X: number; Z: number };
@@ -57,20 +59,25 @@ export function ik2(R: V2, C: V2, a: number, b: number, bend: 1 | -1): { J: V2; 
 }
 
 /** Distální část nohy odspodu: kopyto → korunka → spěnka → zápěstí/hlezno (model u, h). */
-export function distal(fore: boolean, hoof: V2, stance: boolean, f: number, u: number, flexK = 1) {
+/** úhly v opoře (natočení kopyta, směr spěnky) podle postupu opory f – sdílí opora i začátek švihu */
+function stanceAngles(fore: boolean, f: number, flexK = 1) {
+  const load = (f < 0.85 ? Math.sin((Math.PI * f) / 0.85) ** 2 : 0) * flexK, bo = sm((f - 0.8) / 0.2); // odvalení dosah zlepšuje – nezmenšuje se
+  return { th: 25 * bo, ap: -((fore ? 35 : 30) + 10 * load) + 20 * bo };
+}
+export function distal(fore: boolean, hoof: V2, stance: boolean, f: number, u: number, flexK = 1, f0 = 1, amp = 1) {
   let th: number, ap: number, ac: number; // natočení kopyta, směr spěnky a holeně (od svislice, + = horní konec vpřed)
   if (stance) {
-    const load = (f < 0.85 ? Math.sin((Math.PI * f) / 0.85) : 0) * flexK, bo = sm((f - 0.8) / 0.2) * flexK;
-    th = 25 * bo; ap = -((fore ? 35 : 30) + 10 * load) + 20 * bo; ac = fore ? 2 : -4;
+    const a = stanceAngles(fore, f, flexK); th = a.th; ap = a.ap; ac = fore ? 2 : -4;
   } else {
-    const fl = Math.sin(Math.PI * Math.min(1, u / 0.8)) * flexK, e = sm(u);
-    th = 25 * (1 - e) * (1 - e) + (fore ? 80 : 60) * fl;
-    ap = -15 + ((fore ? -35 : -30) + 15) * e + (fore ? 95 : 70) * fl;
-    ac = fore ? 2 + 58 * fl : -4 - 35 * fl;
+    // švih navazuje přesně na pózu v okamžiku zdvihu (f0) a končí v pózě došlapu
+    const fl = Math.sin(Math.PI * Math.min(1, u / 0.82)) ** 2 * flexK * amp, e = sm(u), a0 = stanceAngles(fore, f0, flexK);
+    th = a0.th * (1 - e) * (1 - e) + (fore ? 62 : 55) * fl;
+    ap = a0.ap + ((fore ? -35 : -30) - a0.ap) * e + (fore ? 72 : 62) * fl;
+    ac = fore ? 2 + 40 * fl : -4 - 28 * fl;
   }
   const t = th * D2R, c = Math.cos(t), s = Math.sin(t);
-  // otáčení kopyta: v opoře kolem špičky (pata se zvedá), ve švihu kolem středu
-  const piv = stance ? { x: hoof.x + 0.07, y: hoof.y } : hoof;
+  // otáčení kopyta: v opoře kolem špičky (pata se zvedá), ve švihu se střed otáčení plynule přesune ze špičky do středu
+  const po = stance ? 0.07 : 0.07 * (1 - sm(u / 0.35)), piv = { x: hoof.x + po, y: hoof.y };
   const rot = (p: V2): V2 => { const x = p.x - piv.x, y = p.y - piv.y; return { x: piv.x + x * c + y * s, y: piv.y - x * s + y * c }; };
   const cor = rot({ x: hoof.x - 0.01, y: hoof.y + 0.08 });
   const Lp = fore ? FORE.pastern : HIND.pastern, Lc = fore ? FORE.cannon : HIND.cannon;
@@ -80,28 +87,46 @@ export function distal(fore: boolean, hoof: V2, stance: boolean, f: number, u: n
 }
 
 /** Celá noha v rovině (model u, h): vrací klouby od kořene po kopyto. */
-export function solveLeg(fore: boolean, root: V2, hoof: V2, stance: boolean, f: number, u: number) {
-  // ohnutí zápěstí / spěnky se zmenší, kdyby horní část nohy nedosáhla (kopyto zůstává tam, kam patří)
-  let best = solveLegK(fore, root, hoof, stance, f, u, 1);
-  for (let q = 0.85; best.err > 1e-4 && q >= -1e-9; q -= 0.15) { const r = solveLegK(fore, root, hoof, stance, f, u, Math.max(0, q)); if (r.err < best.err) best = r; }
-  return best;
+export function solveLeg(fore: boolean, root: V2, hoof: V2, stance: boolean, f: number, u: number, f0 = 1, amp = 1) {
+  // nedosáhne-li horní část nohy: nejdřív se plynule zmenší ohnutí zápěstí / spěnky (největší proveditelné),
+  // až pak se lopatka natočí víc k zápěstí – vždy nejmenší nutná změna (půlení intervalu), takže póza
+  // nikdy nepřeskočí a kopyto zůstává tam, kam patří
+  const ok = (r: { soft: number }) => r.soft <= 1e-6;
+  const full = solveLegK(fore, root, hoof, stance, f, u, 1, f0, 0, amp);
+  if (ok(full)) return full;
+  const bis = (fn: (m: number) => ReturnType<typeof solveLegK>, okAt1: boolean) => {
+    // najde hranici proveditelnosti: okAt1 → největší m s ok, jinak nejmenší m s ok
+    let lo = 0, hi = 1, best = fn(okAt1 ? 1 : 1);
+    for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2, r = fn(m); if (ok(r) === okAt1) { lo = m; if (okAt1) best = r; } else { hi = m; if (!okAt1) best = r; } }
+    return best;
+  };
+  // přední noha ve švihu: nejdřív se vysune lopatka (přirozená protrakce), pak teprve méně ohnutí
+  if (fore && !stance) {
+    const w1 = solveLegK(fore, root, hoof, stance, f, u, 1, f0, 1, amp);
+    if (ok(w1)) return bis((m) => solveLegK(fore, root, hoof, stance, f, u, 1, f0, m, amp), false);
+  }
+  const wMax = fore && !stance ? 1 : 0;
+  const z = solveLegK(fore, root, hoof, stance, f, u, 0, f0, wMax, amp);
+  if (ok(z)) return bis((m) => solveLegK(fore, root, hoof, stance, f, u, 1 - m, f0, wMax, amp), false);
+  if (!fore) return z;
+  const w1 = solveLegK(fore, root, hoof, stance, f, u, 0, f0, 1, amp); if (!ok(w1)) return w1;
+  return bis((m) => solveLegK(fore, root, hoof, stance, f, u, 0, f0, m, amp), false);
 }
-function solveLegK(fore: boolean, root: V2, hoof: V2, stance: boolean, f: number, u: number, flexK: number) {
-  const d = distal(fore, hoof, stance, f, u, flexK);
+function solveLegK(fore: boolean, root: V2, hoof: V2, stance: boolean, f: number, u: number, flexK: number, f0: number, w: number, amp = 1) {
+  const d = distal(fore, hoof, stance, f, u, flexK, f0, amp);
   if (fore) {
-    // lopatka se natáčí s celou nohou (kořen = horní třetina lopatky)
-    const limb = Math.atan2(d.up.x - root.x, root.y - d.up.y), g = SCAP_A0 + 0.95 * (limb - NEUTRAL_LIMB);
-    let J = { x: root.x + Math.sin(g) * FORE.scap, y: root.y - Math.cos(g) * FORE.scap };
-    let r = ik2(J, d.up, FORE.hum, FORE.fore, -1);
-    if (r.err > 0) { // daleko vzadu: lopatka míří přímo k zápěstí
-      const dd = Math.hypot(d.up.x - root.x, d.up.y - root.y) || 1;
-      J = { x: root.x + ((d.up.x - root.x) / dd) * FORE.scap, y: root.y + ((d.up.y - root.y) / dd) * FORE.scap };
-      r = ik2(J, d.up, FORE.hum, FORE.fore, -1);
-    }
-    return { m: [root, J, r.J, d.up, d.fet, d.cor, d.hoofC], err: r.err, d };
+    // lopatka se natáčí s celou nohou podle polohy kopyta (plynulá dráha); w = dodatečné natočení k zápěstí
+    // (natočení podle bodu mezi kopytem a zápěstím: ve švihu zápěstí vede, lopatka se vysune dřív)
+    const mx = (hoof.x + d.up.x) / 2, my = (hoof.y + d.up.y) / 2, limb = Math.atan2(mx - root.x, root.y - my), g0 = SCAP_A0 + 0.95 * (limb - neutralLimb());
+    const gD = Math.atan2(d.up.x - root.x, root.y - d.up.y), g = g0 + (gD - g0) * w;
+    const J = { x: root.x + Math.sin(g) * FORE.scap, y: root.y - Math.cos(g) * FORE.scap }, r = ik2(J, d.up, FORE.hum, FORE.fore, -1);
+    return { m: [root, J, r.J, d.up, d.fet, d.cor, d.hoofC], err: r.err, soft: slack(J, d.up, FORE.hum + FORE.fore), d, fk: flexK, w };
   }
   const r = ik2(root, d.up, HIND.femur, HIND.tibia, 1);
-  return { m: [root, r.J, d.up, d.fet, d.cor, d.hoofC], err: r.err, d };
+  return { m: [root, r.J, d.up, d.fet, d.cor, d.hoofC], err: r.err, soft: slack(root, d.up, HIND.femur + HIND.tibia), d, fk: flexK, w };
+}
+/** rezerva dosahu: horní část nohy se nikdy úplně nenapne (u napnutého kloubu by IK škubala) */
+function slack(R: V2, C: V2, L: number) { return Math.max(0, Math.hypot(C.x - R.x, C.y - R.y) - 0.975 * L);
 }
 
 /** Kývání trupu, krku a hlavy z fáze cyklu (dvakrát za cyklus; plece a pánev v protifázi). */
@@ -123,11 +148,12 @@ export function horsePose(P: { X: number; Z: number }, hd: number, k: number, g:
     const W = hoofOf(lg), dx = W.X - P.X, dz = W.Z - P.Z;
     const hoof: V2 = { x: (dx * f.X + dz * f.Z) / k, y: W.H / k }, zH = (dx * l.X + dz * l.Z) / k;
     const R0 = fore ? SCAP0 : HIP0, root: V2 = { x: R0.x, y: R0.y + bob(R0.x) };
-    const s = solveLeg(fore, root, hoof, lg.stance, lg.stance ? lg.f : 0, lg.u);
+    const amp = lg.stance ? 1 : Math.max(0.35, Math.min(1, Math.hypot(lg.to.X - lg.from.X, lg.to.Z - lg.from.Z) / k / 0.7)); // krátký krok = menší ohnutí
+    const s = solveLeg(fore, root, hoof, lg.stance, lg.stance ? lg.f : 0, lg.u, lg.f0, amp);
     // příčně: kořen v ose nohy (±0,17), dole v kotvě kopyta
     const toW = (p: V2): W3 => { const a = Math.max(0, Math.min(1, p.y / root.y)), z = zH + (zS * 0.9 - zH) * a; return { X: P.X + k * (p.x * f.X + z * l.X), Z: P.Z + k * (p.x * f.Z + z * l.Z), H: k * p.y }; };
     const pts = s.m.map(toW);
-    return { pts, hoofRot: s.d.th, toe: toW(s.d.toe), heel: toW(s.d.heel), fore, left, m: s.m, err: s.err };
+    return { pts, hoofRot: s.d.th, toe: toW(s.d.toe), heel: toW(s.d.heel), fore, left, m: s.m, err: s.err, fk: s.fk, w: s.w };
   });
   return { P, hd, k, f, l, bob, neck: bm.neck + headUp, head: bm.head, legs, phi: g.phi, M };
 }

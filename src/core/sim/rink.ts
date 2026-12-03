@@ -72,8 +72,9 @@ export interface Skater {
   id: string; prof: SkateProfile; st: SkState; tSt: number;
   X: number; Z: number; psi: number; v: number; omega: number;
   /** vlastní smyčka: zmenšený obrys ledu (k) kolem posunutého středu; cílová rychlost */ lane: { cx: number; cz: number; k: number }; vCruise: number;
-  /** série odrazů: zbývá, interval, čas v kroku, noha odrazu (0/1), běží */ push: { left: number; int: number; t: number; foot: 0 | 1; on: boolean };
+  /** série odrazů: zbývá, interval, čas v kroku, noha odrazu (0/1), běží */ push: { left: number; int: number; t: number; foot: 0 | 1; on: boolean; /** základní interval série (každý odraz kolísá kolem něj) */ base?: number };
   glideLeft: number; feet: [Blade, Blade];
+  /** brusle pro pózu: plynule dotahují cílové polohy (přechody série / skluzu / brzdy bez cuknutí) */ fv?: [Blade, Blade];
   /** posun pánve do strany (L), náklon do oblouku (°), zaváhání (0–1) */ hipLat: number; roll: number; wob: number;
   restAt: number; restUntil: number; blocked: number; cautiousUntil: number; lastFall: number; lastTrick: number;
   trick?: { kind: TrickKind; t: number; dur: number; phase: 'prep' | 'do' | 'exit' } | null;
@@ -161,7 +162,7 @@ export function createSkater(id: string, prof: SkateProfile, geo: IceGeo, rng: R
   const s: Skater = {
     id, prof, st: prof === 'beginnerKid' ? 'MARCH' : 'SKATE', tSt: 0, X, Z, psi: ang + Math.PI / 2, v: 0, omega: 0, lane,
     vCruise: randRange(rng, P.v[0], P.v[1]) * (prof === 'beginnerKid' ? 1 : 0.9),
-    push: { left: 0, int: 1, t: 0, foot: 0, on: false }, glideLeft: randRange(rng, 0, 1),
+    push: { left: 0, int: 1, t: 0, foot: 0, on: false }, glideLeft: randRange(rng, 0, 2.6), // rozjezd každého v jinou chvíli
     feet: [{ c: 'glide', u: 0, lat: -P.stance, h: 0 }, { c: 'glide', u: 0, lat: P.stance, h: 0 }],
     hipLat: 0, roll: 0, wob: 0, blocked: 0, restAt: randRange(rng, 90, 260), restUntil: 0, cautiousUntil: 0, lastFall: -1e9, lastTrick: -1e9, rng, seedPhase: rand(rng) * 100,
   };
@@ -321,6 +322,7 @@ export function stepSkater(s: Skater, c: RinkCtx): void {
   if (s.st !== 'FALL') s.psi = wrap(s.psi + s.omega * dt);
   // ---- lokomoce: rychlost roste jen při zatíženém odrazu; skluz pomalu brzdí; brzda výrazněji
   stepLocomotion(s, c, vTarget);
+  smoothBlades(s, dt);
   // ---- posun po ledu (svět), hranice ledu (obrys minus šířka těla)
   const nx = s.X + Math.cos(s.psi) * s.v * dt, nz = s.Z + Math.sin(s.psi) * s.v * dt;
   const rn = railNearest(c.geo.poly, { X: nx, Z: nz });
@@ -342,6 +344,12 @@ export function stepSkater(s: Skater, c: RinkCtx): void {
 }
 
 /** Lokomoce: série odrazů (alternující nohy), přenos váhy, skluz, návrat volné nohy; brzda pluhem. */
+/** Brusle pro pózu plynule dotahují cíle z lokomoce (~0,07 s): přepnutí série / skluzu / brzdy bez skoku. */
+function smoothBlades(s: Skater, dt: number) {
+  if (!s.fv) { s.fv = [{ ...s.feet[0] }, { ...s.feet[1] }]; return; }
+  const k = 1 - Math.exp(-dt / 0.07);
+  for (let i = 0; i < 2; i++) { const f = s.fv[i], g = s.feet[i]; s.fv[i] = { c: g.c, u: f.u + (g.u - f.u) * k, lat: f.lat + (g.lat - f.lat) * k, h: f.h + (g.h - f.h) * k }; }
+}
 function stepLocomotion(s: Skater, c: RinkCtx, vTarget: number) {
   const P = SKATE_PROFILES[s.prof], dt = c.dt;
   const L = 1; // pózy v násobcích délky nohy (kostra je převede)
@@ -367,8 +375,9 @@ function stepLocomotion(s: Skater, c: RinkCtx, vTarget: number) {
   if (!s.push.on) {
     s.glideLeft -= dt;
     if (s.v < vTarget * 0.92 && s.glideLeft <= 0) {
-      s.push = { left: Math.round(randRange(s.rng, P.pushN[0], P.pushN[1])), int: randRange(s.rng, P.pushInt[0], P.pushInt[1]), t: 0, foot: s.push.foot === 0 ? 1 : 0, on: true };
-      if (s.v < 0.2) s.push.int = Math.min(s.push.int, 1.0); // rozjezd: krátký první odraz
+      const base = randRange(s.rng, P.pushInt[0], P.pushInt[1]);
+      s.push = { left: Math.round(randRange(s.rng, P.pushN[0], P.pushN[1])), int: base, base, t: 0, foot: s.push.foot === 0 ? 1 : 0, on: true };
+      if (s.v < 0.2) s.push.int = Math.min(s.push.int, randRange(s.rng, 0.8, 1.15)); // rozjezd: kratší první odraz (každý jinak dlouhý – ne všichni v jednom rytmu)
     }
   }
   const fIdx = s.push.foot, oIdx = (1 - fIdx) as 0 | 1, side = fIdx === 0 ? -1 : 1;
@@ -397,6 +406,7 @@ function stepLocomotion(s: Skater, c: RinkCtx, vTarget: number) {
     if (s.push.t >= T) {
       s.push.left--; c.st.stats.pushes++;
       s.push.t = 0; s.push.foot = oIdx;
+      s.push.int = (s.push.base ?? s.push.int) * randRange(s.rng, 0.9, 1.1); // každý odraz trochu jinak dlouhý (živý rytmus, bez synchronizace s ostatními)
       if (s.push.left <= 0 || s.v >= vTarget) { s.push.on = false; s.glideLeft = randRange(s.rng, P.glide[0], P.glide[1]); }
     }
   } else {
@@ -594,7 +604,7 @@ export function skatePose(s: Skater, t: number, opts: { kidArm?: boolean; partne
   const knee = P.knee + (pushing ? -0.015 : 0.01) + (s.st === 'BRAKE' ? 0.03 : 0) + (s.st === 'WOBBLE' ? 0.05 : 0);
   // pomalý plynulý signál pro drobnou variaci (ne náhoda každým snímkem)
   const sway = Math.sin(t * 0.9 + s.seedPhase) * 0.01;
-  let feet: [P3, P3] = [0, 1].map((i) => { const b = s.feet[i]; return { u: b.u, h: BLADE_H + b.h, lat: b.lat, th: b.c === 'return' ? -6 : 0 }; }) as [P3, P3];
+  let feet: [P3, P3] = [0, 1].map((i) => { const b = (s.fv ?? s.feet)[i]; return { u: b.u, h: BLADE_H + b.h, lat: b.lat, th: b.c === 'return' ? -6 : 0 }; }) as [P3, P3];
   const a = P.arms, cross = s.push.on ? (s.push.foot === 0 ? 1 : -1) * Math.sin(Math.PI * Math.min(1, ph / 0.85)) * 0.12 * (1 - a) : 0;
   let hands: [P3, P3] = [
     { u: 0.06 + a * 0.12 + cross, h: 0.98 + a * 0.15, lat: -(0.18 + a * 0.42) },

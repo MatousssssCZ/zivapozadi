@@ -118,6 +118,10 @@ Překryvy:
 - obálka spřežení (překážka pro chodce);
 - popisky LH / LF / RH / RF s oporou nebo švihem.
 
+## Plynulost nohou koně
+
+Póza nohy navazuje bez skoku: postup opory se počítá z uražené dráhy od došlapu, švih začíná přesně v póze v okamžiku zdvihu (i předčasného), kopyto se otáčí kolem špičky a střed otáčení se ve švihu plynule přesune; ohnutí ve švihu má nulovou rychlost na začátku i konci; když noha nedosáhne, ohnutí se zmenší / lopatka vysune plynule (nejmenší nutná změna), horní část nohy se nikdy úplně nenapne (u napnutého kloubu by IK škubala); krátký krok (srovnání nohou) má menší ohnutí. Druhá diference polohy kloubu za snímek je ≤ 0,025 m modelu (dřív až 0,14).
+
 ## Testy (`tests/horse.test.ts`)
 
 - **Pořadí došlapů:** LH → LF → RH → RF deset cyklů za sebou.
@@ -129,6 +133,7 @@ Překryvy:
 - **Krok při 0,8 m/s:** doba cyklu 1,5–1,7 s, podíl opory 0,68 ± 0,03.
 - **Nezávislost na kroku simulace:** 30, 60 i 120 Hz dávají stejné pořadí došlapů a stejnou dráhu (± 5 cm).
 - **Zastavení v každé ze čtyř čtvrtin cyklu:** švih se dokončí do 0,9 s, kůň stojí ve `WAITING` se všemi kopyty na zemi a po uvolnění cesty se znovu rozjede.
+- **Plynulost:** žádný kloub nohy nepřeskočí (druhá diference < 0,03 m za snímek) při rozjezdu, chůzi, zastavení i srovnání.
 - **Celý průjezd se zastávkou:** `PREPARE_START → STARTING → WALKING → STOPPING → SETTLING → WAITING → PREPARE_START → STARTING → WALKING → EXITED`.
 
 ## Soubory
