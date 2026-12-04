@@ -53,3 +53,14 @@ Další volby: `--chunk S`, `--crf N`, `--preset medium`, `--no-audio`, `--png` 
   obvykle mají; o skutečném použití rozhoduje zkušební zakódování.
 * Kreslení ve výchozím nastavení běží na procesoru (Canvas 2D s čtením pixelů); grafická karta urychlí kódování a – s volbou „Kreslení snímků: grafická karta“ – i kreslení (jen aplikace).
 * Export v prohlížeči (webová verze) kóduje přes WebCodecs postupně, jen MP4.
+
+## Export ve webové verzi (prohlížeč)
+- **Souběžně kreslit snímků**: N kreslících vláken (Web Worker); vlákno k kreslí snímky k, k+N, … a hlavní
+  vlákno je v pořadí předává kodéru (WebCodecs). Simulaci si každé vlákno krokuje samo (je levná proti kreslení).
+  Výsledek je vizuálně shodný s postupným exportem (PSNR > 50 dB), ne bit po bitu – pružné „dobíhání“ bambulí
+  a ocasů se při kreslení každého N-tého snímku počítá s větším krokem.
+- **Kreslení snímků**: procesor (softwarové plátno v každém vlákně) / grafická karta (plátna na GPU, snímky jdou
+  ke kodéru jako ImageBitmap bez kopírování).
+- **Kodek**: nejdřív se zkouší kodér na grafické kartě (`hardwareAcceleration: prefer-hardware`), pak procesor;
+  výsledek exportu ukáže „– grafická karta“ / „– procesor“. **AV1 kóduje grafická karta jen u RTX 40xx** (a novějších
+  Intel / AMD); na RTX 20xx / 30xx běží AV1 na procesoru a bývá nejpomalejší částí exportu – pro rychlost zvolte H.264 (NVENC).

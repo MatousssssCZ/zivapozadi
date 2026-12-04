@@ -34,7 +34,13 @@ async function pickWebEncoder(w: number, h: number, fps: number, crf: number, pr
     { label: 'H.264, vysoký proměnný datový tok', mux: 'avc', config: { codec: avcCodec, width: w, height: h, framerate: fps, bitrate: Math.round(w * h * fps * 0.25), bitrateMode: 'variable', latencyMode: 'quality' } },
   ];
   const order = pref === 'h264' ? cands.slice(2) : cands;
-  for (const c of order) { try { if ((await VideoEncoder.isConfigSupported(c.config)).supported) return c; } catch { /* další */ } }
+  // nejdřív kodér na grafické kartě (NVENC / Quick Sync / AMF přes WebCodecs), pak softwarový
+  for (const c of order) {
+    for (const hw of ['prefer-hardware', 'no-preference'] as const) {
+      const cfg = { ...c.config, hardwareAcceleration: hw } as VideoEncoderConfig;
+      try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) return { ...c, config: cfg, label: `${c.label}${hw === 'prefer-hardware' ? ' – grafická karta' : ' – procesor'}` }; } catch { /* další */ }
+    }
+  }
   return cands[3];
 }
 
@@ -235,7 +241,7 @@ export function createWebApi(): ZsApi {
       st.encoder.configure(pick.config);
       console.info('Export videa:', pick.label);
       ex = st;
-      return { firstChunk: 0, checkpoint: null, discardedStale: false };
+      return { firstChunk: 0, checkpoint: null, discardedStale: false, encoder: pick.label };
     },
     async exportSaveCheckpoint() { /* (v prohlížeči se export nenavazuje) */ },
     async exportBeginChunk() { /* jeden souvislý proud */ },

@@ -26,6 +26,27 @@ self.onmessage = async (ev: MessageEvent) => {
     ctx = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: m.raster !== 'gpu' })!;
     post({ type: 'ready' }); return;
   }
+  if (m.type === 'interleave') {
+    // prohlížeč: vlákno k kreslí snímky k, k+N, k+2N… na plátno na grafické kartě a posílá je jako ImageBitmap
+    // (bez kopírování pixelů); simulaci si krokuje samo od začátku – je levná proti kreslení a deterministická
+    stop = false;
+    try {
+      const { offset, stride, total, gpu } = m as unknown as { offset: number; stride: number; total: number; gpu: boolean }, spf = STEPS_PER_SECOND / fps;
+      // gpu: plátno na grafické kartě → ImageBitmap bez kopírování; jinak softwarové plátno ve vlákně → pixely
+      const cv = new OffscreenCanvas(W, H), g = cv.getContext('2d', { willReadFrequently: !gpu })!;
+      const sim = Simulation.create(project, manifests);
+      for (let f = offset; f < total && !stop; f += stride) {
+        while (sim.state.step < f * spf) sim.step();
+        renderFrame(g as unknown as CanvasRenderingContext2D, W, H, project, sim, images, f / fps);
+        const wait = new Promise<void>((r) => { ackWait = r; });
+        if (gpu) { const bmp = cv.transferToImageBitmap(); post({ type: 'bitmap', f, bmp }, [bmp]); }
+        else { const buf = g.getImageData(0, 0, W, H).data.buffer as ArrayBuffer; post({ type: 'bitmap', f, buf }, [buf]); }
+        await wait;
+      }
+      post({ type: 'chunkDone' });
+    } catch (e) { post({ type: 'error', error: (e as Error).message }); }
+    return;
+  }
   if (m.type !== 'job') return;
   stop = false;
   try {
