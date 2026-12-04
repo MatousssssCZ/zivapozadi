@@ -5,6 +5,7 @@
  * barvy jsou tlumené (zašlá červená kapota, zelenošedé blatníky), osvětlení z boku od západu slunce.
  * Kola se otáčejí podle ujeté dráhy (ne podle času), karoserie lehce vibruje motorem.
  */
+import { softPolyShadow } from './softShadow';
 import type { Camera, World } from '../scene/camera';
 import { toScreen } from '../scene/camera';
 import type { Vec2 } from '../math/vec';
@@ -53,8 +54,7 @@ export function drawTractor(ctx: Ctx, cam: Camera, P: World, hd: number, dist: n
   const lw = Math.max(0.6, 0.02 * ppm);
   // stín pod traktorem (měkký, podél podvozku a radlice)
   const sh = [[-1.7, -1.15], [1.9, -1.0], [2.5, -1.5], [3.0, 1.45], [1.9, 1.0], [-1.7, 1.15]].map(([x, z]) => proj([x, z, 0], false));
-  ctx.save(); ctx.fillStyle = 'rgba(60,50,80,0.3)'; ctx.filter = `blur(${Math.max(1, 0.14 * ppm).toFixed(1)}px)`;
-  ctx.beginPath(); sh.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.fill(); ctx.restore();
+  softPolyShadow(ctx, sh, 'rgba(60,50,80,0.3)', Math.max(1, 0.14 * ppm));
 
   const rotR = -dist / 0.72, rotF = -dist / 0.45;
   const faces: Face[] = [

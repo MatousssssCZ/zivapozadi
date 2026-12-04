@@ -4,6 +4,7 @@
  * (vzdálený konec vpředu → sníh jde k pravé krajnici), dva oranžové majáky, řidič za sklem.
  * Model x vpřed, z doleva, h nahoru (m); kola se otáčí podle ujeté dráhy.
  */
+import { softPolyShadow } from './softShadow';
 import type { Camera, World } from '../scene/camera';
 import { place, box, wheel, drawFaces, type Face, type V3 } from './lowpoly3d';
 
@@ -17,8 +18,7 @@ export function drawTruck(ctx: Ctx, cam: Camera, P: World, hd: number, kS: numbe
   const pl = place(cam, P, hd, kS), zB = TRUCK.zB, rotF = -d.dist / TRUCK.r;
   // stín
   const sh = [[-3.9, -zB - 0.2], [4.3, -1.6], [4.4, 1.6], [-3.9, zB + 0.1]].map(([x, z]) => pl.proj([x, z, 0]));
-  ctx.save(); ctx.fillStyle = 'rgba(20,25,50,0.38)'; ctx.filter = `blur(${Math.max(1, 0.15 * ppm).toFixed(1)}px)`;
-  ctx.beginPath(); sh.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.fill(); ctx.restore();
+  softPolyShadow(ctx, sh, 'rgba(20,25,50,0.38)', Math.max(1, 0.15 * ppm));
   const F: Face[] = [];
   for (const x of [TRUCK.axF, ...TRUCK.axR]) for (const s of [1, -1]) F.push(...wheel(x, s * (zB - 0.2), TRUCK.r, 0.32, rotF));
   F.push(...box(-3.7, 3.5, -0.55, 0.55, 0.45, 0.75, DARK)); // rám

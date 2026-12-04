@@ -4,6 +4,7 @@
  * vzdálené nohy → vzdálená oj a postraňek → trup, ocas, krk, hlava, hříva → postroj → bližší nohy →
  * bližší postraňek a oj → poutka → opratě.
  */
+import { softPolyShadow } from './softShadow';
 import type { Camera } from '../scene/camera';
 import { toScreen } from '../scene/camera';
 import type { Vec2 } from '../math/vec';
@@ -62,8 +63,7 @@ export function drawHorse(ctx: Ctx, cam: Camera, H: HorsePose, o: HorseDrawOpts)
   // stín pod koněm
   {
     const sh = [[-0.95, -0.32], [0.9, -0.3], [1.0, 0.3], [-0.95, 0.32]].map(([u, z]) => toScreen(cam, { X: H.P.X + H.k * (u * H.f.X + z * H.l.X), Z: H.P.Z + H.k * (u * H.f.Z + z * H.l.Z) }));
-    ctx.save(); ctx.fillStyle = 'rgba(60,50,80,0.26)'; ctx.filter = `blur(${Math.max(1, 0.12 * ppm).toFixed(1)}px)`;
-    ctx.beginPath(); sh.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.fill(); ctx.restore();
+    softPolyShadow(ctx, sh, 'rgba(60,50,80,0.26)', Math.max(1, 0.12 * ppm));
   }
 
   // ---------------------------------------------------------------- pomocné: obrys končetiny

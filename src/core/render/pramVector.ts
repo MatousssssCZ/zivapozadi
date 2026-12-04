@@ -3,6 +3,7 @@
  * z ujeté dráhy, přední kolečka natočená), korba s odpružením, stříška u madla, deka (uhlazená /
  * shrnutá podle stavu), madlo. Pořadí: vzdálená kola → podvozek → korba → deka → stříška → bližší kola.
  */
+import { softPolyShadow } from './softShadow';
 import type { Camera, World } from '../scene/camera';
 import { toScreen } from '../scene/camera';
 import type { Vec2 } from '../math/vec';
@@ -18,8 +19,7 @@ export function drawPram(ctx: Ctx, cam: Camera, st: PramState, ppm: number, body
   const half = PRAM.track / 2, nearZ = (Math.cos(psi) * half) < 0 ? half : -half; // blíž = menší Z
   const bob = st.bob;
   // stín
-  ctx.save(); ctx.fillStyle = 'rgba(60,70,100,0.2)'; ctx.filter = `blur(${Math.max(0.5, 0.04 * ppm).toFixed(1)}px)`;
-  poly(ctx, [P(-0.1, -half, 0), P(PRAM.wheelbase + 0.1, -half, 0), P(PRAM.wheelbase + 0.1, half, 0), P(-0.1, half, 0)]); ctx.fill(); ctx.restore();
+  softPolyShadow(ctx, [P(-0.1, -half, 0), P(PRAM.wheelbase + 0.1, -half, 0), P(PRAM.wheelbase + 0.1, half, 0), P(-0.1, half, 0)], 'rgba(60,70,100,0.2)', Math.max(0.5, 0.04 * ppm));
   const wheel = (x: number, z: number, r: number, phi: number, steer: number) => {
     const cs = Math.cos(steer), sn = Math.sin(steer);
     const pt = (a: number, rr: number) => { const dx = Math.cos(a) * rr; return P(x + dx * cs, z + dx * sn, r + Math.sin(a) * rr); };

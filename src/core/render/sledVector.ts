@@ -5,6 +5,7 @@
  * algoritmus podle hloubky stran). Drobné poskakování na nerovnostech sněhu je funkcí ujeté dráhy
  * (stojící saně se nehýbou), ne časovače.
  */
+import { softPolyShadow } from './softShadow';
 import type { Camera, World } from '../scene/camera';
 import { toScreen } from '../scene/camera';
 import { SLED } from '../sim/sled';
@@ -44,7 +45,7 @@ export function drawVectorSled(ctx: Ctx, cam: Camera, S: World, hd: number, kind
   const P = projector(cam, S, hd, H0 + Math.max(0, bump), pitch);
   // stín na sněhu (měkký, pod celými saněmi)
   const g0 = projector(cam, S, hd, H0, pitch0), sh = [g0(-L / 2, -Wd / 2, 0), g0(L / 2, -Wd / 2, 0), g0(L / 2, Wd / 2, 0), g0(-L / 2, Wd / 2, 0)];
-  ctx.save(); ctx.fillStyle = 'rgba(70,80,110,0.22)'; ctx.filter = `blur(${Math.max(0.5, 0.03 * ppm).toFixed(1)}px)`; poly(ctx, sh); ctx.fill(); ctx.restore();
+  softPolyShadow(ctx, sh, 'rgba(70,80,110,0.22)', Math.max(0.5, 0.03 * ppm));
   // strana blíž ke kameře = větší Z ve světě? (kamera hledí do +Z: blíž je menší Z)
   const zSide = (z: number) => S.Z + Math.sin(hd) * 0 + Math.cos(hd) * z;
   const nearZ = zSide(Wd / 2) < zSide(-Wd / 2) ? Wd / 2 : -Wd / 2, farZ = -nearZ;

@@ -416,8 +416,10 @@ function drawAgent(ctx: Ctx, project: ProjectFile, sim: Simulation, a: AgentStat
     const H = (amb ? 175 : 150) * cv.scale, W = (amb ? 130 : 90) * cv.scale;
     const rect = { x: cv.x - W / 2, y: cv.y - H, w: W, h: H + 6 * cv.scale };
     const soft = U?.soft && far > 0.3 ? 0.18 + 0.4 * (far - 0.3) : 0;
-    if (drawLitROI(ctx, rect, (c) => { if (soft) c.filter = `blur(${soft.toFixed(2)}px)`; drawAgentBody(c, project, sim, a, cv, m, images); if (soft) c.filter = 'none'; },
-      (c) => { if (lit.g > 0.006) warmOverlay(c, rect, lit.g, lit.color, lit.dx, 0.55); if (amb) gradeOverlay(c, rect, amb, far, gk); })) { agentBreath(ctx, project, a, cv, sim.characterOf(a.id)?.carol); return; }
+    // změkčení vzdálených postav: místo filtru rozmazání (na procesoru velmi drahý) se postava kreslí v nižším
+    // rozlišení a při vložení se plynule zvětší – stejně jemně měkké obrysy, zlomek času
+    if (drawLitROI(ctx, rect, (c) => { drawAgentBody(c, project, sim, a, cv, m, images); },
+      (c) => { if (lit.g > 0.006) warmOverlay(c, rect, lit.g, lit.color, lit.dx, 0.55); if (amb) gradeOverlay(c, rect, amb, far, gk); }, soft ? 1 / (1 + soft * 1.7) : 1)) { agentBreath(ctx, project, a, cv, sim.characterOf(a.id)?.carol); return; }
   }
   drawAgentBody(ctx, project, sim, a, cv, m, images);
   agentBreath(ctx, project, a, cv, sim.characterOf(a.id)?.carol);
@@ -529,11 +531,11 @@ let litCtx: { objects: SceneObject[]; assets: Map<string, AssetEntry>; t: number
  * plátna nejsou k dispozici (pak volající kreslí přímo).
  */
 let roiPool: { c: { width: number; height: number; getContext(k: '2d'): unknown } } | null = null;
-function drawLitROI(ctx: Ctx, rect: { x: number; y: number; w: number; h: number }, draw: (c: Ctx) => void, fx: (c: Ctx) => void): boolean {
+function drawLitROI(ctx: Ctx, rect: { x: number; y: number; w: number; h: number }, draw: (c: Ctx) => void, fx: (c: Ctx) => void, res = 1): boolean {
   const f = getCanvasFactory();
   const tr = (ctx as unknown as { getTransform?: () => { a: number } }).getTransform?.();
   if (!f || !tr) return false;
-  const k = Math.max(0.25, tr.a);
+  const k = Math.max(0.25, tr.a) * res; // res < 1: nižší rozlišení → měkčí obrys po zvětšení
   const w = Math.max(1, Math.ceil(rect.w * k)), h = Math.max(1, Math.ceil(rect.h * k));
   if (!roiPool || roiPool.c.width < w || roiPool.c.height < h) roiPool = { c: f(Math.max(w, roiPool?.c.width ?? 0), Math.max(h, roiPool?.c.height ?? 0)) as never };
   const c = roiPool.c.getContext('2d') as Ctx;

@@ -5,6 +5,7 @@
  * (vzdálená ližina → vzdálený bok zevnitř → interiér → cestující → deka → bližší bok → bližší ližina),
  * takže postavy sedí uvnitř a bližší bok je zakryje od pasu dolů v obou směrech jízdy.
  */
+import { softPolyShadow } from './softShadow';
 import type { Camera } from '../scene/camera';
 import type { Vec2 } from '../math/vec';
 import { drawMesh, meshProjector, box, type MFace, type MeshPose, type V3 } from './mesh3d';
@@ -39,8 +40,7 @@ export function drawSleigh(ctx: Ctx, cam: Camera, m: MeshPose, o: SleighDraw) {
   // stín pod saněmi
   {
     const sh = [[-1.25, -0.6], [1.15, -0.55], [1.25, 0.55], [-1.25, 0.6]].map(([x, z]) => proj([x, z, 0]));
-    ctx.save(); ctx.fillStyle = 'rgba(60,50,80,0.28)'; ctx.filter = `blur(${Math.max(1, 0.12 * ppm).toFixed(1)}px)`;
-    ctx.beginPath(); sh.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.fill(); ctx.restore();
+    softPolyShadow(ctx, sh, 'rgba(60,50,80,0.28)', Math.max(1, 0.12 * ppm));
   }
   const runner = (z: number): MFace[] => {
     const out: MFace[] = [];

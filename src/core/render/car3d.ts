@@ -5,6 +5,7 @@
  * dole), takže ometání ubírá jen tam, kde se smeták dotkl; tloušťka buňky = množství (0–1).
  * Model x vpřed, z doleva (od řidiče), h nahoru (m), počátek uprostřed na zemi.
  */
+import { softPolyShadow } from './softShadow';
 import type { Camera, World } from '../scene/camera';
 import type { Vec2 } from '../math/vec';
 import { place, box, drawFaces, shadeColor as shade, type Face, type V3 } from './lowpoly3d';
@@ -455,8 +456,7 @@ export function drawCar(ctx: Ctx, cam: Camera, P: World, hd: number, kS: number,
   const g = carGeo(look.body), pl = place(cam, P, hd, kS);
   // měkký stín pod autem
   const sh = [[-g.L / 2 - 0.1, -g.zB - 0.15], [g.L / 2 + 0.1, -g.zB - 0.15], [g.L / 2 + 0.1, g.zB + 0.1], [-g.L / 2 - 0.1, g.zB + 0.1]].map(([x, z]) => pl.proj([x, z, 0]));
-  ctx.save(); ctx.fillStyle = 'rgba(20,25,50,0.35)'; ctx.filter = `blur(${Math.max(1, 0.12 * ppm).toFixed(1)}px)`;
-  ctx.beginPath(); sh.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.fill(); ctx.restore();
+  softPolyShadow(ctx, sh, 'rgba(20,25,50,0.35)', Math.max(1, 0.12 * ppm));
   // hromádky smetaného sněhu vedle auta (na zemi u chodníku / u silnice)
   for (const [side, amt] of [[-1, d.pile?.kerb ?? 0], [1, d.pile?.road ?? 0]] as const) {
     if (amt < 0.03) continue;
