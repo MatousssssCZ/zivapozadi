@@ -67,3 +67,14 @@ export function objectsAt(p: ProjectFile, sim: Simulation | null, m: Vec2): stri
   }
   return out;
 }
+
+/** Trasy (kůň, traktor, sáně, kočárek, stopy) procházející blízko bodu m – i když jsou značky editoru skryté. */
+export function pathsAt(p: ProjectFile, m: Vec2, tol: number): string[] {
+  const out: string[] = [];
+  for (const ep of editPaths(p)) {
+    if (ep.style === 'points' || ep.style === 'poly') continue;
+    const q = pathPts(p, ep.id) ?? [];
+    for (let i = 0; i < q.length - 1; i++) if (distPointSegment(m, q[i], q[i + 1]) <= tol) { out.push(ep.id); break; }
+  }
+  return out;
+}

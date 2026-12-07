@@ -7,6 +7,7 @@ import { dist } from '../core/math/vec';
 import { getActivity } from '../core/activities/registry';
 import { pointInPolygon } from '../core/math/geom';
 import { zs } from './api';
+import { editPaths, pathPts, removableLabel } from './editPaths';
 
 const P = () => store.state.project!;
 
@@ -82,6 +83,31 @@ export function deleteObject(id: string) {
   });
   const sel = store.state.selection;
   if (sel && (sel.kind === 'object' || sel.kind === 'point') && sel.id === id) store.set({ selection: null });
+}
+
+/** Odstraní trasu i s činností po ní (kůň se saněmi, traktor, sáně, kočárek, stopa běžkařů). Vrátit lze Ctrl+Z. */
+export function removePathFeature(id: string) {
+  const p = P(), label = removableLabel(p, id); if (!label) return;
+  const name = editPaths(p).find((e) => e.id === id)?.label ?? 'trasa';
+  const dropRoutines = (d: ProjectFile, rs: string[]) => {
+    const gone = new Set(d.characters.filter((c) => c.routine && rs.includes(c.routine)).map((c) => c.id));
+    d.characters = d.characters.filter((c) => !gone.has(c.id));
+    for (const e of d.schedule) if (e.characterId && gone.has(e.characterId)) e.characterId = null;
+  };
+  store.edit(`Odstranění: ${name}`, (d) => {
+    if (id === 'horse') { delete d.horseSleigh; dropRoutines(d, ['coachman', 'sleigh']); d.dismissed = [...new Set([...(d.dismissed ?? []), 'horseSleigh'])]; }
+    else if (id === 'plow') { delete d.plow; dropRoutines(d, ['plow']); }
+    else if (id === 'sled') { delete d.sled; dropRoutines(d, ['sled']); }
+    else if (id === 'pram') { delete d.pram; dropRoutines(d, ['pram']); }
+    else {
+      const m = /^ep:(.+):([^:]+)$/.exec(id); if (!m) return;
+      const key = JSON.stringify(pathPts(d, id));
+      // všechny epizody po stejné stopě (dva běžkaři po jedné stopě)
+      d.episodes = (d.episodes ?? []).filter((e) => JSON.stringify(e.paths?.[m[2]]) !== key);
+    }
+  });
+  if (store.state.selection?.kind === 'path' && store.state.selection.id === id) store.set({ selection: null });
+  store.toast('info', `Odstraněno: ${name} (vrátit: Ctrl+Z)`, 3000);
 }
 
 function removeNode(d: ProjectFile, id: string) {

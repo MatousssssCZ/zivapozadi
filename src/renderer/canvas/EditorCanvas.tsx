@@ -4,7 +4,7 @@ import { drawActivityZone, drawEditPaths } from '../activityOverlay';
 import { store, useEditor } from '../store';
 import { drawScene } from '../../core/render/sceneRenderer';
 import { drawOverlay } from '../overlay';
-import { hitTest, objectsAt, type Hit } from './hitTest';
+import { hitTest, objectsAt, pathsAt, type Hit } from './hitTest';
 import type { Vec2 } from '../../core/math/vec';
 import { dist } from '../../core/math/vec';
 import { addArea, addCharacter, addNode, addZone, connectNodes, placeAsset } from '../ops';
@@ -178,7 +178,7 @@ export function EditorCanvas() {
   const openActions = (e: React.MouseEvent, m: Vec2, px: number) => {
     const st = store.state; if (!st.project) return;
     const hit = hitTest(st.project, store.sim.sim, null, m, px, false);
-    const items = actionsAt(m, hit?.kind === 'character' ? hit.id : null, objectsAt(st.project, store.sim.sim, m));
+    const items = actionsAt(m, hit?.kind === 'character' ? hit.id : null, objectsAt(st.project, store.sim.sim, m), pathsAt(st.project, m, 14 * px));
     const r = wrap.current!.getBoundingClientRect();
     store.set({ actionMenu: { x: Math.min(e.clientX - r.left, r.width - 230), y: Math.min(e.clientY - r.top, r.height - 24 * items.length - 10), items } });
   };

@@ -335,6 +335,8 @@ export interface ProjectFile {
   formatVersion: number;
   meta: { name: string; createdAt: string; modifiedAt: string; appVersion: string };
   seed: number;
+  /** části scény, které uživatel odstranil (ukázková scéna je při otevření nedoplní zpět), např. „horseSleigh“ */
+  dismissed?: string[];
   scene: SceneSettings;
   assets: AssetEntry[];
   objects: SceneObject[];

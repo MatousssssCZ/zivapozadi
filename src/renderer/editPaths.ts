@@ -45,6 +45,16 @@ export function editPaths(p: ProjectFile): EditPath[] {
   return out;
 }
 
+/** Trasy, které lze odstranit i s tím, co po nich jezdí / chodí (spřežení, traktor, sáně, kočárek, běžkaři). */
+export function removableLabel(p: ProjectFile, id: string): string | null {
+  if (id === 'horse' && p.horseSleigh) return 'koně se saněmi (i kočího a cestující)';
+  if (id === 'plow' && p.plow) return 'traktor s radlicí a jeho trasu';
+  if (id === 'sled' && p.sled) return 'rodiče se sáněmi a jejich dráhu';
+  if (id === 'pram' && p.pram) return 'procházku s kočárkem';
+  if (/^ep:/.test(id) && pathPts(p, id)) return 'stopu i s běžkaři';
+  return null;
+}
+
 /** body trasy (živé pole v projektu – lze měnit uvnitř store.edit) */
 export function pathPts(p: ProjectFile, id: string): Vec2[] | undefined {
   if (id === 'plow') return p.plow?.path;

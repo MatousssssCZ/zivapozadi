@@ -30,7 +30,7 @@ export function refreshDemoLayers(user: ProjectFile, bundled: ProjectFile): bool
   // zpěváci koled (nové postavy přibalené scény) – do kopie, jen pokud tam ještě nejsou
   for (const c of bundled.characters) if (c.routine === 'caroler' && !user.characters.some((x) => x.id === c.id)) { user.characters.push(structuredClone(c)); ch = true; }
   // kůň se saněmi: spřežení a jeho posádka (kočí, cestující) – jen pokud kopie spřežení ještě nemá
-  if (bundled.horseSleigh && !user.horseSleigh) {
+  if (bundled.horseSleigh && !user.horseSleigh && !user.dismissed?.includes('horseSleigh')) {
     user.horseSleigh = structuredClone(bundled.horseSleigh); ch = true;
     for (const c of bundled.characters) if ((c.routine === 'coachman' || c.routine === 'sleigh') && !user.characters.some((x) => x.id === c.id)) user.characters.push(structuredClone(c));
   }

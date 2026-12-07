@@ -8,7 +8,8 @@ import type { Vec2 } from '../../core/math/vec';
 import type { FallVariant } from '../../core/anim/fallPoses';
 import type { TrickKind } from '../../core/sim/rink';
 import { pointInPolygon } from '../../core/math/geom';
-import { clearingCommand, deleteObject } from '../ops';
+import { clearingCommand, deleteObject, removePathFeature } from '../ops';
+import { editPaths, removableLabel } from '../editPaths';
 import { cameraFor, toScreen } from '../../core/scene/camera';
 
 export interface MenuItem { label: string; run?: () => void; head?: boolean; /** nevratná / mazací akce (červeně) */ danger?: boolean }
@@ -22,7 +23,7 @@ const TRICKS: [TrickKind, string][] = [['jump', 'Skok s otočkou'], ['arabesque'
 const FALLS: [FallVariant, string][] = [['back', 'Pád dozadu do sedu'], ['forward', 'Zakopnutí dopředu'], ['side', 'Uklouznutí bokem'], ['saved', 'Zachycené uklouznutí']];
 
 /** Položky nabídky pro bod ve scéně (m) a případnou postavu pod kurzorem. */
-export function actionsAt(m: Vec2, agentId: string | null, objectIds: string[] = []): MenuItem[] {
+export function actionsAt(m: Vec2, agentId: string | null, objectIds: string[] = [], pathIds: string[] = []): MenuItem[] {
   const sim = store.sim.sim, p = store.state.project; if (!sim || !p) return [];
   const items: MenuItem[] = [];
   // prvky scény pod kurzorem (nejbližší první) – odstranění, vrátit jde Ctrl+Z
@@ -30,6 +31,12 @@ export function actionsAt(m: Vec2, agentId: string | null, objectIds: string[] =
   if (objs.length) {
     items.push({ label: objs.length > 1 ? 'Prvky scény' : 'Prvek scény', head: true });
     for (const o of objs) items.push({ label: `Odstranit „${o.name}“`, danger: true, run: () => { deleteObject(o.id); store.toast('info', `Odstraněno: ${o.name} (vrátit: Ctrl+Z)`, 3000); } });
+  }
+  // trasy pod kurzorem (kůň se saněmi, traktor, sáně, kočárek, stopa běžkařů)
+  const eps = editPaths(p);
+  for (const id of pathIds) {
+    const what = removableLabel(p, id), ep = eps.find((e) => e.id === id); if (!what || !ep) continue;
+    items.push({ label: `${ep.icon} ${ep.label}`, head: true }, { label: 'Upravit trasu', run: () => store.set({ selection: { kind: 'path', id } }) }, { label: `Odstranit ${what}`, danger: true, run: () => removePathFeature(id) });
   }
   const a = agentId ? sim.state.agents.find((x) => x.id === agentId) : undefined;
   if (a?.onIce) {

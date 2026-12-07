@@ -4,11 +4,11 @@ import { Row, NumField, TextField, Select, Check, Section } from './fields';
 import type { ProjectFile, SceneObject, Layer, InteractionPointKind, StopConfig } from '../../core/model/types';
 import { getActivity, listActivityDefinitions } from '../../core/activities/registry';
 import { newId } from '../../core/model/ids';
-import { deleteSelection, duplicateSelection } from '../ops';
+import { deleteSelection, duplicateSelection, removePathFeature } from '../ops';
 import { formatTime } from './BottomPanel';
 import { defaultIntegration, lantern } from '../../core/render/integration';
 import { AppearanceEditor, CharacterPreview } from './CharacterGenerator';
-import { editPaths, pathPts, mutatePath } from '../editPaths';
+import { editPaths, pathPts, mutatePath, removableLabel } from '../editPaths';
 import { ActivityList, ActivityProps } from './ActivityPanel';
 
 const deg = (r: number | undefined) => Math.round(((r ?? 0) * 180) / Math.PI);
@@ -365,6 +365,7 @@ function PathProps({ p, id }: { p: ProjectFile; id: string }) {
       <div className="actions">
         {!ep.fixed && <button onClick={() => mut(`${ep.label}: obrácení`, (a) => { a.reverse(); })}>Obrátit směr</button>}
         <button onClick={() => store.set({ selection: null })}>Hotovo</button>
+        {removableLabel(p, id) && <button className="danger" onClick={() => removePathFeature(id)}>Odstranit {removableLabel(p, id)}</button>}
       </div>
     </Section>
   );

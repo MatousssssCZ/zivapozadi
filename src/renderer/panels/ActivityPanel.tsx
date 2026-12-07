@@ -7,7 +7,8 @@ import { store, useEditor, useSimTick } from '../store';
 import { Row, NumField, Section, Check, Select } from './fields';
 import type { ProjectFile } from '../../core/model/types';
 import { sceneActivities, type SceneActivity } from '../sceneActivities';
-import { editPaths, pathPts } from '../editPaths';
+import { editPaths, pathPts, removableLabel } from '../editPaths';
+import { removePathFeature } from '../ops';
 import { ZoneProps, HillProps, PlowProps, live, simAct, upd } from './RightPanel';
 import { CrowdMix } from './CrowdMix';
 import { HorseSleighProps } from './HorseSleighPanel';
@@ -53,7 +54,9 @@ function PathButtons({ p, a }: { p: ProjectFile; a: SceneActivity }) {
   const all = editPaths(p), key = (id: string) => JSON.stringify(pathPts(p, id) ?? null);
   const ids = [...new Set((a.paths ?? []).map((id) => (all.find((x) => x.id === id) ?? all.find((x) => key(x.id) === key(id)))?.id).filter((x): x is string => !!x))];
   if (!ids.length) return null;
-  return <div className="actions">{ids.map((id) => { const e = all.find((x) => x.id === id)!; return <button key={id} onClick={() => store.set({ selection: { kind: 'path', id } })}>✎ Upravit trasu – {e.label.toLowerCase()}</button>; })}</div>;
+  const rm = ids.find((id) => removableLabel(p, id));
+  return <div className="actions">{ids.map((id) => { const e = all.find((x) => x.id === id)!; return <button key={id} onClick={() => store.set({ selection: { kind: 'path', id } })}>✎ Upravit trasu – {e.label.toLowerCase()}</button>; })}
+    {rm && <button className="danger" onClick={() => { removePathFeature(rm); store.set({ selection: null, activitiesOpen: true }); }}>Odstranit {removableLabel(p, rm)}</button>}</div>;
 }
 
 export function ActivityProps({ p, id }: { p: ProjectFile; id: string }) {
