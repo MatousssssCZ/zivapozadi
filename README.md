@@ -61,6 +61,12 @@ npm run dist:mac
 Výstup je ve složce `release/` (Windows: NSIS instalátor, macOS: DMG). Podepisování/notarizace
 pro macOS není nastaveno. Na Linuxu lze ověřit zabalení příkazem `npx electron-builder --linux dir`.
 
+Windows: instalátor ani `.exe` se nepodepisují a neupravují se jejich prostředky
+(`signAndEditExecutable: false`). Nástroj `winCodeSign`, který by k tomu electron-builder stahoval,
+obsahuje symbolické odkazy a jeho rozbalení bez práv správce / režimu pro vývojáře selže. Pokud
+`npm install` nespustí instalační skript FFmpeg (npm 11+ s `allowScripts`), stáhněte jej ručně:
+`node node_modules\ffmpeg-static\install.js`.
+
 ## Testy a ověření
 
 ```bash
