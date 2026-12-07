@@ -4,7 +4,7 @@ import { promises as fs, existsSync } from 'node:fs';
 import { loadCharacterManifest, loadProject, saveProject, createProjectDir, importAssetFile, readProjectFile, copyProjectDir, PROJECT_EXT, ProjectIOError } from '../src/node/projectIO';
 import { readBuiltinLibrary, copyBuiltinAsset } from '../src/node/builtin';
 import { locateFfmpeg, ffmpegHasEncoder, probeDuration } from '../src/node/ffmpeg';
-import { NodeEncoderHost } from '../src/node/exportHost';
+import { NodeEncoderHost, StreamFileHost } from '../src/node/exportHost';
 import { createEmptyProject } from '../src/core/model/defaults';
 import type { ProjectFile, AssetEntry } from '../src/core/model/types';
 import { refreshDemoBackground, refreshDemoLayers } from '../src/core/model/demoRefresh';
@@ -19,6 +19,7 @@ const DEMOS: Record<string, string> = { namesti: 'Vanocni-namesti', radnice: 'Na
 
 let win: BrowserWindow | null = null;
 let encoder: NodeEncoderHost | null = null;
+let stream: StreamFileHost | null = null;
 let closeConfirmed = false;
 
 if (process.env.ZIMNI_SCENA_HEADLESS_GPU === '0') app.disableHardwareAcceleration();
@@ -175,6 +176,16 @@ handle('export:frame', (buf: Uint8Array, chunk?: number) => enc().writeFrame(buf
 handle('export:endChunk', (i: number) => enc().endChunk(i));
 handle('export:finalize', async () => { const r = await enc().finalize(); encoder = null; return r; });
 handle('export:abort', async () => { await encoder?.abort(); encoder = null; });
+// rychlá cesta: video zakódované v rendereru (WebCodecs) se jen zapisuje na disk
+handle('export:streamOpen', async (outputPath: string, projectDir: string, plan: ExportPlan) => {
+  await stream?.abort();
+  stream = new StreamFileHost(locateFfmpeg()?.path ?? null, outputPath, projectDir);
+  await stream.open(plan);
+});
+const str = () => { if (!stream) throw new Error('Export není připraven.'); return stream; };
+handle('export:streamWrite', (data: Uint8Array, position: number) => str().write(data, position));
+handle('export:streamFinish', async () => { const r = await str().finish(); stream = null; return r; });
+handle('export:streamAbort', async () => { await stream?.abort(); stream = null; });
 handle('shell:show', (p: string) => shell.showItemInFolder(p));
 
 app.whenReady().then(() => {

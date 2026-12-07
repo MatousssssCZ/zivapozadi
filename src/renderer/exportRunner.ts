@@ -7,6 +7,7 @@ import type { ProjectFile } from '../core/model/types';
 import type { CharacterManifest } from '../core/anim/manifest';
 import type { AssetImages } from '../core/render/sceneRenderer';
 import { zs } from './api';
+import { desktopWebCodecsHost } from './webcodecs';
 
 /** Enkodér přes IPC (FFmpeg běží v hlavním procesu). `writeFrame` čeká na převzetí ⇒ omezená fronta. */
 export function ipcEncoderHost(outputPath: string, projectDir: string): EncoderHost {
@@ -111,13 +112,21 @@ async function runWebInterleaved(project: ProjectFile, manifests: Record<string,
     const out = await host.finalize();
     return { outputPath: out.outputPath, frames: total, elapsedSec: Date.now() / 1000 - t0, resumedFromChunk: 0, discardedStale: false, finalStateHash: '', encoder: prep.encoder, workers: n };
   } catch (e) {
-    if (e instanceof ExportCancelled) await host.abort?.();
+    await host.abort?.().catch(() => {});
     throw e;
   } finally { for (const w of ws) w.terminate(); for (const b of ready.values()) if (!(b instanceof ArrayBuffer)) b.close(); }
 }
 
 export async function exportVideo(project: ProjectFile, manifests: Record<string, CharacterManifest>, plan: ExportPlan, dir: string, outputPath: string, images: AssetImages,
   onProgress: (p: ExportProgress) => void, signal: { cancelled: boolean }): Promise<ExportResult> {
+  // aplikace: kodér grafické karty přes WebCodecs (snímky jdou z plátna rovnou do kodéru, na disk jen hotová data);
+  // procesor / 10 bitů / PNG nebo karta bez kodéru → FFmpeg po částech (s navazováním)
+  const fast = zs().exportCanvasFrame ? null : await desktopWebCodecsHost(outputPath, dir, plan);
+  if (fast) {
+    const nw = plan.workers === 1 ? 1 : exportWorkers(plan.workers);
+    if (nw > 1 && typeof OffscreenCanvas !== 'undefined') return runWebInterleaved(project, manifests, plan, fast, images, nw, onProgress, signal);
+    return runExport(project, manifests, plan, fast, offscreenRenderer(project, images, plan.width, plan.height, plan.raster !== 'gpu'), { onProgress, signal });
+  }
   const host = ipcEncoderHost(outputPath, dir);
   // prohlížeč (WebCodecs) kóduje postupně z plátna; aplikace kreslí části souběžně ve vláknech
   if (zs().exportCanvasFrame && plan.workers !== 1 && typeof OffscreenCanvas !== 'undefined') {

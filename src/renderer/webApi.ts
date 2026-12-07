@@ -16,34 +16,9 @@ import { validateLibrary } from '../core/anim/partLibrary';
 import { validateAppearance } from '../core/anim/appearanceGenerator';
 import { createEmptyProject } from '../core/model/defaults';
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
+import { pickWebEncoder } from './webcodecs';
 
 const BASE = new URL('.', document.baseURI).href;
-/**
- * Výběr kodéru pro export v prohlížeči: konstantní kvalita (kvantizér odvozený z CRF), klíčový snímek po 10 s.
- * Měřeno na kluzišti (SSIM Y): AV1/VP9 kvantizér 28 ≈ 22,4 dB rovnoměrně, H.264 (OpenH264, pevný tok) 15,4 dB
- * s propadem na 12 dB u každého klíčového snímku.
- */
-async function pickWebEncoder(w: number, h: number, fps: number, crf: number, pref: 'av1' | 'h264') {
-  type Pick = { label: string; mux: 'av1' | 'vp9' | 'avc'; config: VideoEncoderConfig; perFrame?: Record<string, unknown> };
-  const q = Math.max(4, Math.min(55, Math.round(28 + (crf - 20) * 2))), qAvc = Math.max(10, Math.min(45, Math.round(crf + 2)));
-  const avcCodec = w * h > 1920 * 1088 ? 'avc1.640033' : 'avc1.640028';
-  const cands: Pick[] = [
-    { label: `AV1, konstantní kvalita q${q}`, mux: 'av1', config: { codec: w * h > 1920 * 1088 ? 'av01.0.12M.08' : 'av01.0.08M.08', width: w, height: h, framerate: fps, bitrateMode: 'quantizer' } as VideoEncoderConfig, perFrame: { av1: { quantizer: q } } },
-    { label: `VP9, konstantní kvalita q${q}`, mux: 'vp9', config: { codec: 'vp09.00.40.08', width: w, height: h, framerate: fps, bitrateMode: 'quantizer' } as VideoEncoderConfig, perFrame: { vp9: { quantizer: q } } },
-    { label: `H.264, konstantní kvalita q${qAvc}`, mux: 'avc', config: { codec: avcCodec, width: w, height: h, framerate: fps, bitrateMode: 'quantizer' } as VideoEncoderConfig, perFrame: { avc: { quantizer: qAvc } } },
-    { label: 'H.264, vysoký proměnný datový tok', mux: 'avc', config: { codec: avcCodec, width: w, height: h, framerate: fps, bitrate: Math.round(w * h * fps * 0.25), bitrateMode: 'variable', latencyMode: 'quality' } },
-  ];
-  const order = pref === 'h264' ? cands.slice(2) : cands;
-  // nejdřív kodér na grafické kartě (NVENC / Quick Sync / AMF přes WebCodecs), pak softwarový
-  for (const c of order) {
-    for (const hw of ['prefer-hardware', 'no-preference'] as const) {
-      const cfg = { ...c.config, hardwareAcceleration: hw } as VideoEncoderConfig;
-      try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) return { ...c, config: cfg, label: `${c.label}${hw === 'prefer-hardware' ? ' – grafická karta' : ' – procesor'}` }; } catch { /* další */ }
-    }
-  }
-  return cands[3];
-}
-
 const DEMOS: Record<string, string> = { namesti: 'Vanocni-namesti', radnice: 'Namesti-radnice', liberec: 'Liberec-zivy-trh', pastel: 'Pastelove-kluziste', pastel2: 'Pastelove-kluziste-2', pastel3: 'Pastelove-kluziste-3', hory: 'Horske-mestecko', ulice: 'Zasnezena-ulice', tram: 'Tramvajova-ulice' };
 const DEFAULT_DEMO = 'Liberec-zivy-trh';
 
@@ -234,7 +209,7 @@ export function createWebApi(): ZsApi {
       const w = plan.width, h = plan.height, fps = plan.fps;
       // Kodér s konstantní kvalitou (bez cyklického rozmazání u klíčových snímků): AV1 → VP9 → H.264.
       // H.264 s pevným datovým tokem (OpenH264 v Chrome) má strop kvality a každé 2 s propad ostrosti.
-      const pick = await pickWebEncoder(w, h, fps, plan.crf, plan.webCodec ?? 'av1');
+      const pick = (await pickWebEncoder(w, h, fps, plan.crf, plan.webCodec ?? 'av1'))!;
       const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: pick.mux, width: w, height: h, frameRate: fps }, fastStart: 'in-memory' });
       const st = { muxer, encoder: null as unknown as VideoEncoder, w, h, fps, n: 0, name: outputPath.split(/[\\/]/).pop() || 'video.mp4', err: null as Error | null, pick };
       st.encoder = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => { st.err = e as Error; } });

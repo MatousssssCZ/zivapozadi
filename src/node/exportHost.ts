@@ -177,24 +177,7 @@ export class NodeEncoderHost implements EncoderHost {
     const list = this.manifest.chunks.map((c) => `file '${path.join(this.workDir, c.file).replace(/'/g, "'\\''")}'`).join('\n');
     const listFile = path.join(this.workDir, 'seznam.txt');
     await fs.writeFile(listFile, list);
-    const mkv = p.container === 'mkv', tmpOut = path.join(path.dirname(path.resolve(this.outputPath)), `.${path.basename(this.outputPath)}.spojovani.${mkv ? 'mkv' : 'mp4'}`);
-    const args = ['-y', '-f', 'concat', '-safe', '0', '-i', listFile];
-    if (p.audio) {
-      const audioPath = path.resolve(this.projectDir, p.audio.file);
-      if (p.audio.mode === 'loop') args.push('-stream_loop', '-1');
-      args.push('-i', audioPath, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000');
-      const filters: string[] = [];
-      if (p.audio.mode === 'silence') filters.push('apad');
-      if (p.audio.mode === 'trim' || p.audio.mode === 'loop') filters.push(`afade=t=out:st=${Math.max(0, p.durationSec - 1.5).toFixed(3)}:d=1.5`);
-      if (filters.length) args.push('-af', filters.join(','));
-      args.push('-t', p.durationSec.toFixed(3));
-    } else args.push('-c', 'copy', '-an');
-    if (mkv) args.push('-f', 'matroska', tmpOut); // Matroska: čitelná i rozpracovaná, bez přesouvání indexu
-    else args.push('-movflags', '+faststart', tmpOut);
-    const r = runFfmpeg(this.ffmpeg, args);
-    const res = await r.done;
-    if (res.code !== 0) { await fs.rm(tmpOut, { force: true }); throw new ExportError(explainFfmpegError(res.stderrTail)); }
-    await fs.rename(tmpOut, this.outputPath);
+    await muxOutput(this.ffmpeg, ['-f', 'concat', '-safe', '0', '-i', listFile], p, this.outputPath, this.projectDir);
     await fs.rm(this.workDir, { recursive: true, force: true });
     return { outputPath: this.outputPath };
   }
@@ -202,5 +185,70 @@ export class NodeEncoderHost implements EncoderHost {
   async abort() {
     for (const run of this.runs.values()) { try { run.proc.stdin.destroy(); run.proc.kill('SIGKILL'); } catch { /* */ } await run.done.catch(() => {}); await fs.rm(run.tmp, { recursive: true, force: true }).catch(() => {}); }
     this.runs.clear();
+  }
+}
+
+/**
+ * Výsledný soubor z hotového videa (bez překódování): připojí zvuk podle plánu a zvolí kontejner
+ * (MP4 s indexem na začátku / MKV). Zapisuje do dočasného souboru a pak ho přejmenuje.
+ */
+export async function muxOutput(ffmpeg: string, videoIn: string[], p: ExportPlan, outputPath: string, projectDir: string): Promise<void> {
+  const mkv = p.container === 'mkv', tmpOut = path.join(path.dirname(path.resolve(outputPath)), `.${path.basename(outputPath)}.spojovani.${mkv ? 'mkv' : 'mp4'}`);
+  const args = ['-y', ...videoIn];
+  if (p.audio) {
+    const audioPath = path.resolve(projectDir, p.audio.file);
+    if (p.audio.mode === 'loop') args.push('-stream_loop', '-1');
+    args.push('-i', audioPath, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000');
+    const filters: string[] = [];
+    if (p.audio.mode === 'silence') filters.push('apad');
+    if (p.audio.mode === 'trim' || p.audio.mode === 'loop') filters.push(`afade=t=out:st=${Math.max(0, p.durationSec - 1.5).toFixed(3)}:d=1.5`);
+    if (filters.length) args.push('-af', filters.join(','));
+    args.push('-t', p.durationSec.toFixed(3));
+  } else args.push('-c', 'copy', '-an');
+  if (mkv) args.push('-f', 'matroska', tmpOut); // Matroska: čitelná i rozpracovaná, bez přesouvání indexu
+  else args.push('-movflags', '+faststart', tmpOut);
+  const res = await runFfmpeg(ffmpeg, args).done;
+  if (res.code !== 0) { await fs.rm(tmpOut, { force: true }); throw new ExportError(explainFfmpegError(res.stderrTail)); }
+  await fs.rename(tmpOut, outputPath);
+}
+
+/**
+ * Aplikace, rychlá cesta: video kóduje renderer (WebCodecs → kodér grafické karty) a sem posílá jen hotová
+ * data MP4 s pozicí v souboru. Zapisují se do dočasného souboru vedle výstupu; dokončení doplní zvuk
+ * a kontejner (FFmpeg bez překódování). Bez navazování po částech.
+ */
+export class StreamFileHost {
+  private fh: import('node:fs/promises').FileHandle | null = null;
+  private tmp = '';
+  private plan!: ExportPlan;
+  constructor(private ffmpeg: string | null, readonly outputPath: string, private projectDir: string) {}
+
+  async open(plan: ExportPlan) {
+    this.plan = plan;
+    await validateOutput(this.outputPath, plan);
+    this.tmp = path.join(path.dirname(path.resolve(this.outputPath)), `.${path.basename(this.outputPath)}.zapis.mp4`);
+    this.fh = await fs.open(this.tmp, 'w');
+  }
+
+  async write(data: Uint8Array, position: number) {
+    if (!this.fh) throw new ExportError('Export není připraven.');
+    let off = 0;
+    while (off < data.byteLength) { const { bytesWritten } = await this.fh.write(data, off, data.byteLength - off, position + off); off += bytesWritten; }
+  }
+
+  async finish(): Promise<{ outputPath: string }> {
+    if (!this.fh) throw new ExportError('Export není připraven.');
+    await this.fh.close(); this.fh = null;
+    if (this.ffmpeg) await muxOutput(this.ffmpeg, ['-i', this.tmp], this.plan, this.outputPath, this.projectDir);
+    else if (!this.plan.audio && this.plan.container !== 'mkv') await fs.copyFile(this.tmp, this.outputPath);
+    else throw new ExportError('FFmpeg nebyl nalezen – zvuk ani formát MKV nelze připojit.');
+    await fs.rm(this.tmp, { force: true });
+    return { outputPath: this.outputPath };
+  }
+
+  async abort() {
+    try { await this.fh?.close(); } catch { /* */ }
+    this.fh = null;
+    if (this.tmp) await fs.rm(this.tmp, { force: true }).catch(() => {});
   }
 }
