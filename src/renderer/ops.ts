@@ -58,11 +58,7 @@ export function deleteSelection() {
   if (s.kind === 'object') {
     const o = p.objects.find((x) => x.id === s.id); if (!o) return;
     if (o.locked) { store.toast('warn', `Objekt „${o.name}“ je zamčený.`); return; }
-    store.edit(`Smazání „${o.name}“`, (d) => {
-      d.objects = d.objects.filter((x) => x.id !== s.id);
-      for (const z of d.zones) for (const r of Object.keys(z.objectRoles)) z.objectRoles[r] = z.objectRoles[r].filter((id) => id !== s.id);
-      for (const n of d.nav.nodes) if (n.stop?.look.objectId === s.id) n.stop.look = { mode: 'none' };
-    });
+    deleteObject(s.id);
   } else if (s.kind === 'point') {
     store.edit('Smazání interakčního bodu', (d) => { const o = d.objects.find((x) => x.id === s.id); if (o?.interaction) o.interaction.points = o.interaction.points.filter((pt) => pt.id !== s.pointId); });
   } else if (s.kind === 'node') {
@@ -74,6 +70,18 @@ export function deleteSelection() {
   else if (s.kind === 'character') store.edit('Smazání postavy', (d) => { d.characters = d.characters.filter((c) => c.id !== s.id); for (const e of d.schedule) if (e.characterId === s.id) e.characterId = null; });
   else if (s.kind === 'event') store.edit('Smazání události', (d) => { d.schedule = d.schedule.filter((e) => e.id !== s.id); });
   store.set({ selection: null });
+}
+
+/** Odstraní prvek scény (objekt) i s odkazy na něj (zóny, pohled zastávek). Vrátit lze Ctrl+Z. */
+export function deleteObject(id: string) {
+  const o = P().objects.find((x) => x.id === id); if (!o) return;
+  store.edit(`Smazání „${o.name}“`, (d) => {
+    d.objects = d.objects.filter((x) => x.id !== id);
+    for (const z of d.zones) for (const r of Object.keys(z.objectRoles)) z.objectRoles[r] = z.objectRoles[r].filter((x) => x !== id);
+    for (const n of d.nav.nodes) if (n.stop?.look.objectId === id) n.stop.look = { mode: 'none' };
+  });
+  const sel = store.state.selection;
+  if (sel && (sel.kind === 'object' || sel.kind === 'point') && sel.id === id) store.set({ selection: null });
 }
 
 function removeNode(d: ProjectFile, id: string) {

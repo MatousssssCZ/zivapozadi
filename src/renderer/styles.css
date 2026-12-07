@@ -112,6 +112,8 @@ code { color: var(--muted); }
 .action-menu { position: absolute; min-width: 220px; max-height: 80%; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,0.35); padding: 4px; display: flex; flex-direction: column; }
 .action-menu button { text-align: left; border: 0; background: transparent; padding: 5px 10px; border-radius: 4px; }
 .action-menu button:hover { background: var(--accent, #3b6cff); color: #fff; }
+.action-menu button.danger { color: #e5534b; }
+.action-menu button.danger:hover { background: #c93c37; color: #fff; }
 .action-head { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.6; padding: 6px 10px 2px; }
 .density { display: flex; align-items: center; gap: 6px; }
 .density input[type=range] { width: 90px; }

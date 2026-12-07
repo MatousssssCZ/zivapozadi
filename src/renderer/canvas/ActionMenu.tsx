@@ -8,10 +8,10 @@ import type { Vec2 } from '../../core/math/vec';
 import type { FallVariant } from '../../core/anim/fallPoses';
 import type { TrickKind } from '../../core/sim/rink';
 import { pointInPolygon } from '../../core/math/geom';
-import { clearingCommand } from '../ops';
+import { clearingCommand, deleteObject } from '../ops';
 import { cameraFor, toScreen } from '../../core/scene/camera';
 
-export interface MenuItem { label: string; run?: () => void; head?: boolean }
+export interface MenuItem { label: string; run?: () => void; head?: boolean; /** nevratná / mazací akce (červeně) */ danger?: boolean }
 export interface ActionMenuState { x: number; y: number; items: MenuItem[] }
 
 const toast = (r: { ok: boolean; msg: string } | string, okPrefix = '') => {
@@ -22,9 +22,15 @@ const TRICKS: [TrickKind, string][] = [['jump', 'Skok s otočkou'], ['arabesque'
 const FALLS: [FallVariant, string][] = [['back', 'Pád dozadu do sedu'], ['forward', 'Zakopnutí dopředu'], ['side', 'Uklouznutí bokem'], ['saved', 'Zachycené uklouznutí']];
 
 /** Položky nabídky pro bod ve scéně (m) a případnou postavu pod kurzorem. */
-export function actionsAt(m: Vec2, agentId: string | null): MenuItem[] {
+export function actionsAt(m: Vec2, agentId: string | null, objectIds: string[] = []): MenuItem[] {
   const sim = store.sim.sim, p = store.state.project; if (!sim || !p) return [];
   const items: MenuItem[] = [];
+  // prvky scény pod kurzorem (nejbližší první) – odstranění, vrátit jde Ctrl+Z
+  const objs = objectIds.map((id) => p.objects.find((o) => o.id === id)).filter((o): o is NonNullable<typeof o> => !!o).slice(0, 4);
+  if (objs.length) {
+    items.push({ label: objs.length > 1 ? 'Prvky scény' : 'Prvek scény', head: true });
+    for (const o of objs) items.push({ label: `Odstranit „${o.name}“`, danger: true, run: () => { deleteObject(o.id); store.toast('info', `Odstraněno: ${o.name} (vrátit: Ctrl+Z)`, 3000); } });
+  }
   const a = agentId ? sim.state.agents.find((x) => x.id === agentId) : undefined;
   if (a?.onIce) {
     items.push({ label: `Bruslař: ${a.name}`, head: true });
@@ -84,7 +90,7 @@ export function ActionMenu() {
       <div className="action-menu" style={{ left: menu.x, top: menu.y }} onMouseDown={(e) => e.stopPropagation()}>
         {menu.items.map((it, i) => it.head
           ? <div key={i} className="action-head">{it.label}</div>
-          : <button key={i} onClick={() => { close(); it.run?.(); }}>{it.label}</button>)}
+          : <button key={i} className={it.danger ? 'danger' : undefined} onClick={() => { close(); it.run?.(); }}>{it.label}</button>)}
       </div>
     </div>
   );

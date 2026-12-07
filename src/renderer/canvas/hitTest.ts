@@ -39,18 +39,8 @@ export function hitTest(p: ProjectFile, sim: Simulation | null, sel: Selection, 
       if (Math.abs(m.x - cv.x) <= 16 * cv.scale + 2 * px && m.y <= cv.y + 6 * cv.scale && m.y >= cv.y - man.height * cv.scale) return { kind: 'character', id: a.id };
     }
   }
-  // objekty v obráceném pořadí vykreslení
-  const removed = new Set(sim?.state.removedObjects ?? []);
-  const vis = p.objects.map((o, i) => ({ o, i })).filter(({ o }) => o.visible && !removed.has(o.id));
-  const order = [
-    ...vis.filter(({ o }) => o.layer === 'background').sort((a, b) => a.o.zBias - b.o.zBias || a.i - b.i),
-    ...vis.filter(({ o }) => o.layer === 'world').sort((a, b) => a.o.y + a.o.zBias - (b.o.y + b.o.zBias) || a.i - b.i),
-    ...vis.filter(({ o }) => o.layer === 'foreground').sort((a, b) => a.o.zBias - b.o.zBias || a.i - b.i),
-  ].reverse();
-  for (const { o } of order) {
-    const r = objectImageRect(o, p.assets.find((a) => a.id === o.assetId));
-    if (m.x >= r.x && m.x <= r.x + r.w && m.y >= r.y && m.y <= r.y + r.h) return { kind: 'object', id: o.id };
-  }
+  const top = objectsAt(p, sim, m)[0];
+  if (top) return { kind: 'object', id: top };
   if (markers) {
     const nodes = new Map(p.nav.nodes.map((n) => [n.id, n]));
     for (const e of p.nav.edges) { const a = nodes.get(e.a), b = nodes.get(e.b); if (a && b && distPointSegment(m, a, b) <= tol * 0.8) return { kind: 'edge', id: e.id }; }
@@ -59,4 +49,21 @@ export function hitTest(p: ProjectFile, sim: Simulation | null, sel: Selection, 
     for (const a of [...p.areas].reverse()) if (a.polygon.length >= 3 && pointInPolygon(m, a.polygon)) return { kind: 'area', id: a.id };
   }
   return null;
+}
+
+/** Všechny viditelné objekty (prvky scény) pod bodem m, od nejbližšího (vykresleného navrch) po nejvzdálenější. */
+export function objectsAt(p: ProjectFile, sim: Simulation | null, m: Vec2): string[] {
+  const removed = new Set(sim?.state.removedObjects ?? []);
+  const vis = p.objects.map((o, i) => ({ o, i })).filter(({ o }) => o.visible && !removed.has(o.id));
+  const order = [
+    ...vis.filter(({ o }) => o.layer === 'background').sort((a, b) => a.o.zBias - b.o.zBias || a.i - b.i),
+    ...vis.filter(({ o }) => o.layer === 'world').sort((a, b) => a.o.y + a.o.zBias - (b.o.y + b.o.zBias) || a.i - b.i),
+    ...vis.filter(({ o }) => o.layer === 'foreground').sort((a, b) => a.o.zBias - b.o.zBias || a.i - b.i),
+  ].reverse();
+  const out: string[] = [];
+  for (const { o } of order) {
+    const r = objectImageRect(o, p.assets.find((a) => a.id === o.assetId));
+    if (m.x >= r.x && m.x <= r.x + r.w && m.y >= r.y && m.y <= r.y + r.h) out.push(o.id);
+  }
+  return out;
 }
