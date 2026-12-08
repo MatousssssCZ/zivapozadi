@@ -52,16 +52,22 @@ Další volby: `--chunk S`, `--crf N`, `--preset medium`, `--no-audio`, `--png` 
   procesorem, pokud nenastavíte vlastní FFmpeg (`ZIMNI_SCENA_FFMPEG`). Verze pro Windows / macOS je
   obvykle mají; o skutečném použití rozhoduje zkušební zakódování.
 * Kreslení ve výchozím nastavení běží na procesoru (Canvas 2D s čtením pixelů); grafická karta urychlí kódování a – s volbou „Kreslení snímků: grafická karta“ – i kreslení (jen aplikace).
-* Export v prohlížeči (webová verze) kóduje přes WebCodecs postupně, jen MP4.
+* Export v prohlížeči (webová verze) kóduje přes WebCodecs postupně, jen MP4. V Chrome / Edge se video
+  zapisuje průběžně do souboru zvoleného tlačítkem „Zvolit…“ (File System Access) – paměť nezávisí na délce
+  videa. Jinde (nebo bez zvoleného souboru) se drží v paměti a stáhne na konci; u dlouhých videí to jsou
+  gigabajty RAM najednou.
 
 ## Aplikace: rychlá cesta přes kodér grafické karty (WebCodecs)
 Při kodéru „automaticky“ / „jen grafická karta“ a 8 bitech (ne PNG) aplikace kóduje stejně jako prohlížeč:
 vlákna kreslí každý N-tý snímek a snímky jdou z plátna rovnou do kodéru karty přes WebCodecs
 (`prefer-hardware`, H.264 – NVENC / Quick Sync / AMF / VideoToolbox). Do hlavního procesu putují jen hotová
-zakódovaná data (MP4 se zapisuje přímo na disk do `.<výstup>.zapis.mp4`), zvuk a kontejner (MP4 s indexem
-na začátku / MKV) doplní FFmpeg bez překódování. Dřívější cesta posílala na každý snímek 8 MB (4K: 33 MB)
+zakódovaná data. Každá část plánu (délka části s checkpointem, výchozí 60 s) je samostatný MP4 začínající
+klíčovým snímkem v `<výstup>.casti/` s manifestem (stejná složka a formát jako u FFmpeg; manifest navíc
+nese kodér – části různých kodérů se nemíchají). Dokončení je spojí bez překódování a doplní zvuk a kontejner
+(MP4 s indexem na začátku / MKV). Dřívější cesta posílala na každý snímek 8 MB (4K: 33 MB)
 surových pixelů mezi procesy a převáděla barvy v FFmpeg – to byl hlavní důvod, proč byla aplikace pomalejší
-než prohlížeč. Rychlá cesta export po částech nenavazuje. Když karta H.264 přes WebCodecs neumí, nebo je
+než prohlížeč. Po pádu nebo zrušení se export se stejným nastavením naváže: hotové části se převezmou,
+vlákna jen dokrokují simulaci k první nehotové části (ztratí se nejvýš rozpracovaná část). Když karta H.264 přes WebCodecs neumí, nebo je
 zvolen procesor / 10 bitů, použije se FFmpeg po částech (s navazováním) jako dřív.
 
 ## Export ve webové verzi (prohlížeč)

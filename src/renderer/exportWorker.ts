@@ -31,11 +31,14 @@ self.onmessage = async (ev: MessageEvent) => {
     // (bez kopírování pixelů); simulaci si krokuje samo od začátku – je levná proti kreslení a deterministická
     stop = false;
     try {
-      const { offset, stride, total, gpu } = m as unknown as { offset: number; stride: number; total: number; gpu: boolean }, spf = STEPS_PER_SECOND / fps;
+      const { offset, stride, total, gpu, ranges } = m as unknown as { offset: number; stride: number; total: number; gpu: boolean; ranges?: [number, number][] }, spf = STEPS_PER_SECOND / fps;
+      // navázání: kreslí jen snímky nehotových částí (simulace se krokuje i přes přeskočené)
+      const want = (f: number) => !ranges || ranges.some(([a, b]) => f >= a && f < b);
       // gpu: plátno na grafické kartě → ImageBitmap bez kopírování; jinak softwarové plátno ve vlákně → pixely
       const cv = new OffscreenCanvas(W, H), g = cv.getContext('2d', { willReadFrequently: !gpu })!;
       const sim = Simulation.create(project, manifests);
       for (let f = offset; f < total && !stop; f += stride) {
+        if (!want(f)) continue;
         while (sim.state.step < f * spf) sim.step();
         renderFrame(g as unknown as CanvasRenderingContext2D, W, H, project, sim, images, f / fps);
         const wait = new Promise<void>((r) => { ackWait = r; });

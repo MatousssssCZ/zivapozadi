@@ -14,6 +14,8 @@ interface WorkManifest {
   format: 'zimni-scena-export'; version: 1; jobHash: string; output: string;
   width: number; height: number; fps: number; totalFrames: number; chunkFrames: number;
   chunks: { index: number; startFrame: number; endFrame: number; done: boolean; file: string }[];
+  /** kodér, kterým jsou části zakódované – spojují se bez překódování, takže musí být všechny stejné */
+  codec?: string;
 }
 
 /** Ověření výstupní cesty a volného místa před exportem. */
@@ -68,7 +70,8 @@ export class NodeEncoderHost implements EncoderHost {
     let old: WorkManifest | null = null;
     try { old = JSON.parse(await fs.readFile(this.mfPath(), 'utf8')); } catch { /* žádný */ }
     let discardedStale = false;
-    const compatible = old && old.format === 'zimni-scena-export' && old.jobHash === plan.jobHash && old.totalFrames === plan.totalFrames && old.chunkFrames === plan.chunkFrames && old.width === plan.width;
+    const codec = plan.diagnosticPng ? 'png' : `ffmpeg:${this.encoder?.name}`;
+    const compatible = old && old.format === 'zimni-scena-export' && old.jobHash === plan.jobHash && old.totalFrames === plan.totalFrames && old.chunkFrames === plan.chunkFrames && old.width === plan.width && old.codec === codec;
     if (old && !compatible) {
       // Projekt nebo nastavení se změnily ⇒ checkpointy jsou zastaralé a nesmí se použít.
       await fs.rm(this.workDir, { recursive: true, force: true });
@@ -85,6 +88,7 @@ export class NodeEncoderHost implements EncoderHost {
         format: 'zimni-scena-export', version: 1, jobHash: plan.jobHash, output: path.resolve(this.outputPath),
         width: plan.width, height: plan.height, fps: plan.fps, totalFrames: plan.totalFrames, chunkFrames: plan.chunkFrames,
         chunks: plan.chunks.map((c) => ({ ...c, done: false, file: plan.diagnosticPng ? `png_${String(c.index).padStart(4, '0')}` : `cast_${String(c.index).padStart(4, '0')}.mp4` })),
+        codec,
       };
       await this.saveManifest();
     }
@@ -214,19 +218,52 @@ export async function muxOutput(ffmpeg: string, videoIn: string[], p: ExportPlan
 
 /**
  * Aplikace, rychlá cesta: video kóduje renderer (WebCodecs → kodér grafické karty) a sem posílá jen hotová
- * data MP4 s pozicí v souboru. Zapisují se do dočasného souboru vedle výstupu; dokončení doplní zvuk
- * a kontejner (FFmpeg bez překódování). Bez navazování po částech.
+ * data MP4 s pozicí v souboru. Každá část (podle plánu, výchozí 60 s) je samostatný MP4 v pracovní složce
+ * `<výstup>.casti/` s manifestem – po pádu nebo zrušení se hotové části převezmou a export naváže
+ * (ztratí se nejvýš rozpracovaná část). Dokončení spojí části bez překódování a doplní zvuk a kontejner.
  */
 export class StreamFileHost {
   private fh: import('node:fs/promises').FileHandle | null = null;
   private tmp = '';
+  private cur = -1;
   private plan!: ExportPlan;
-  constructor(private ffmpeg: string | null, readonly outputPath: string, private projectDir: string) {}
+  private manifest!: WorkManifest;
+  readonly workDir: string;
+  constructor(private ffmpeg: string | null, readonly outputPath: string, private projectDir: string) { this.workDir = path.resolve(outputPath) + '.casti'; }
 
-  async open(plan: ExportPlan) {
+  private mfPath() { return path.join(this.workDir, 'manifest.json'); }
+  private saveManifest() { return writeFileAtomic(this.mfPath(), JSON.stringify(this.manifest, null, 2)); }
+
+  /** Připraví pracovní složku; vrátí hotové části (navázání) – jen když sedí projekt, nastavení i kodér. */
+  async open(plan: ExportPlan, codec: string): Promise<{ done: number[]; discardedStale: boolean }> {
     this.plan = plan;
     await validateOutput(this.outputPath, plan);
-    this.tmp = path.join(path.dirname(path.resolve(this.outputPath)), `.${path.basename(this.outputPath)}.zapis.mp4`);
+    if (!this.ffmpeg && plan.chunks.length > 1) throw new ExportError('FFmpeg nebyl nalezen – části videa nelze spojit.');
+    let old: WorkManifest | null = null;
+    try { old = JSON.parse(await fs.readFile(this.mfPath(), 'utf8')); } catch { /* žádný */ }
+    const want = `webcodecs:${codec}`;
+    const compatible = !!old && old.format === 'zimni-scena-export' && old.jobHash === plan.jobHash && old.totalFrames === plan.totalFrames && old.chunkFrames === plan.chunkFrames && old.width === plan.width && old.codec === want;
+    let discardedStale = false;
+    if (old && !compatible) { await fs.rm(this.workDir, { recursive: true, force: true }); discardedStale = true; }
+    await fs.mkdir(this.workDir, { recursive: true });
+    if (compatible && old) {
+      this.manifest = old;
+      for (const c of this.manifest.chunks) if (c.done) { try { await fs.access(path.join(this.workDir, c.file)); } catch { c.done = false; } }
+    } else {
+      this.manifest = {
+        format: 'zimni-scena-export', version: 1, jobHash: plan.jobHash, output: path.resolve(this.outputPath),
+        width: plan.width, height: plan.height, fps: plan.fps, totalFrames: plan.totalFrames, chunkFrames: plan.chunkFrames,
+        chunks: plan.chunks.map((c) => ({ ...c, done: false, file: `cast_${String(c.index).padStart(4, '0')}.mp4` })), codec: want,
+      };
+      await this.saveManifest();
+    }
+    return { done: this.manifest.chunks.filter((c) => c.done).map((c) => c.index), discardedStale };
+  }
+
+  async begin(i: number) {
+    if (this.fh) throw new ExportError('Předchozí část videa není uzavřená.');
+    const c = this.manifest.chunks[i]; if (!c) throw new ExportError(`Neznámá část videa ${i}.`);
+    this.cur = i; this.tmp = path.join(this.workDir, c.file.replace('.mp4', '.tmp.mp4'));
     this.fh = await fs.open(this.tmp, 'w');
   }
 
@@ -236,19 +273,34 @@ export class StreamFileHost {
     while (off < data.byteLength) { const { bytesWritten } = await this.fh.write(data, off, data.byteLength - off, position + off); off += bytesWritten; }
   }
 
+  async end(i: number) {
+    if (!this.fh || i !== this.cur) throw new ExportError('Část videa nebyla zahájena.');
+    await this.fh.sync().catch(() => {}); await this.fh.close(); this.fh = null;
+    const c = this.manifest.chunks[i];
+    await fs.rename(this.tmp, path.join(this.workDir, c.file)); this.tmp = '';
+    c.done = true; await this.saveManifest();
+  }
+
   async finish(): Promise<{ outputPath: string }> {
-    if (!this.fh) throw new ExportError('Export není připraven.');
-    await this.fh.close(); this.fh = null;
-    if (this.ffmpeg) await muxOutput(this.ffmpeg, ['-i', this.tmp], this.plan, this.outputPath, this.projectDir);
-    else if (!this.plan.audio && this.plan.container !== 'mkv') await fs.copyFile(this.tmp, this.outputPath);
+    if (this.fh) throw new ExportError('Poslední část videa není uzavřená.');
+    const missing = this.manifest.chunks.filter((c) => !c.done);
+    if (missing.length) throw new ExportError(`Chybí ${missing.length} částí videa.`);
+    const files = this.manifest.chunks.map((c) => path.join(this.workDir, c.file));
+    if (this.ffmpeg) {
+      const listFile = path.join(this.workDir, 'seznam.txt');
+      await fs.writeFile(listFile, files.map((f) => `file '${f.replace(/'/g, "'\\''")}'`).join('\n'));
+      await muxOutput(this.ffmpeg, ['-f', 'concat', '-safe', '0', '-i', listFile], this.plan, this.outputPath, this.projectDir);
+    } else if (!this.plan.audio && this.plan.container !== 'mkv' && files.length === 1) await fs.copyFile(files[0], this.outputPath);
     else throw new ExportError('FFmpeg nebyl nalezen – zvuk ani formát MKV nelze připojit.');
-    await fs.rm(this.tmp, { force: true });
+    await fs.rm(this.workDir, { recursive: true, force: true });
     return { outputPath: this.outputPath };
   }
 
+  /** Zrušení / chyba: zahodí jen rozpracovanou část, hotové zůstanou pro navázání. */
   async abort() {
     try { await this.fh?.close(); } catch { /* */ }
     this.fh = null;
     if (this.tmp) await fs.rm(this.tmp, { force: true }).catch(() => {});
+    this.tmp = '';
   }
 }

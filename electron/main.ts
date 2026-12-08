@@ -177,13 +177,15 @@ handle('export:endChunk', (i: number) => enc().endChunk(i));
 handle('export:finalize', async () => { const r = await enc().finalize(); encoder = null; return r; });
 handle('export:abort', async () => { await encoder?.abort(); encoder = null; });
 // rychlá cesta: video zakódované v rendereru (WebCodecs) se jen zapisuje na disk
-handle('export:streamOpen', async (outputPath: string, projectDir: string, plan: ExportPlan) => {
+handle('export:streamOpen', async (outputPath: string, projectDir: string, plan: ExportPlan, codec: string) => {
   await stream?.abort();
   stream = new StreamFileHost(locateFfmpeg()?.path ?? null, outputPath, projectDir);
-  await stream.open(plan);
+  return stream.open(plan, codec);
 });
 const str = () => { if (!stream) throw new Error('Export není připraven.'); return stream; };
+handle('export:streamBegin', (i: number) => str().begin(i));
 handle('export:streamWrite', (data: Uint8Array, position: number) => str().write(data, position));
+handle('export:streamEnd', (i: number) => str().end(i));
 handle('export:streamFinish', async () => { const r = await str().finish(); stream = null; return r; });
 handle('export:streamAbort', async () => { await stream?.abort(); stream = null; });
 handle('shell:show', (p: string) => shell.showItemInFolder(p));

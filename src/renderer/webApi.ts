@@ -15,7 +15,7 @@ import { migrateProject, validateProject } from '../core/model/validate';
 import { validateLibrary } from '../core/anim/partLibrary';
 import { validateAppearance } from '../core/anim/appearanceGenerator';
 import { createEmptyProject } from '../core/model/defaults';
-import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
+import { Muxer, ArrayBufferTarget, StreamTarget } from 'mp4-muxer';
 import { pickWebEncoder } from './webcodecs';
 
 const BASE = new URL('.', document.baseURI).href;
@@ -131,7 +131,19 @@ const pickFiles = (accept: string): Promise<File[]> => new Promise((res) => {
 const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'asset';
 
 // ------------------------------------------------------------------ export (WebCodecs + MP4)
-let ex: { muxer: Muxer<ArrayBufferTarget>; encoder: VideoEncoder; w: number; h: number; fps: number; n: number; name: string; err: Error | null; pick: { label: string; perFrame?: Record<string, unknown> } } | null = null;
+// Zápis videa: přímo do zvoleného souboru (File System Access – Chrome / Edge) průběžně během exportu,
+// jinak v paměti a stažení na konci (u dlouhého videa gigabajty RAM najednou).
+type SaveHandle = { name: string; createWritable(): Promise<{ write(d: { type: 'write'; position: number; data: Uint8Array }): Promise<void>; close(): Promise<void>; abort(): Promise<void> }> };
+type Writable = Awaited<ReturnType<SaveHandle['createWritable']>>;
+let saveHandle: SaveHandle | null = null;
+const picker = () => (window as unknown as { showSaveFilePicker?: (o: unknown) => Promise<SaveHandle> }).showSaveFilePicker;
+async function pickFile(suggested: string): Promise<SaveHandle | null> {
+  const f = picker(); if (!f) return null;
+  try { return await f({ suggestedName: suggested, types: [{ description: 'Video MP4', accept: { 'video/mp4': ['.mp4'] } }] }); }
+  catch (e) { if ((e as Error).name === 'AbortError') throw e; return null; } // bez aktivace uživatelem → paměť
+}
+let ex: { muxer: Muxer<ArrayBufferTarget | StreamTarget>; encoder: VideoEncoder; w: number; h: number; fps: number; n: number; name: string; err: Error | null; pick: { label: string; perFrame?: Record<string, unknown> };
+  file: Writable | null; writes: Promise<void>; inflight: number } | null = null;
 
 export function createWebApi(): ZsApi {
   return {
@@ -202,7 +214,11 @@ export function createWebApi(): ZsApi {
     async probeAudio(dir, rel) {
       try { const b = await readAsset(dir, rel); const ac = new OfflineAudioContext(1, 1, 44100); return (await ac.decodeAudioData(b.slice().buffer)).duration; } catch { return null; }
     },
-    async chooseExportPath(suggested) { return suggested; },
+    async chooseExportPath(suggested) {
+      // Chrome / Edge: výběr souboru – video se do něj zapisuje průběžně (malá paměť i u hodinového videa)
+      if (!picker()) return suggested;
+      try { const h = await pickFile(suggested); if (!h) return suggested; saveHandle = h; return h.name; } catch { return null; }
+    },
     async exportInspect() { return { exists: false }; },
     async exportPrepare(outputPath, _dir, plan) {
       if (typeof VideoEncoder === 'undefined') throw new Error('Tento prohlížeč neumí kódovat video (WebCodecs). Použijte Chrome nebo Edge.');
@@ -210,11 +226,21 @@ export function createWebApi(): ZsApi {
       // Kodér s konstantní kvalitou (bez cyklického rozmazání u klíčových snímků): AV1 → VP9 → H.264.
       // H.264 s pevným datovým tokem (OpenH264 v Chrome) má strop kvality a každé 2 s propad ostrosti.
       const pick = (await pickWebEncoder(w, h, fps, plan.crf, plan.webCodec ?? 'av1'))!;
-      const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: pick.mux, width: w, height: h, frameRate: fps }, fastStart: 'in-memory' });
-      const st = { muxer, encoder: null as unknown as VideoEncoder, w, h, fps, n: 0, name: outputPath.split(/[\\/]/).pop() || 'video.mp4', err: null as Error | null, pick };
+      const name = outputPath.split(/[\\/]/).pop() || 'video.mp4';
+      // soubor zvolený tlačítkem „Zvolit…“; jinak výběr teď (po kliknutí na Spustit) – bez něj zápis do paměti
+      let handle = saveHandle && saveHandle.name === name ? saveHandle : null;
+      if (!handle && picker()) handle = await pickFile(name);
+      const file = handle ? await handle.createWritable() : null;
+      const st = { muxer: null as unknown as Muxer<ArrayBufferTarget | StreamTarget>, encoder: null as unknown as VideoEncoder, w, h, fps, n: 0, name: handle?.name ?? name, err: null as Error | null, pick, file, writes: Promise.resolve(), inflight: 0 };
+      const target = file ? new StreamTarget({ chunked: true, chunkSize: 8 << 20, onData: (data, position) => {
+        const copy = data.slice(); st.inflight++;
+        st.writes = st.writes.then(() => file.write({ type: 'write', position, data: copy })).catch((e) => { st.err ??= e as Error; }).finally(() => { st.inflight--; });
+      } }) : new ArrayBufferTarget();
+      const muxer = new Muxer({ target, video: { codec: pick.mux, width: w, height: h, frameRate: fps }, fastStart: file ? false : 'in-memory' });
+      st.muxer = muxer;
       st.encoder = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => { st.err = e as Error; } });
       st.encoder.configure(pick.config);
-      console.info('Export videa:', pick.label);
+      console.info('Export videa:', pick.label, file ? '– průběžný zápis do souboru' : '– v paměti, stažení na konci');
       ex = st;
       return { firstChunk: 0, checkpoint: null, discardedStale: false, encoder: pick.label };
     },
@@ -224,23 +250,28 @@ export function createWebApi(): ZsApi {
       const s = ex!; if (s.err) throw s.err;
       const frame = new VideoFrame(buf, { format: 'RGBA', codedWidth: s.w, codedHeight: s.h, timestamp: Math.round((s.n * 1e6) / s.fps), duration: Math.round(1e6 / s.fps) });
       s.encoder.encode(frame, { keyFrame: s.n % (s.fps * 10) === 0, ...(s.pick.perFrame ?? {}) } as VideoEncoderEncodeOptions); frame.close(); s.n++;
-      while (s.encoder.encodeQueueSize > 6) await new Promise((r) => setTimeout(r, 5));
+      while (s.encoder.encodeQueueSize > 6 || s.inflight > 3) { await new Promise((r) => setTimeout(r, 5)); if (s.err) throw s.err; }
     },
     async exportCanvasFrame(cv) {
       const s = ex!; if (s.err) throw s.err;
       const frame = new VideoFrame(cv, { timestamp: Math.round((s.n * 1e6) / s.fps), duration: Math.round(1e6 / s.fps) });
       s.encoder.encode(frame, { keyFrame: s.n % (s.fps * 10) === 0, ...(s.pick.perFrame ?? {}) } as VideoEncoderEncodeOptions); frame.close(); s.n++;
-      while (s.encoder.encodeQueueSize > 6) await new Promise((r) => setTimeout(r, 2));
+      while (s.encoder.encodeQueueSize > 6 || s.inflight > 3) { await new Promise((r) => setTimeout(r, 2)); if (s.err) throw s.err; }
     },
     async exportEndChunk() { /* */ },
     async exportFinalize() {
       const s = ex!; await s.encoder.flush(); s.muxer.finalize(); s.encoder.close();
-      const blob = new Blob([s.muxer.target.buffer], { type: 'video/mp4' });
+      if (s.file) {
+        await s.writes; if (s.err) throw s.err;
+        await s.file.close(); ex = null; saveHandle = null;
+        return { outputPath: s.name };
+      }
+      const blob = new Blob([(s.muxer.target as ArrayBufferTarget).buffer], { type: 'video/mp4' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = s.name.endsWith('.mp4') ? s.name : `${s.name}.mp4`; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000); ex = null;
       return { outputPath: a.download };
     },
-    async exportAbort() { try { ex?.encoder.close(); } catch { /* */ } ex = null; },
+    async exportAbort() { try { ex?.encoder.close(); } catch { /* */ } const f = ex?.file; ex = null; if (f) await f.abort().catch(() => {}); },
     async showInFolder() { /* (stažený soubor je ve složce Stažené soubory) */ },
     async setTitle(t) { document.title = t; },
     async memory() { return { main: 0 }; },

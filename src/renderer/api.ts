@@ -29,9 +29,12 @@ export interface ZsApi {
   /** Jen prohlížeč: snímek přímo z plátna do kodéru (bez kopie pixelů). */
   exportCanvasFrame?(canvas: OffscreenCanvas): Promise<void>;
   exportEndChunk(i: number): Promise<void>;
-  /** Jen aplikace: zápis MP4 zakódovaného v rendereru (WebCodecs) přímo na disk; dokončení doplní zvuk / kontejner. */
-  exportStreamOpen?(outputPath: string, projectDir: string, plan: ExportPlan): Promise<void>;
+  /** Jen aplikace: zápis MP4 zakódovaného v rendereru (WebCodecs) na disk po částech (navazování po pádu);
+   *  vrátí hotové části z minula; dokončení je spojí a doplní zvuk / kontejner. */
+  exportStreamOpen?(outputPath: string, projectDir: string, plan: ExportPlan, codec: string): Promise<{ done: number[]; discardedStale: boolean }>;
+  exportStreamBegin?(i: number): Promise<void>;
   exportStreamWrite?(data: Uint8Array, position: number): Promise<void>;
+  exportStreamEnd?(i: number): Promise<void>;
   exportStreamFinish?(): Promise<{ outputPath: string }>;
   exportStreamAbort?(): Promise<void>;
   exportFinalize(): Promise<{ outputPath: string }>;

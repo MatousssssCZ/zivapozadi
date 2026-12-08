@@ -74,20 +74,24 @@ async function workerRenderers(project: ProjectFile, manifests: Record<string, C
 }
 
 /**
- * Prohlížeč: souběžné kreslení po snímcích. N vláken kreslí na plátna na grafické kartě (vlákno k snímky
- * k, k+N, …), hlavní vlákno je skládá ve správném pořadí a předává kodéru (WebCodecs). Výsledek je stejný
- * jako postupné kreslení – simulace je deterministická a každé vlákno ji krokuje celou.
+ * Souběžné kreslení po snímcích (prohlížeč i aplikace s kodérem karty). N vláken kreslí (vlákno k snímky
+ * k, k+N, …), hlavní vlákno je skládá ve správném pořadí a předává kodéru po částech plánu. Hotové části
+ * z přerušeného exportu se přeskočí (vlákna jen dokrokují simulaci). Výsledek je stejný jako postupné
+ * kreslení – simulace je deterministická a každé vlákno ji krokuje celou.
  */
 async function runWebInterleaved(project: ProjectFile, manifests: Record<string, CharacterManifest>, plan: ExportPlan, host: EncoderHost, images: AssetImages, n: number,
   onProgress: (p: ExportProgress) => void, signal: { cancelled: boolean }): Promise<ExportResult> {
   const t0 = Date.now() / 1000, total = plan.totalFrames;
-  const prep = await host.prepare(plan); await host.beginChunk(0);
+  const prep = await host.prepare(plan);
+  const doneSet = new Set(prep.done ?? []), todo = plan.chunks.filter((c) => !doneSet.has(c.index));
+  const ranges = todo.map((c) => [c.startFrame, c.endFrame] as [number, number]);
+  const before = total - todo.reduce((a, c) => a + c.endFrame - c.startFrame, 0), resumed = plan.chunks.length - todo.length;
   const all = (images as ImageCache).entries?.() ?? [];
   const ws: Worker[] = [], ready: Map<number, ImageBitmap | ArrayBuffer> = new Map(), acks: Map<number, Worker> = new Map();
   let failed: Error | null = null, wake: (() => void) | null = null;
   const poke = () => { const f = wake; wake = null; f?.(); };
   try {
-    for (let k = 0; k < n; k++) {
+    if (todo.length) for (let k = 0; k < n; k++) {
       const w = new ExportWorker(); ws.push(w);
       const imgs: [string, ImageBitmap | null][] = await Promise.all(all.map(async ([id, b]) => [id, b ? await createImageBitmap(b) : null] as [string, ImageBitmap | null]));
       await new Promise<void>((res, rej) => { w.onmessage = (e) => (e.data?.type === 'ready' ? res() : rej(new Error('Kreslící vlákno se nespustilo.'))); w.onerror = (e) => rej(new Error(e.message)); w.postMessage({ type: 'init', project, manifests, images: imgs, width: plan.width, height: plan.height, fps: plan.fps, raster: 'gpu' }, imgs.map(([, b]) => b).filter((b): b is ImageBitmap => !!b)); });
@@ -97,20 +101,26 @@ async function runWebInterleaved(project: ProjectFile, manifests: Record<string,
         else if (m.type === 'error') { failed = new Error(m.error); poke(); }
       };
       w.onerror = (e) => { failed = new Error(e.message); poke(); };
-      w.postMessage({ type: 'interleave', offset: k, stride: n, total, gpu: plan.raster === 'gpu' });
+      w.postMessage({ type: 'interleave', offset: k, stride: n, total, ranges, gpu: plan.raster === 'gpu' });
     }
-    for (let f = 0; f < total; f++) {
-      while (!ready.has(f)) { if (failed) throw failed; if (signal.cancelled) throw new ExportCancelled(); await new Promise<void>((r) => { wake = r; }); }
-      const bmp = ready.get(f)!; ready.delete(f);
-      acks.get(f)!.postMessage({ type: 'ack' }); acks.delete(f); // vlákno už může kreslit další snímek
-      if (bmp instanceof ArrayBuffer) await host.writeFrame(new Uint8Array(bmp)); else { await host.writeCanvasFrame!(bmp); bmp.close(); }
-      const el = Date.now() / 1000 - t0, rate = (f + 1) / Math.max(1e-3, el);
-      onProgress({ framesDone: f + 1, totalFrames: total, chunk: 0, chunks: 1, elapsedSec: el, etaSec: (total - f - 1) / rate, fpsRate: rate, phase: 'render', resumedFromChunk: 0 });
+    let doneFrames = before;
+    const tr = Date.now() / 1000;
+    for (const c of todo) {
+      await host.beginChunk(c.index);
+      for (let f = c.startFrame; f < c.endFrame; f++) {
+        while (!ready.has(f)) { if (failed) throw failed; if (signal.cancelled) throw new ExportCancelled(); await new Promise<void>((r) => { wake = r; }); }
+        const bmp = ready.get(f)!; ready.delete(f);
+        acks.get(f)!.postMessage({ type: 'ack' }); acks.delete(f); // vlákno už může kreslit další snímek
+        if (bmp instanceof ArrayBuffer) await host.writeFrame(new Uint8Array(bmp)); else { await host.writeCanvasFrame!(bmp); bmp.close(); }
+        doneFrames++;
+        const el = Date.now() / 1000 - t0, rate = (doneFrames - before) / Math.max(1e-3, Date.now() / 1000 - tr);
+        onProgress({ framesDone: doneFrames, totalFrames: total, chunk: c.index, chunks: plan.chunks.length, elapsedSec: el, etaSec: (total - doneFrames) / rate, fpsRate: rate, phase: 'render', resumedFromChunk: resumed });
+      }
+      await host.endChunk(c.index);
     }
-    await host.endChunk(0);
-    onProgress({ framesDone: total, totalFrames: total, chunk: 0, chunks: 1, elapsedSec: Date.now() / 1000 - t0, etaSec: 0, fpsRate: 0, phase: 'finalize', resumedFromChunk: 0 });
+    onProgress({ framesDone: total, totalFrames: total, chunk: plan.chunks.length - 1, chunks: plan.chunks.length, elapsedSec: Date.now() / 1000 - t0, etaSec: 0, fpsRate: 0, phase: 'finalize', resumedFromChunk: resumed });
     const out = await host.finalize();
-    return { outputPath: out.outputPath, frames: total, elapsedSec: Date.now() / 1000 - t0, resumedFromChunk: 0, discardedStale: false, finalStateHash: '', encoder: prep.encoder, workers: n };
+    return { outputPath: out.outputPath, frames: total, elapsedSec: Date.now() / 1000 - t0, resumedFromChunk: resumed, discardedStale: prep.discardedStale, finalStateHash: '', encoder: prep.encoder, workers: n };
   } catch (e) {
     await host.abort?.().catch(() => {});
     throw e;
@@ -123,9 +133,9 @@ export async function exportVideo(project: ProjectFile, manifests: Record<string
   // procesor / 10 bitů / PNG nebo karta bez kodéru → FFmpeg po částech (s navazováním)
   const fast = zs().exportCanvasFrame ? null : await desktopWebCodecsHost(outputPath, dir, plan);
   if (fast) {
+    // i jedno vlákno přes Web Worker: navázání po částech (vlákno dokrokuje simulaci k první nehotové části)
     const nw = plan.workers === 1 ? 1 : exportWorkers(plan.workers);
-    if (nw > 1 && typeof OffscreenCanvas !== 'undefined') return runWebInterleaved(project, manifests, plan, fast, images, nw, onProgress, signal);
-    return runExport(project, manifests, plan, fast, offscreenRenderer(project, images, plan.width, plan.height, plan.raster !== 'gpu'), { onProgress, signal });
+    return runWebInterleaved(project, manifests, plan, fast, images, nw, onProgress, signal);
   }
   const host = ipcEncoderHost(outputPath, dir);
   // prohlížeč (WebCodecs) kóduje postupně z plátna; aplikace kreslí části souběžně ve vláknech
