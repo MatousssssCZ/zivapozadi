@@ -21,6 +21,10 @@ parentPort!.on('message', async (m: { type: string; job?: { startFrame: number; 
     // překrytí: další snímek se kreslí, zatímco enkodér přebírá předchozí (nejvýš jeden v letu)
     let prev: Promise<void> = Promise.resolve();
     for (let f = preFrom; f < endFrame && !stop; f++) {
+      // Pustit smyčku událostí vlákna (jednou za snímek): nativní buffery snímků (getImageData) uvolňují
+      // finalizery napi, které čekají na otočku smyčky. Bez ní běží celá část v mikroúlohách (await na už
+      // splněný slib) a paměť rostla o velikost snímku na každý snímek (1080p: ~9 MB, 300 snímků ≈ 3 GB).
+      await new Promise<void>((r) => setImmediate(r));
       while (sim.state.step < f * spf) sim.step();
       if (f < startFrame) { fr.render(sim, f / m.fps!); continue; } // předběh – jen zahřát kresbu
       const px = fr.render(sim, f / m.fps!), buf = px.buffer.slice(px.byteOffset, px.byteOffset + px.byteLength) as ArrayBuffer;
