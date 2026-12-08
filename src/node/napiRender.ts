@@ -37,6 +37,9 @@ export function createNodeFrameRenderer(lp: LoadedProject, images: AssetImages, 
       const data = ctx.getImageData(0, 0, w, h).data;
       return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
     },
+    /** jen kreslení (bez čtení pixelů) – měření fází */
+    renderDraw(sim: Simulation | null, time: number): void { renderFrame(ctx, w, h, lp.project, sim, images, time); },
+    readPixels(): Uint8Array { const data = ctx.getImageData(0, 0, w, h).data; return new Uint8Array(data.buffer, data.byteOffset, data.byteLength); },
     png(): Buffer { return canvas.toBuffer('image/png'); },
   };
 }

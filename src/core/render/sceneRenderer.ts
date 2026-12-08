@@ -26,6 +26,7 @@ import { towing, hill3, HILL } from '../sim/hillSled';
 import { plowAxis, axisAt, PLOW, bladeAhead, bandHalf } from '../sim/plow';
 import { drawTractor, drawPlowedBand } from './tractor3d';
 import { drawCar, carGeo } from './car3d';
+import { pmark, itemCat } from './renderProf';
 import { drawCarry } from './carryProps';
 import { drawBird, drawFeeder, drawPuddle, drawLeaf, drawBerries, drawNestSite } from './birdRender';
 import { birdAlpha, waterFrozen, waterScreen } from '../birds/birdLife';
@@ -897,6 +898,7 @@ function drawSeller(ctx: Ctx, project: ProjectFile, sim: Simulation, o: SceneObj
 /** Vykreslí scénu do kontextu, jehož transformace mapuje logické souřadnice scény na výstup. */
 export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null, images: AssetImages, opts: DrawOptions) {
   const sc = project.scene;
+  pmark(ctx, 'pozadí a fasády');
   const assets = new Map(project.assets.map((a) => [a.id, a]));
   ctx.fillStyle = sc.backgroundColor; ctx.fillRect(0, 0, sc.width, sc.height);
   if (sc.backgroundAssetId) {
@@ -909,6 +911,7 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
   for (const { o } of fixed('background')) drawObject(ctx, o, assets.get(o.assetId), images.get(o.assetId));
   // okna a dveře budovy v pozadí (rozsvícení, otevření při průchodu)
   // odklizený pruh (A11): plochý decal dlažby pod chodci; odkrývá se zleva podle postupu, při sněžení zapadá
+  pmark(ctx, 'zem, led, stopy, opar');
   if (sim?.state.clearing?.snow) drawSnowSurface(ctx, project, sim.state.clearing.snow, sprite('pavement'));
   for (const cs of sim?.state.clearings ?? []) if (cs?.snow) drawSnowSurface(ctx, project, cs.snow, sprite('pavement'));
   if (sc.environment && (sc.environment.windows?.length || sc.environment.door)) drawFacade(ctx, project, (sc.backgroundAssetId ? images.get(sc.backgroundAssetId) : null) as never, (images.get('sprite_door_interior') ?? null) as never, sim?.state.doorPasses, opts.time);
@@ -925,19 +928,21 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
   if (project.cozy) drawCozyGround(ctx, project, opts.time);
   if (project.cozy?.air?.haze) drawHaze(ctx, project, opts.time);
   if (sim && project.cozy?.pace) drawCrumbs(ctx, project, sim.state.agents);
+  pmark(ctx, 'sněžení (zadní vrstva)');
   const airL: LightPt[] = airOn(project, 'flakeGlow') && sc.snowfall.enabled ? lightPoints(project, worldObjs, assets, opts.time) : [];
   const layered = airOn(project, 'snowLayers') && sc.snowfall.enabled;
   if (layered) drawSnowfall(ctx, project, opts.time, opts.reducedMotion ? 0.4 : 1, { layer: 'back', lights: airL });
+  pmark(ctx, 'příprava položek (JS)');
   litCtx = { objects: worldObjs.filter((o) => o.integration), assets, t: opts.time };
   spriteSrc = images;
 
   // Světová vrstva: řazení podle bodu kontaktu se zemí (+ ruční úprava pořadí).
-  type Item = { key: number; tie: number; draw: () => void };
+  type Item = { key: number; tie: number; draw: () => void; cat?: string };
   const items: Item[] = [];
   const objKey = new Map<string, number>();
   for (const { o, i } of visible) if (o.layer === 'world') {
     const key = o.y + o.zBias; objKey.set(o.id, key);
-    items.push({ key, tie: i, draw: () => {
+    items.push({ key, tie: i, cat: 'objekty', draw: () => {
       const as = assets.get(o.assetId), im = images.get(o.assetId);
       drawObject(ctx, o, as, (o.integration && as ? gradedImage(o, as, im, project) : im) as typeof im, sim ? lidOpenness(sim.state, o.id, sim.time()) : 0);
       if (as?.sparkle?.length && project.cozy?.treeLights && project.cozy.enabled !== false) drawTreeLights(ctx, o, as, objectImageRect(o, as), opts.time, project.cozy.intensity ?? 0.6, !!opts.reducedMotion);
@@ -1232,13 +1237,19 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
   }
   if (project.cozy?.air?.fog) items.push(...fogItems(ctx, project, opts.time, lightPoints(project, worldObjs, assets, opts.time))); // prostorová mlha mezi objekty a postavami
   items.sort((a, b) => a.key - b.key || a.tie - b.tie);
-  for (const it of items) it.draw();
+  const nAg = sim?.state.agents.length ?? 0;
+  for (const it of items) { pmark(ctx, it.cat ?? itemCat(it.tie, nAg)); it.draw(); }
+  pmark(ctx, 'částice (kouř, pára)');
   if (sim && sc.environment && sim.state.particles?.length) drawParticles(ctx, project, sim.state.particles, opts.time);
 
+  pmark(ctx, 'popředí');
   for (const { o } of fixed('foreground')) drawObject(ctx, o, assets.get(o.assetId), images.get(o.assetId));
+  pmark(ctx, 'stmívání a okna');
   if (project.cozy) { drawDusk(ctx, project, opts.time); drawDuskWindows(ctx, project, (sc.backgroundAssetId ? images.get(sc.backgroundAssetId) : null) as never, opts.time); }
+  pmark(ctx, 'sněžení (přední vrstva, blízké vločky)');
   if (sc.snowfall.enabled) drawSnowfall(ctx, project, opts.time, opts.reducedMotion ? 0.4 : 1, layered ? { layer: 'front', lights: airL } : { lights: airL });
   if (layered && !opts.reducedMotion) drawNearFlakes(ctx, project, opts.time, airL);
+  pmark(ctx, null);
 }
 
 /**
