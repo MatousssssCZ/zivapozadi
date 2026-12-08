@@ -531,15 +531,33 @@ let litCtx: { objects: SceneObject[]; assets: Map<string, AssetEntry>; t: number
  * alfě (`source-atop`) a vloží do scény. Hlavní plátno se nikdy nemaskuje. Vrací false, když
  * plátna nejsou k dispozici (pak volající kreslí přímo).
  */
-let roiPool: { c: { width: number; height: number; getContext(k: '2d'): unknown } } | null = null;
+type RoiCanvas = { width: number; height: number; getContext(k: '2d'): unknown };
+/**
+ * Výkon: vložení plátna do scény (drawImage) stojí úměrně velikosti CELÉHO zdrojového plátna (Skia si ho
+ * zkopíruje), ne vkládaného výřezu. Jedna sdílená plocha velikosti největší postavy tak zdražovala každou
+ * malou vzdálenou postavu. Plochy jsou proto po velikostních třídách (rozměr zaokrouhlený nahoru na třídu),
+ * nejvýš ROI_MAX ploch – nejdéle nepoužitá se zahodí (paměť omezená).
+ */
+const ROI_STEPS = [32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048, 3072, 4096];
+const ROI_MAX = 10;
+const roiPools = new Map<string, RoiCanvas>();
+const roiStep = (v: number) => ROI_STEPS.find((s) => s >= v) ?? Math.ceil(v / 1024) * 1024;
+function roiCanvas(f: NonNullable<ReturnType<typeof getCanvasFactory>>, w: number, h: number): RoiCanvas {
+  const W = roiStep(w + 1), H = roiStep(h + 1), key = W + 'x' + H;
+  let c = roiPools.get(key);
+  if (c) roiPools.delete(key); else c = f(W, H) as unknown as RoiCanvas;
+  roiPools.set(key, c); // na konec = naposledy použitá
+  if (roiPools.size > ROI_MAX) roiPools.delete(roiPools.keys().next().value!);
+  return c;
+}
 function drawLitROI(ctx: Ctx, rect: { x: number; y: number; w: number; h: number }, draw: (c: Ctx) => void, fx: (c: Ctx) => void, res = 1): boolean {
   const f = getCanvasFactory();
   const tr = (ctx as unknown as { getTransform?: () => { a: number } }).getTransform?.();
   if (!f || !tr) return false;
   const k = Math.max(0.25, tr.a) * res; // res < 1: nižší rozlišení → měkčí obrys po zvětšení
   const w = Math.max(1, Math.ceil(rect.w * k)), h = Math.max(1, Math.ceil(rect.h * k));
-  if (!roiPool || roiPool.c.width < w || roiPool.c.height < h) roiPool = { c: f(Math.max(w, roiPool?.c.width ?? 0), Math.max(h, roiPool?.c.height ?? 0)) as never };
-  const c = roiPool.c.getContext('2d') as Ctx;
+  const roi = roiCanvas(f, w, h);
+  const c = roi.getContext('2d') as Ctx;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   c.clearRect(0, 0, w + 1, h + 1);
@@ -548,7 +566,7 @@ function drawLitROI(ctx: Ctx, rect: { x: number; y: number; w: number; h: number
   draw(c);
   c.save(); c.globalCompositeOperation = 'source-atop'; fx(c); c.restore();
   c.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(roiPool.c as unknown as CanvasImageSource, 0, 0, w, h, rect.x, rect.y, w / k, h / k);
+  ctx.drawImage(roi as unknown as CanvasImageSource, 0, 0, w, h, rect.x, rect.y, w / k, h / k);
   return true;
 }
 /** Teplé světlo z boku lucerny, silnější nahoře (hlava, ramena); odvrácená strana zůstává chladná. */
