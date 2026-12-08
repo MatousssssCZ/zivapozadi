@@ -9,6 +9,7 @@ import { windIntegral } from '../sim/environment';
 import { getCanvasFactory } from './rigRenderer';
 import { cameraFor, toScreen, toWorld, Q } from '../scene/camera';
 import { depthScaleAt } from '../scene/geometry';
+import { abl } from './renderProf';
 
 type Ctx = CanvasRenderingContext2D;
 export type LightPt = { x: number; y: number; R: number; g: number };
@@ -141,6 +142,38 @@ function fogStripCanvas(seed: number): { c: unknown; w: number; h: number } | nu
 }
 
 /**
+ * Výkon: vrstva mlhy jako předpočítaný pás. Dlaždice cár (zvětšené z pruhu šumu, u lichých vrstev zrcadlené)
+ * se jednou vykreslí v rozlišení výstupu do pásu širokého o jednu dlaždici víc než scéna; za snímek se pás jen
+ * posune o drift jedním vložením 1 : 1 (místo opakovaného zvětšování dlaždic s kvalitním vyhlazováním – drahé
+ * hlavně na procesoru). Pás závisí jen na kameře, velikosti výstupu a vrstvě; nejvýš FOG_BANDS_MAX pásů.
+ */
+const fogBands = new Map<string, { c: unknown; X0: number; Y0: number }>();
+const FOG_BANDS_MAX = 24;
+function drawFogBand(ctx: Ctx, st: { c: unknown; w: number; h: number }, k: number, xs: number, y0: number, tileW: number, bh: number, Wd: number, seed: number): boolean {
+  const f = getCanvasFactory(), tr = (ctx as unknown as { getTransform?: () => DOMMatrix }).getTransform?.();
+  if (!f || !tr || tr.b || tr.c || !(tr.a > 0) || !(tr.d > 0)) return false;
+  const sx = tr.a, sy = tr.d, key = `${seed}|${k}|${sx.toFixed(5)}|${sy.toFixed(5)}|${tileW.toFixed(3)}|${bh.toFixed(3)}|${y0.toFixed(3)}|${Wd}`;
+  let b = fogBands.get(key);
+  if (!b) {
+    const Y0 = Math.floor(y0 * sy), w = Math.ceil((Wd + tileW) * sx) + 2, h = Math.ceil((y0 + bh) * sy) - Y0 + 1;
+    if (w * h > 24e6) return false;
+    const c = f(w, h) as unknown as { getContext(k: '2d'): Ctx }, x = c.getContext('2d');
+    x.imageSmoothingEnabled = true; (x as Ctx & { imageSmoothingQuality?: string }).imageSmoothingQuality = 'high';
+    x.setTransform(sx, 0, 0, sy, 0, -Y0);
+    for (let x0 = 0; x0 < Wd + tileW; x0 += tileW) {
+      if (k % 2) { x.save(); x.translate(x0 + tileW, 0); x.scale(-1, 1); x.drawImage(st.c as CanvasImageSource, 0, 0, st.w, st.h, 0, y0, tileW, bh); x.restore(); }
+      else x.drawImage(st.c as CanvasImageSource, 0, 0, st.w, st.h, x0, y0, tileW, bh);
+    }
+    if (fogBands.size >= FOG_BANDS_MAX) fogBands.delete(fogBands.keys().next().value!);
+    b = { c, X0: 0, Y0 }; fogBands.set(key, b);
+  }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(b.c as CanvasImageSource, xs * sx + tr.e, b.Y0 + tr.f);
+  ctx.restore();
+  return true;
+}
+
+/**
  * Prostorová mlha: tenké přízemní vrstvy v různé hloubce (od blízka po obzor), zařazené mezi postavy
  * a objekty podle hloubky – co je dál, zahalí víc vrstev; nohy víc než hlavy (mlha se drží při zemi).
  * Cáry pomalu plují s větrem (každá vrstva jinou rychlostí). Kolem rozsvícených lamp se mlha rozzáří.
@@ -152,9 +185,25 @@ export function fogItems(ctx: Ctx, p: ProjectFile, t: number, lights: LightPt[])
   if (!(zFar > zNear)) return [];
   const N = 6, out: { key: number; tie: number; draw: () => void }[] = [], I = cozyIntensity(p.cozy) / 0.6;
   const WI = windIntegral(p.seed, t, !!sc.environment?.gusts), wind = sc.snowfall.wind;
+  // Záře lamp v mlze: každá lampa jednou, ve vrstvě nejbližší své hloubce, se silou všech vrstev, kterými
+  // prochází (dřív se kreslila do každé z nich zvlášť – stejný kruh 4–6× přes sebe, hlavní cena mlhy).
+  const geo: { Z: number; gy: number; top: number }[] = [];
+  for (let k = 0; k < N; k++) {
+    const f = (k + 0.5) / N, Z = zNear * 1.15 * Math.pow(zFar / (zNear * 1.15), f), gy = toScreen(cam, { X: 0, Z }).y;
+    geo.push({ Z, gy, top: toScreen(cam, { X: 0, Z }, 1.1 + 1.6 * f).y });
+  }
+  const own: { l: LightPt; n: number }[][] = geo.map(() => []);
+  for (const l of lights) {
+    let n = 0, best = -1, bd = Infinity;
+    for (let k = 0; k < N; k++) {
+      const d = Math.abs(l.y + l.R * 2.5 - geo[k].gy); if (!(d < Math.max(40, (geo[k].gy - geo[k].top) * 1.2))) continue;
+      n++; if (d < bd) { bd = d; best = k; }
+    }
+    if (best >= 0) own[best].push({ l, n });
+  }
   for (let k = 0; k < N; k++) {
     // vrstvy geometricky v hloubce: první těsně za kamerou (slabá), poslední u paty vzdálených domů
-    const f = (k + 0.5) / N, Z = zNear * 1.15 * Math.pow(zFar / (zNear * 1.15), f), g = toScreen(cam, { X: 0, Z });
+    const f = (k + 0.5) / N, Z = geo[k].Z, g = toScreen(cam, { X: 0, Z });
     const ppm = depthScaleAt(sc.depth, g.y) / Q, hM = 1.1 + 1.6 * f; // výška pásu: blízko ~1 m, v dálce vyšší (zakryje i přízemí domů)
     const a = fog * I * (k === 0 ? 0.35 : 0.75) * (0.6 + 0.6 * f);
     out.push({ key: g.y, tie: -50 + k, draw: () => {
@@ -162,19 +211,21 @@ export function fogItems(ctx: Ctx, p: ProjectFile, t: number, lights: LightPt[])
       const top = toScreen(cam, { X: 0, Z }, hM).y, bh = Math.max(4, g.y - top + 0.12 * hM * ppm), tileW = 28 * ppm; // cáry ~ 28 m na opakování
       const drift = (t * (0.25 + 0.15 * k) + wind * 6 * WI) * ppm + hashNoise(p.seed, 16600 + k) * tileW;
       ctx.save(); ctx.globalAlpha = Math.min(0.9, a);
-      for (let x0 = -(((drift % tileW) + tileW) % tileW); x0 < Wd; x0 += tileW) {
-        if (k % 2) { ctx.save(); ctx.translate(x0 + tileW, 0); ctx.scale(-1, 1); ctx.drawImage(st.c as CanvasImageSource, 0, 0, st.w, st.h, 0, g.y - bh + 0.12 * hM * ppm, tileW, bh); ctx.restore(); }
-        else ctx.drawImage(st.c as CanvasImageSource, 0, 0, st.w, st.h, x0, g.y - bh + 0.12 * hM * ppm, tileW, bh);
-      }
+      const xs = -(((drift % tileW) + tileW) % tileW), y0 = g.y - bh + 0.12 * hM * ppm;
+      if (abl('X:mlha')) { /* měření */ } else if (!drawFogBand(ctx, st, k, xs, y0, tileW, bh, Wd, p.seed))
+        for (let x0 = xs; x0 < Wd; x0 += tileW) {
+          if (k % 2) { ctx.save(); ctx.translate(x0 + tileW, 0); ctx.scale(-1, 1); ctx.drawImage(st.c as CanvasImageSource, 0, 0, st.w, st.h, 0, y0, tileW, bh); ctx.restore(); }
+          else ctx.drawImage(st.c as CanvasImageSource, 0, 0, st.w, st.h, x0, y0, tileW, bh);
+        }
       ctx.restore();
-      // světlo lamp rozptýlené v mlze (vrstva v hloubce lampy)
-      if (lights.length) {
+      // světlo lamp rozptýlené v mlze (vrstva v hloubce lampy); kruh – mimo poloměr gradient nic nepřidá
+      if (own[k].length && !abl('X:zare')) {
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        for (const l of lights) {
-          const R = l.R * 2.2, near = Math.abs(l.y + l.R * 2.5 - g.y) < Math.max(40, (g.y - top) * 1.2); if (!near) continue;
+        for (const { l, n } of own[k]) {
+          const R = l.R * 2.2, s = fog * I * l.g * n;
           const gr = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, R);
-          gr.addColorStop(0, `rgba(255,214,160,${(0.07 * fog * I * l.g).toFixed(3)})`); gr.addColorStop(0.5, `rgba(255,200,140,${(0.025 * fog * I * l.g).toFixed(3)})`); gr.addColorStop(1, 'rgba(255,200,140,0)');
-          ctx.fillStyle = gr; ctx.fillRect(l.x - R, l.y - R, 2 * R, 2 * R);
+          gr.addColorStop(0, `rgba(255,214,160,${(0.07 * s).toFixed(3)})`); gr.addColorStop(0.5, `rgba(255,200,140,${(0.025 * s).toFixed(3)})`); gr.addColorStop(1, 'rgba(255,200,140,0)');
+          ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(l.x, l.y, R, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
       }

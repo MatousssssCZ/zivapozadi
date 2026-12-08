@@ -26,7 +26,7 @@ import { towing, hill3, HILL } from '../sim/hillSled';
 import { plowAxis, axisAt, PLOW, bladeAhead, bandHalf } from '../sim/plow';
 import { drawTractor, drawPlowedBand } from './tractor3d';
 import { drawCar, carGeo } from './car3d';
-import { pmark, itemCat } from './renderProf';
+import { pmark, itemCat, abl } from './renderProf';
 import { drawCarry } from './carryProps';
 import { drawBird, drawFeeder, drawPuddle, drawLeaf, drawBerries, drawNestSite } from './birdRender';
 import { birdAlpha, waterFrozen, waterScreen } from '../birds/birdLife';
@@ -385,6 +385,7 @@ function gradeOverlay(c: Ctx, rect: { x: number; y: number; w: number; h: number
 }
 
 function drawAgent(ctx: Ctx, project: ProjectFile, sim: Simulation, a: AgentState, cupScaleFallback: number, images: AssetImages) {
+  if (abl('X:postavy')) return;
   if (a.clipRings?.length || a.clipOut?.length) {
     // nastupování / vystupování: vidět jen mimo bok auta a v otvoru dveří (sudo-lichý ořez);
     // otevřené dveře před postavou ji zakryjí (každý mnohoúhelník zvlášť: obrazovka minus dveře)
@@ -400,35 +401,81 @@ function drawAgent(ctx: Ctx, project: ProjectFile, sim: Simulation, a: AgentStat
     a.clip = null; try { drawAgent(ctx, project, sim, a, cupScaleFallback, images); } finally { a.clip = clip; ctx.restore(); }
     return;
   }
+  const P = agentPlan(project, sim, a, images);
+  if (!P) return;
+  const { cv, m, U } = P;
+  if (!a.vehicle && !a.boardAt && !abl('X:stiny')) { if (U?.shadows) drawSoftShadow(ctx, cv.x, cv.y, cv.scale); else drawShadow(ctx, cv.x, cv.y, cv.scale); }
+  const pre = preROI?.get(a.id);
+  if (pre) { ctx.drawImage(pre.c as unknown as CanvasImageSource, 0, 0, pre.w, pre.h, pre.rect.x, pre.rect.y, pre.w / pre.k, pre.h / pre.k); agentBreath(ctx, project, a, cv, sim.characterOf(a.id)?.carol); return; }
+  if (P.roi && drawLitROI(ctx, P.roi.rect, P.roi.draw, P.roi.fx, P.roi.res)) { agentBreath(ctx, project, a, cv, sim.characterOf(a.id)?.carol); return; }
+  drawAgentBody(ctx, project, sim, a, cv, m, images);
+  agentBreath(ctx, project, a, cv, sim.characterOf(a.id)?.carol);
+  void cupScaleFallback;
+}
+type Rect = { x: number; y: number; w: number; h: number };
+/**
+ * Plán kresby postavy: póza a izolovaná ROI (tělo + teplé světlo luceren a barva okolí jen v alfě postavy).
+ * Sdílí ho kreslení postavy a předkreslení postav na ledě (odraz se skládá z téže ROI).
+ */
+function agentPlan(project: ProjectFile, sim: Simulation, a: AgentState, images: AssetImages) {
   const c = sim.characterOf(a.id);
-  if (!c) return;
+  if (!c) return null;
   const m = sim.manifests[c.assetId];
-  if (!m) return;
+  if (!m) return null;
   const cv = characterVisual(a, m, c, project.scene);
   const U = unityOf(project);
-  if (!a.vehicle && !a.boardAt) { if (U?.shadows) drawSoftShadow(ctx, cv.x, cv.y, cv.scale); else drawShadow(ctx, cv.x, cv.y, cv.scale); }
   // teplé světlo luceren na postavě (jen v její alfě, izolovaná ROI – B.5)
   const lit = litCtx ? characterLightAt(project, litCtx.objects, litCtx.assets, { x: cv.x, y: cv.y }, litCtx.t) : { g: 0, color: '', dx: 0 };
   // útulnost – jednota: barva okolí a opar podle hloubky; vzdálené postavy s nepatrně změkčenými obrysy
   const gk = U ? Math.max(0, Math.min(1, U.grade ?? 0.6)) : 0, d = project.scene.depth;
   const far = gk && d.enabled ? Math.max(0, Math.min(1, 1 - (depthScaleAt(d, cv.y) - d.scaleFar) / Math.max(1e-3, d.scaleNear - d.scaleFar))) : 0;
   const amb = gk ? ambientRgb(project, images, cv.x - 70 * cv.scale, cv.y - 170 * cv.scale, cv.x + 70 * cv.scale, cv.y) : null;
+  let roi: { rect: Rect; res: number; draw: (c: Ctx) => void; fx: (c: Ctx) => void } | null = null;
   if (lit.g > 0.006 || amb) {
     const H = (amb ? 175 : 150) * cv.scale, W = (amb ? 130 : 90) * cv.scale;
     const rect = { x: cv.x - W / 2, y: cv.y - H, w: W, h: H + 6 * cv.scale };
     const soft = U?.soft && far > 0.3 ? 0.18 + 0.4 * (far - 0.3) : 0;
     // změkčení vzdálených postav: místo filtru rozmazání (na procesoru velmi drahý) se postava kreslí v nižším
     // rozlišení a při vložení se plynule zvětší – stejně jemně měkké obrysy, zlomek času
-    if (drawLitROI(ctx, rect, (c) => { drawAgentBody(c, project, sim, a, cv, m, images); },
-      (c) => { if (lit.g > 0.006) warmOverlay(c, rect, lit.g, lit.color, lit.dx, 0.55); if (amb) gradeOverlay(c, rect, amb, far, gk); }, soft ? 1 / (1 + soft * 1.7) : 1)) { agentBreath(ctx, project, a, cv, sim.characterOf(a.id)?.carol); return; }
+    roi = { rect, res: soft ? 1 / (1 + soft * 1.7) : 1, draw: (cc) => { drawAgentBody(cc, project, sim, a, cv, m, images); },
+      fx: (cc) => { if (lit.g > 0.006) warmOverlay(cc, rect, lit.g, lit.color, lit.dx, 0.55); if (amb) gradeOverlay(cc, rect, amb, far, gk); } };
   }
-  drawAgentBody(ctx, project, sim, a, cv, m, images);
-  agentBreath(ctx, project, a, cv, sim.characterOf(a.id)?.carol);
-  void cupScaleFallback;
+  return { c, m, cv, U, roi };
+}
+/**
+ * Postavy na ledě se kreslí jednou: před ledem se jejich ROI předkreslí do vlastních ploch, odraz v ledu se
+ * z nich složí (převrácený, zkrácený) a postava se pak jen vloží. Dřív se každá postava na ledě kreslila
+ * podruhé (odraz). Plochy jsou jen pro tento snímek; nejvýš PRE_MAX (paměť omezená).
+ */
+type PreROI = { c: RoiCanvas; w: number; h: number; k: number; rect: Rect; cv: ReturnType<typeof characterVisual> };
+let preROI: Map<string, PreROI> | null = null;
+const prePool: RoiCanvas[] = [];
+const PRE_MAX = 64;
+function prerenderIceAgents(ctx: Ctx, project: ProjectFile, sim: Simulation, images: AssetImages) {
+  preROI = null;
+  const cfg = project.rink; if (!cfg || cfg.reflections === false) return;
+  const f = getCanvasFactory(), tr = (ctx as unknown as { getTransform?: () => { a: number } }).getTransform?.();
+  if (!f || !tr) return;
+  const map = new Map<string, PreROI>(); let n = 0;
+  for (const a of sim.state.agents) {
+    if (!a.onIce || a.hidden || a.vehicle || a.boardAt || a.clip?.length || a.clipRings?.length || a.clipOut?.length || n >= PRE_MAX) continue;
+    const P = agentPlan(project, sim, a, images); if (!P?.roi) continue;
+    const { rect, res, draw, fx } = P.roi;
+    const k = Math.max(0.25, tr.a) * res, w = Math.max(1, Math.ceil(rect.w * k)), h = Math.max(1, Math.ceil(rect.h * k));
+    // plocha velikostní třídy (vložení stojí úměrně celé zdrojové ploše – viz roiCanvas)
+    const W = roiStep(w + 1), H = roiStep(h + 1);
+    let cnv = prePool[n];
+    if (!cnv || cnv.width !== W || cnv.height !== H) cnv = prePool[n] = f(W, H) as unknown as RoiCanvas;
+    renderROI(cnv, w, h, k, rect, draw, fx);
+    map.set(a.id, { c: cnv, w, h, k, rect, cv: P.cv }); n++;
+  }
+  prePool.length = Math.min(prePool.length, PRE_MAX);
+  preROI = map;
 }
 const BREATH_DIR: Record<string, number> = { E: 1, W: -1, SE: 0.5, SW: -0.5, NE: 0.6, NW: -0.6, N: 0, S: 0 };
 /** pára z dechu (útulnost – vzduch); mluvící a smějící se postavy mají vlastní obláčky ze simulace */
 function agentBreath(ctx: Ctx, project: ProjectFile, a: AgentState, cv: ReturnType<typeof characterVisual>, carol?: { role: string; voice?: number }) {
+  if (abl('X:dech')) return;
   if (!litCtx) return;
   const mouth = localToScene(cv, { x: cv.pose.head.x + 4.5, y: cv.pose.head.y + 3 });
   const singing = !!carol && carolPhase(litCtx.t, carol.voice ?? 0, project.seed).singing;
@@ -463,7 +510,7 @@ function drawAgentBody(ctx: Ctx, project: ProjectFile, sim: Simulation, a: Agent
     const nearCane = cane && cane.hand === 1 ? () => drawCane(ctx, cane) : undefined;
     if (cv.vec) {
       // vektorová postava: stejná póza a doplňky; držené předměty a hůl v blízké ruce navrch
-      const acc = accessoryDrawer(ctx, project, sim, a, cv);
+      const acc = abl('X:noacc') ? undefined : accessoryDrawer(ctx, project, sim, a, cv);
       const T = ctx.getTransform(), px = Math.hypot(T.a, T.b); // px obrazovky na jednotku postavy (vč. zoomu / exportu)
       if (cv.rig.blades) for (const b of cv.rig.blades) drawBladeVec(ctx, b);
       // malovaná hlava (obličej z textury): kůže krku a rukou z malby, hlava ve stejné matici jako u malovaných postav
@@ -550,13 +597,19 @@ function roiCanvas(f: NonNullable<ReturnType<typeof getCanvasFactory>>, w: numbe
   if (roiPools.size > ROI_MAX) roiPools.delete(roiPools.keys().next().value!);
   return c;
 }
-function drawLitROI(ctx: Ctx, rect: { x: number; y: number; w: number; h: number }, draw: (c: Ctx) => void, fx: (c: Ctx) => void, res = 1): boolean {
+function drawLitROI(ctx: Ctx, rect: Rect, draw: (c: Ctx) => void, fx: (c: Ctx) => void, res = 1): boolean {
   const f = getCanvasFactory();
   const tr = (ctx as unknown as { getTransform?: () => { a: number } }).getTransform?.();
   if (!f || !tr) return false;
   const k = Math.max(0.25, tr.a) * res; // res < 1: nižší rozlišení → měkčí obrys po zvětšení
   const w = Math.max(1, Math.ceil(rect.w * k)), h = Math.max(1, Math.ceil(rect.h * k));
   const roi = roiCanvas(f, w, h);
+  renderROI(roi, w, h, k, rect, draw, fx);
+  ctx.drawImage(roi as unknown as CanvasImageSource, 0, 0, w, h, rect.x, rect.y, w / k, h / k);
+  return true;
+}
+/** Vykreslí obsah ROI do plochy `roi` (výřez w × h, měřítko k): tělo, pak úpravy jen v jeho alfě. */
+function renderROI(roi: RoiCanvas, w: number, h: number, k: number, rect: Rect, draw: (c: Ctx) => void, fx: (c: Ctx) => void) {
   const c = roi.getContext('2d') as Ctx;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
@@ -566,8 +619,6 @@ function drawLitROI(ctx: Ctx, rect: { x: number; y: number; w: number; h: number
   draw(c);
   c.save(); c.globalCompositeOperation = 'source-atop'; fx(c); c.restore();
   c.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(roi as unknown as CanvasImageSource, 0, 0, w, h, rect.x, rect.y, w / k, h / k);
-  return true;
 }
 /** Teplé světlo z boku lucerny, silnější nahoře (hlava, ramena); odvrácená strana zůstává chladná. */
 function warmOverlay(c: Ctx, rect: { x: number; y: number; w: number; h: number }, g: number, color: string, dx: number, topBias: number) {
@@ -669,10 +720,18 @@ function drawRinkIce(ctx: Ctx, project: ProjectFile, sim: Simulation | null, ima
   const st = sim?.state.rink, t = sim?.time() ?? 0;
   if (st) {
     ctx.lineCap = 'round'; ctx.lineWidth = 0.8;
+    // stopy bruslí: úsečky se stejnou (zaokrouhlenou) průhledností jedním tahem – stovky tahů → desítky
+    // (výkon; na styku úseček se průhlednost nesčítá dvakrát – okem neviditelné)
+    const byA = new Map<number, number[]>();
     for (const q of st.trails) {
       const age = t - q.t0, a = Math.max(0, 1 - age / 60) * 0.35; if (a <= 0.01) continue;
-      const A = toScreen(cam, { X: q.X, Z: q.Z }), B = toScreen(cam, { X: q.X2, Z: q.Z2 });
-      ctx.strokeStyle = `rgba(150,166,196,${a.toFixed(3)})`; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke();
+      const A = toScreen(cam, { X: q.X, Z: q.Z }), B = toScreen(cam, { X: q.X2, Z: q.Z2 }), key = Math.round(a * 400);
+      let arr = byA.get(key); if (!arr) byA.set(key, (arr = [])); arr.push(A.x, A.y, B.x, B.y);
+    }
+    if (!abl('X:koleje')) for (const [key, arr] of byA) {
+      ctx.strokeStyle = `rgba(150,166,196,${(key / 400).toFixed(4)})`; ctx.beginPath();
+      for (let i = 0; i < arr.length; i += 4) { ctx.moveTo(arr[i], arr[i + 1]); ctx.lineTo(arr[i + 2], arr[i + 3]); }
+      ctx.stroke();
     }
     if (sim && cfg.reflections !== false) drawIceReflections(ctx, project, sim, images, cfg.reflections ?? { alpha: 0.18, len: 0.4 });
     if (sim && cfg.particles && !reduced) drawIceSpray(ctx, project, sim, cam, t);
@@ -685,23 +744,35 @@ function drawRinkIce(ctx: Ctx, project: ProjectFile, sim: Simulation | null, ima
  */
 let reflCanvas: { c: ReturnType<NonNullable<ReturnType<typeof getCanvasFactory>>>; w: number; h: number } | null = null;
 function drawIceReflections(ctx: Ctx, project: ProjectFile, sim: Simulation, images: AssetImages, R: { alpha: number; len: number }) {
+  if (abl('X:odrazy')) return;
   const fac = getCanvasFactory(); if (!fac) return;
   const W = project.scene.width, H = project.scene.height, D = 3, w = Math.ceil(W / D), h = Math.ceil(H / D);
   if (!reflCanvas || reflCanvas.w !== w || reflCanvas.h !== h) reflCanvas = { c: fac(w, h), w, h };
   const rc = reflCanvas.c.getContext('2d') as unknown as Ctx;
   rc.setTransform(1, 0, 0, 1, 0, 0); rc.clearRect(0, 0, w, h); rc.setTransform(1 / D, 0, 0, 1 / D, 0, 0);
-  let any = false;
+  let any = false, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const ext = (ax: number, bx: number, cy: number, up: number, down: number) => { x0 = Math.min(x0, ax); x1 = Math.max(x1, bx); y0 = Math.min(y0, cy - down * R.len); y1 = Math.max(y1, cy + up * R.len); };
   for (const a of sim.state.agents) {
     if (!a.onIce || a.hidden) continue;
+    const pre = preROI?.get(a.id);
+    if (pre) ext(pre.rect.x, pre.rect.x + pre.rect.w, pre.cv.y, pre.cv.y - pre.rect.y, pre.rect.y + pre.rect.h - pre.cv.y);
+    if (pre) { // odraz z už vykreslené postavy (nese i světlo okolí – jako by se postava zrcadlila i s ním)
+      const cv = pre.cv; rc.save(); rc.translate(cv.x, cv.y); rc.scale(1, -R.len); rc.translate(-cv.x, -cv.y);
+      rc.drawImage(pre.c as unknown as CanvasImageSource, 0, 0, pre.w, pre.h, pre.rect.x, pre.rect.y, pre.w / pre.k, pre.h / pre.k); rc.restore(); any = true; continue;
+    }
     const c = sim.characterOf(a.id), m = c ? sim.manifests[c.assetId] : undefined; if (!c || !m) continue;
     const cv = characterVisual(a, m, c, project.scene);
+    ext(cv.x - 160 * cv.scale, cv.x + 160 * cv.scale, cv.y, 260 * cv.scale, 40 * cv.scale); // velkorysá mez těla
     rc.save(); rc.translate(cv.x, cv.y); rc.scale(1, -R.len); rc.translate(-cv.x, -cv.y);
     drawAgentBody(rc, project, sim, a, cv, m, images); rc.restore(); any = true;
   }
   if (!any) return;
+  // vložit jen oblast s odrazy (+ průhledný okraj pro vyhlazení) – dřív se zvětšovala celá vrstva přes obraz
+  const sx = Math.max(0, Math.floor(x0 / D) - 3), sy = Math.max(0, Math.floor(y0 / D) - 3), ex = Math.min(w, Math.ceil(x1 / D) + 3), ey = Math.min(h, Math.ceil(y1 / D) + 3);
+  if (ex <= sx || ey <= sy) return;
   // dál od chodidel slábne (zeslabení směrem dolů v rámci každého odrazu nahrazuje krátká délka)
   ctx.save(); ctx.globalAlpha = R.alpha; ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(reflCanvas.c as unknown as CanvasImageSource, 0, 0, W, H); ctx.restore();
+  ctx.drawImage(reflCanvas.c as unknown as CanvasImageSource, sx, sy, ex - sx, ey - sy, sx * D, sy * D, (ex - sx) * D, (ey - sy) * D); ctx.restore();
 }
 /** Ledová tříšť: drobné částice u bruslí při prudším brzdění (deterministické z času a id, počet omezený). */
 function drawIceSpray(ctx: Ctx, project: ProjectFile, sim: Simulation, cam: ReturnType<typeof cameraFor>, t: number) {
@@ -814,6 +885,7 @@ function rinkBoardItems(ctx: Ctx, project: ProjectFile): { key: number; tie: num
 }
 
 function drawFootprints(ctx: Ctx, project: ProjectFile, sim: Simulation, time: number) {
+  if (abl('X:stopy')) return;
   const fps = sim.state.footprints;
   const snow = project.areas.filter((a) => a.kind === 'snow' && a.polygon.length >= 3);
   if (!fps?.length || !snow.length) return;
@@ -916,6 +988,7 @@ function drawSeller(ctx: Ctx, project: ProjectFile, sim: Simulation, o: SceneObj
 /** Vykreslí scénu do kontextu, jehož transformace mapuje logické souřadnice scény na výstup. */
 export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null, images: AssetImages, opts: DrawOptions) {
   const sc = project.scene;
+  preROI = null;
   pmark(ctx, 'pozadí a fasády');
   const assets = new Map(project.assets.map((a) => [a.id, a]));
   ctx.fillStyle = sc.backgroundColor; ctx.fillRect(0, 0, sc.width, sc.height);
@@ -936,6 +1009,9 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
   if (project.cozy) { const bgI = (sc.backgroundAssetId ? images.get(sc.backgroundAssetId) : null) as never; drawCozyWindows(ctx, project, bgI, opts.time, !!opts.reducedMotion); drawWindowCats(ctx, project, bgI, opts.time, (n) => images.get(`animal_${n}`) ?? null); }
   if (sim) drawFootprints(ctx, project, sim, sim.time());
   if (sim?.state.falls?.marks.length) drawFallMarks(ctx, project, sim, sim.time());
+  const worldObjs0 = visible.filter(({ o }) => o.layer === 'world').map(({ o }) => o);
+  litCtx = { objects: worldObjs0.filter((o) => o.integration), assets, t: opts.time }; // světlo luceren tohoto snímku (i pro předkreslení)
+  if (project.rink && sim) prerenderIceAgents(ctx, project, sim, images);
   if (project.rink) drawRinkIce(ctx, project, sim, images, !!opts.reducedMotion);
   if (project.bakery && sim) drawBakery(ctx, project, sim, images);
   // otisky sněhových andělů (A07): na zemi pod postavami
@@ -1268,6 +1344,7 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
   if (sc.snowfall.enabled) drawSnowfall(ctx, project, opts.time, opts.reducedMotion ? 0.4 : 1, layered ? { layer: 'front', lights: airL } : { lights: airL });
   if (layered && !opts.reducedMotion) drawNearFlakes(ctx, project, opts.time, airL);
   pmark(ctx, null);
+  preROI = null; // předkreslené postavy platí jen pro tento snímek
 }
 
 /**
@@ -1413,6 +1490,7 @@ function propY(p: PropState): number {
 
 /** Deterministické sněžení: poloha vločky je čistá funkce (seed, index, čas). */
 export function drawSnowfall(ctx: Ctx, project: ProjectFile, t: number, densityK = 1, air: { layer?: 'back' | 'front'; lights?: LightPt[] } = {}) {
+  if (abl('X:snih')) return;
   const glowI = air.lights?.length ? (project.cozy?.intensity ?? 0.6) / 0.6 : 0;
   const { width: W, height: H } = project.scene;
   const env = project.scene.environment;

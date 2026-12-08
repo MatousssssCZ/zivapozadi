@@ -15,6 +15,12 @@ export function profSec<T>(ctx: unknown, name: string, fn: () => T): T {
   return r;
 }
 
+/**
+ * Diagnostika: vypnutí skupiny prvků pro měření podílu na čase (`scripts/bench-browser/run.ts --ab`, nastavuje
+ * `globalThis.__ABL`, např. "X:odrazy,X:mlha"). Bez nastavení jen kontrola chybějící hodnoty.
+ */
+export function abl(name: string): boolean { return !!(globalThis as { __ABL?: string }).__ABL?.includes(name); }
+
 let cur: string | null = null, t0 = 0;
 /** Značka sekce: čas od předchozí značky (vč. vykreslení pixelů) připíše předchozí sekci. */
 export function pmark(ctx: unknown, name: string | null): void {
