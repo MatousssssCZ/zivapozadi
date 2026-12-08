@@ -9,7 +9,7 @@
 import path from 'node:path';
 import { loadProject } from '../src/node/projectIO';
 import { loadNodeImages, createNodeFrameRenderer } from '../src/node/napiRender';
-import { planExport } from '../src/core/export/plan';
+import { planExport, planForWorkers } from '../src/core/export/plan';
 import { runExport, runExportParallel, ExportCancelled } from '../src/core/export/runExport';
 import { nodeChunkRenderers, workerCount } from '../src/node/parallelRender';
 import { NodeEncoderHost } from '../src/node/exportHost';
@@ -42,9 +42,10 @@ async function main() {
   if (arg('workers')) ex.workers = Number(arg('workers'));
   const audioAsset = lp.project.assets.find((a) => a.id === ex.audioAssetId);
   const audioDur = audioAsset ? probeDuration(ff.path, path.join(lp.dir, audioAsset.file)) : null;
-  const plan = planExport(lp.project, { audioDurationSec: audioDur });
-  const out = path.resolve(arg('out') ?? `export.${plan.container}`);
   const nW = arg('stop-after-chunks') ? 1 : ex.workers === 1 ? 1 : workerCount(ex.workers);
+  // souběžně: části nejméně podle počtu vláken (jinak video kratší než jedna část kreslí jediné vlákno)
+  const plan0 = planExport(lp.project, { audioDurationSec: audioDur }), plan = nW > 1 && !arg('chunk') ? planForWorkers(plan0, nW) : plan0;
+  const out = path.resolve(arg('out') ?? `export.${plan.container}`);
   console.log(`FFmpeg: ${ff.source}; ${plan.width}×${plan.height} @ ${plan.fps} fps, ${plan.durationSec.toFixed(2)} s, ${plan.totalFrames} snímků, ${plan.chunks.length} částí; souběžně ${nW}; zvuk: ${plan.audio ? plan.audio.mode : 'bez zvuku'}`);
   const images = await loadNodeImages(lp);
   const renderer = createNodeFrameRenderer(lp, images, plan.width, plan.height);

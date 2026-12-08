@@ -71,6 +71,23 @@ export function planExport(project: ProjectFile, opts: { audioDurationSec?: numb
   };
 }
 
+/**
+ * Rozdělení pro souběžné kreslení po částech: každá část jde jednomu kreslíři. Výchozí část má 60 s, takže
+ * video do 60 s mělo jedinou část a kreslilo se v jednom vlákně, i když jich bylo k dispozici víc. Při
+ * málo částech (< 4 × kreslířů) se proto části zmenší na násobek počtu kreslířů (rovnoměrné vytížení).
+ * Výsledek je stejný (deterministická simulace, každá část z přesného checkpointu); jiná velikost části
+ * jen znemožní navázat na rozpracovaný export s jiným dělením (hostitel to pozná a začne znovu).
+ */
+export function planForWorkers(plan: ExportPlan, workers: number): ExportPlan {
+  const n = Math.max(1, Math.round(workers)), k = plan.chunks.length;
+  if (n <= 1 || k >= 4 * n) return plan;
+  const target = n * Math.ceil(k / n), chunkFrames = Math.max(plan.fps, Math.ceil(plan.totalFrames / target));
+  if (chunkFrames >= plan.chunkFrames) return plan;
+  const chunks: ChunkPlan[] = [];
+  for (let s = 0, i = 0; s < plan.totalFrames; s += chunkFrames, i++) chunks.push({ index: i, startFrame: s, endFrame: Math.min(plan.totalFrames, s + chunkFrames) });
+  return { ...plan, chunkFrames, chunks };
+}
+
 /** Odhad velikosti výstupu (pro kontrolu volného místa). Konzervativní horní mez. */
 export function estimateOutputBytes(plan: ExportPlan): number {
   if (plan.diagnosticPng) return plan.totalFrames * plan.width * plan.height * 1.6;

@@ -1,7 +1,7 @@
 import { runExport, runExportParallel, ExportCancelled, type EncoderHost, type FrameRenderer, type ExportProgress, type ExportResult, type ChunkRenderer } from '../core/export/runExport';
 import ExportWorker from './exportWorker?worker&inline';
 import type { ImageCache } from './images';
-import type { ExportPlan } from '../core/export/plan';
+import { planForWorkers, type ExportPlan } from '../core/export/plan';
 import { renderFrame } from '../core/render/sceneRenderer';
 import type { ProjectFile } from '../core/model/types';
 import type { CharacterManifest } from '../core/anim/manifest';
@@ -134,7 +134,11 @@ export async function exportVideo(project: ProjectFile, manifests: Record<string
     if (nw > 1) return runWebInterleaved(project, manifests, plan, host, images, nw, onProgress, signal);
   }
   const n = zs().exportCanvasFrame || plan.workers === 1 ? 1 : exportWorkers(plan.workers);
-  if (n > 1) return runExportParallel(project, manifests, plan, host, await workerRenderers(project, manifests, images, plan, n), { onProgress, signal });
+  if (n > 1) {
+    // části nejméně podle počtu vláken – jinak video kratší než jedna část (60 s) kreslí jediné vlákno
+    const pp = planForWorkers(plan, n);
+    return runExportParallel(project, manifests, pp, host, await workerRenderers(project, manifests, images, pp, n), { onProgress, signal });
+  }
   const renderer = offscreenRenderer(project, images, plan.width, plan.height, !zs().exportCanvasFrame && plan.raster !== 'gpu');
   return runExport(project, manifests, plan, host, renderer, { onProgress, signal });
 }
