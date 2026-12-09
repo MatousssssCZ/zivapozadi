@@ -12,7 +12,7 @@ import type { ProjectFile } from '../model/types';
 import type { Simulation } from '../sim/simulation';
 import type { Camera } from '../scene/camera';
 import { toScreen } from '../scene/camera';
-import { buildTram, tramDyn, TRAM } from '../r3d/tramModel';
+import { buildTram, tramDyn, TRAM, TRAM_PAX } from '../r3d/tramModel';
 import { renderModel, sceneView, poseMatrix, type RenderOut } from '../r3d/raster';
 import type { Node3, Material } from '../r3d/mesh';
 import { carPose, lineGeo, lineAt, tram3dActive, type Tram3dCar, type Tram3dLine, type WPt } from '../sim/tram3d';
@@ -47,7 +47,13 @@ function renderCar(project: ProjectFile, cam: Camera, line: Tram3dLine, car: Tra
   const side = line.doorSide ?? 'left', d = car.door;
   const dyn = tramDyn(M.doorPivots, { wheel: car.wheel, doorLeftFront: side === 'left' ? d : 0, doorRightFront: side === 'right' ? d : 0 });
   const far = P.Z > 75;
-  const ck = `${car.s.toFixed(3)}|${d.toFixed(3)}|${car.wheel.toFixed(3)}|${far}`;
+  // cestující na plošině: ještě nevystoupivší (místa alighted+1..nAlight) a už nastoupivší (1..boardedIn)
+  const hide = new Set<string>(), sd = side === 'left' ? 'L' : 'R', inn = car.boardedIn ?? 0;
+  for (const s2 of ['L', 'R']) for (let i = 1; i <= TRAM_PAX.length; i++) {
+    const on = s2 === sd && ((i > car.alighted && i <= car.nAlight) || i <= inn);
+    if (!on) hide.add(`Pax${s2}_${i}`);
+  }
+  const ck = `${car.s.toFixed(3)}|${d.toFixed(3)}|${car.wheel.toFixed(3)}|${far}|${[...hide].join(',')}`;
   const hit = cache.get(car.id); if (hit && hit.key === ck) return hit.out;
   const view = sceneView(cam, W, H);
   // trolej nad vozem (jen úsek kolem vozu)
@@ -57,7 +63,7 @@ function renderCar(project: ProjectFile, cam: Camera, line: Tram3dLine, car: Tra
     for (let s = car.s - 8; s < car.s + 8; s += 2) { const A = lineAt(g, s), B = lineAt(g, s + 2); lines.push({ a: [A.X, wh, A.Z], b: [B.X, wh, B.Z], widthPx: Math.max(0.8, 1.3 * (60 / A.Z)), color: [0.16, 0.15, 0.14] }); }
   }
   const t0 = performance.now();
-  const out = renderModel(M.root, poseMatrix(P.X, P.Z, P.hd), M.mats, view, { ss: 2, dyn, lodFar: far, lines });
+  const out = renderModel(M.root, poseMatrix(P.X, P.Z, P.hd), M.mats, view, { ss: 2, dyn, lodFar: far, lines, hide });
   const ms = performance.now() - t0;
   TRAM3D_STATS.ms += ms; TRAM3D_STATS.tris += out?.tris ?? 0;
   // kulisa: skrýt vzdálené pixely v mnohoúhelníku (stromy, hřbet ulice)

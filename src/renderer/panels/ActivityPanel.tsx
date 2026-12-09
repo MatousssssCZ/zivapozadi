@@ -186,6 +186,33 @@ export function ActivityProps({ p, id }: { p: ProjectFile; id: string }) {
         <div className="actions"><button onClick={() => simAct((s) => s.tramNow())}>Přijet teď</button></div>
       </Section>
     ); break;
+    case 'tram3d': {
+      const c = p.tram3d!, L = (d: ProjectFile, i: number) => d.tram3d!.lines[i];
+      body = (
+        <>
+          <Section title="Provoz">
+            <Num label="Nejvýš vozů naráz" v={c.maxActive ?? 2} min={1} max={4} onSet={(v) => upd('Tramvaje: max. vozů', (d) => { d.tram3d!.maxActive = Math.round(v); })} />
+            <Num label="Rozjezd (m/s²)" v={c.accel ?? 0.42} min={0.1} max={1.5} step={0.02} onSet={(v) => upd('Tramvaje: rozjezd', (d) => { d.tram3d!.accel = v; })} />
+            <Num label="Brzdění (m/s²)" v={c.decel ?? 0.45} min={0.1} max={1.5} step={0.02} onSet={(v) => upd('Tramvaje: brzdění', (d) => { d.tram3d!.decel = v; })} />
+          </Section>
+          {c.lines.map((l, i) => (
+            <Section key={l.id} title={l.name}>
+              <Check label="Jezdí" value={l.enabled !== false} onChange={(v) => upd(`${l.name}: jezdí`, (d) => { L(d, i).enabled = v; })} />
+              <Num label="První příjezd (s)" v={l.firstAt} onSet={(v) => upd(`${l.name}: první příjezd`, (d) => { L(d, i).firstAt = v; })} />
+              <Pair label="Interval od–do (s)" v={l.interval} def={[100, 160]} min={20} onSet={(v) => upd(`${l.name}: interval`, (d) => { L(d, i).interval = v; })} />
+              <Pair label="Rychlost od–do (m/s)" v={l.cruise} def={[2.5, 4.5]} min={0.5} step={0.5} onSet={(v) => upd(`${l.name}: rychlost`, (d) => { L(d, i).cruise = v; })} />
+              {l.stopS !== undefined && <>
+                <Pair label="Pobyt v zastávce od–do (s)" v={l.dwell} def={[15, 25]} min={5} step={1} onSet={(v) => upd(`${l.name}: pobyt`, (d) => { L(d, i).dwell = v; })} />
+                <Pair label="Vystupující od–do" v={l.alight} def={[1, 3]} step={1} onSet={(v) => upd(`${l.name}: výstup`, (d) => { L(d, i).alight = [Math.round(v[0]), Math.round(v[1])]; })} />
+                <Pair label="Nastupující od–do" hint="nastoupí jen ti, kdo na zastávce čekají" v={l.board} def={[0, 3]} step={1} onSet={(v) => upd(`${l.name}: nástup`, (d) => { L(d, i).board = [Math.round(v[0]), Math.round(v[1])]; })} />
+              </>}
+              <div className="actions"><button onClick={() => simAct((s) => s.tram3dNow(l.id))}>Přijet teď</button></div>
+            </Section>
+          ))}
+        </>
+      );
+      break;
+    }
     case 'bakery': body = <Section title="Nastavení"><div className="actions"><button onClick={() => simAct((s) => s.bakerNow())}>Pekař vyjde teď</button></div></Section>; break;
   }
   return <>{head}{body}</>;

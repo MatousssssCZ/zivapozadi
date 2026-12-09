@@ -406,6 +406,9 @@ export interface ProjectFile {
   tram?: import('../sim/tram').TramConfig;
   /** 3D tramvaje (scéna Vánoční město): dráhy, zastávka, přechod, trolej */
   tram3d?: import('../sim/tram3d').Tram3dConfig;
+  /** neprůchozí plochy (px scény), např. vozovka mimo přechod: chodci je obcházejí jako zeď, výjimkou jsou
+   *  cestující při nástupu / výstupu z tramvaje; doprovod se před nimi zařadí za vedoucího */
+  noWalk?: { x: number; y: number }[][];
   /** pekař a dveře pekařství */
   bakery?: import('../sim/bakery').BakeryConfig;
   /** Návštěva obchodu dveřmi: část odchodů míří do dveří (portál), uvnitř stay s, pak vyjde týmiž dveřmi s nákupem. */

@@ -648,13 +648,16 @@ export class Simulation {
   }
   // ---------------------------------------------------------------- 3D tramvaje (Vánoční město)
   /** dveře vozu na straně chodníku: otvor (obraz), podlaha, schůdek, země před dveřmi; klíč řazení */
-  tram3dDoor(car: Tram3dCar): { quad: Vec2[]; floor: Vec2; step: Vec2; ground: Vec2; out: Vec2; gy: number } | null {
+  tram3dDoor(car: Tram3dCar): { quad: Vec2[]; seen: boolean; floor: Vec2; step: Vec2; ground: Vec2; out: Vec2; gy: number } | null {
     const c = this.project.tram3d, l = c?.lines.find((x) => x.id === car.line); if (!c || !l) return null;
     const P = carPose(l, car.s), cs = Math.cos(P.hd), sn = Math.sin(P.hd), sd = (l.doorSide ?? 'left') === 'left' ? 1 : -1, cam = this.cam(), hw = 1.125;
     const W = (x: number, z: number) => ({ X: P.X + x * cs - z * sn, Z: P.Z + x * sn + z * cs });
     const S = (x: number, z: number, H: number) => toScreen(cam, W(x, z), H);
     const quad = [S(2.97, sd * hw, 0.4), S(3.73, sd * hw, 0.4), S(3.73, sd * hw, 2.22), S(2.97, sd * hw, 2.22)];
-    return { quad, floor: S(3.35, sd * (hw - 0.4), 0.82), step: S(3.35, sd * (hw + 0.1), 0.44), ground: S(3.35, sd * (hw + 0.7), 0), out: S(2.6, sd * (hw + 2.0), 0), gy: S(3.35, sd * hw, 0).y + 0.5 };
+    // dveře natočené ke kameře: postavu ořízne otvor dveří; odvrácené: postavu zakryje skříň vozu podle hloubky
+    // (ořez obrysem odvrácených dveří ji dřív schoval už na schůdku – „zmizela“)
+    const D = W(3.35, sd * hw), seen = -sn * sd * D.X + cs * sd * D.Z < 0;
+    return { quad, seen, floor: S(3.35, sd * (hw - 0.4), 0.82), step: S(3.35, sd * (hw + 0.1), 0.44), ground: S(3.35, sd * (hw + 0.7), 0), out: S(2.6, sd * (hw + 2.0), 0), gy: S(3.35, sd * hw, 0).y + 0.5 };
   }
   /** Ladění: tramvaj linky přijede hned. */
   tram3dNow(lineId?: string): { ok: boolean; msg: string } {
@@ -688,20 +691,20 @@ export class Simulation {
       const line = c.lines.find((l) => l.id === car.line); if (!line || line.stopS === undefined) continue;
       const door = (car.phase === 'alighting' || car.phase === 'boarding' || car.phase === 'doors_closing' || car.phase === 'doors_opening') ? this.tram3dDoor(car) : null;
       // výstup: po jednom, ve dveřích nikdo; postava je zpočátku ořezaná otvorem dveří (podlaha → schůdek → země)
-      if (car.phase === 'alighting' && door && car.alighted < car.nAlight && !inRole('alight', car).some((a) => a.clip) && !inRole('board', car).length) {
+      if (car.phase === 'alighting' && door && car.alighted < car.nAlight && !inRole('alight', car).some((a) => a.tram?.gy !== undefined) && !inRole('board', car).length) {
         const cand = ag.filter((a) => a.hidden && a.visit?.mode === 'offstage' && !a.visit.returnVia && !this.chars.get(a.id)?.companionId && !ag.some((x) => x.follow?.leaderId === a.id) && this.chars.get(a.id)?.routine === 'visitor' && !this.chars.get(a.id)?.pet && this.crowdAllows(a, 'walkers'));
         const a = cand.length ? cand[Math.floor(rand(st.rng) * cand.length)] : null;
         if (a) {
           a.hidden = false; a.pos = { ...door.floor }; a.visPrev = undefined; a.off = { x: 0, y: 0 }; a.look = null; a.route = null;
           a.anim.walkBlend = 0; a.anim.settle = null; a.anim.anchors = undefined; a.anim.anchorsXY = undefined;
-          a.clip = door.quad; a.tram = { role: 'alight', since: t, car: car.id, gy: door.gy }; a.visit = { mode: 'choose', until: 1e12, since: t };
+          a.clip = door.seen ? door.quad : null; a.tram = { role: 'alight', since: t, car: car.id, gy: door.gy }; a.visit = { mode: 'choose', until: 1e12, since: t };
           this.reanchor(a, door.out); // trasa naváže od chodníku u dveří, ne od místa, kde postava naposledy odešla
           h.walkPath(a, [door.step, door.ground, door.out], 'výstup z tramvaje'); a.speedFactor = 0.7; car.alighted++;
           this.log('info', `${a.name} vystupuje z tramvaje.`, a.id);
         } else car.alighted = car.nAlight;
       }
       for (const a of inRole('alight', car)) {
-        if (a.clip && door && a.pos.y >= door.ground.y - 1) { a.clip = null; if (a.tram) a.tram.gy = undefined; }
+        if (a.tram?.gy !== undefined && door && (door.seen ? a.pos.y >= door.ground.y - 1 : Math.hypot(a.pos.x - door.ground.x, a.pos.y - door.ground.y) < 5)) { a.clip = null; a.tram.gy = undefined; } // (gy = ještě ve dveřích / na schůdku)
         if (!a.route) { a.clip = null; a.tram = null; if (a.visit) { a.visit.until = t + 0.2; a.visit.leaveNext = rand(st.rng) < 0.5; } }
       }
       // nástup: čekající po jednom, až všichni vystoupí; zem → schůdek → plošina → zmizí v interiéru
@@ -713,14 +716,14 @@ export class Simulation {
       }
       for (const a of inRole('board', car)) {
         if (a.route || !door) continue;
-        if (a.tram!.step === 0) { if (inRole('board', car).some((x) => x !== a && x.tram!.step === 1)) continue; a.tram!.step = 1; a.clip = door.quad; a.tram!.gy = door.gy; h.walkPath(a, [door.step, door.floor], 'nástup do tramvaje'); a.speedFactor = 0.75; }
-        else { a.clip = null; a.tram = null; this.goOffstage(a, t); this.log('info', `${a.name} nastoupil(a) do tramvaje.`, a.id); }
+        if (a.tram!.step === 0) { if (inRole('board', car).some((x) => x !== a && x.tram!.step === 1)) continue; a.tram!.step = 1; a.clip = door.seen ? door.quad : null; a.tram!.gy = door.gy; h.walkPath(a, [door.step, door.floor], 'nástup do tramvaje'); a.speedFactor = 0.75; }
+        else { a.clip = null; a.tram = null; car.boardedIn = (car.boardedIn ?? 0) + 1; this.goOffstage(a, t); this.log('info', `${a.name} nastoupil(a) do tramvaje.`, a.id); }
       }
     }
     stepTram3d(c, st, t, SIM_DT, {
-      alightDone: (car) => car.alighted >= car.nAlight && !inRole('alight', car).some((a) => a.clip),
+      alightDone: (car) => car.alighted >= car.nAlight && !inRole('alight', car).some((a) => a.tram?.gy !== undefined),
       boardDone: (car) => (car.boarded >= car.nBoard || !waiting.length) && !inRole('board', car).length,
-      doorClear: (car) => !inRole('alight', car).some((a) => a.clip) && !inRole('board', car).length,
+      doorClear: (car) => !inRole('alight', car).some((a) => a.tram?.gy !== undefined) && !inRole('board', car).length,
       crossingBusy: (id) => this.crossingBusy(id),
     });
     // čekající se dívají proti příjezdu; po 5 min to vzdají
@@ -1888,7 +1891,7 @@ export class Simulation {
   private cam() { return cameraFor(this.project.scene); }
   private obstaclesW: ObstacleW[] | null = null;
   private worldObstacles(): ObstacleW[] {
-    if (!this.obstaclesW) { const c = this.cam(); this.obstaclesW = this.graph.obstacles.map((o) => ({ poly: o.polygon.map((p) => toWorld(c, p)) })); }
+    if (!this.obstaclesW) { const c = this.cam(); this.obstaclesW = [...this.graph.obstacles.map((o) => ({ poly: o.polygon.map((p) => toWorld(c, p)) })), ...(this.project.noWalk ?? []).map((poly) => ({ poly: poly.map((p) => toWorld(c, p)), soft: true }))]; }
     const ro = this.state.runtimeObjects;
     const sl = this.state.sled?.phase === 'run' ? sledObstacles(this.sledHost(), this.state.sled, this.sledHost().parent()?.pos ?? null) : [];
     // bedýnka s pečivem venku (A18c) – chodci ji obejdou (0,5 × 0,3 m)
@@ -1966,7 +1969,7 @@ export class Simulation {
       if ((a.yieldT ?? 0) > 0 && a.yieldDir && (!fixed || !a.activity) && !this.chars.get(a.id)?.carol) { fixed = false; pref = { X: a.yieldDir.X * Math.min(vmax, 0.55), Z: a.yieldDir.Z * Math.min(vmax, 0.55) }; a.yieldT = Math.max(0, (a.yieldT ?? 0) - dt); }
       const partner = a.follow?.leaderId ?? this.state.agents.find((x) => x.follow?.leaderId === a.id)?.id ?? null;
       const hd = a.groundHeading;
-      items.push({ id: a.id, p: P, v: a.vel ?? { X: 0, Z: 0 }, pref, vmax, fixed, r: R_BODY, rc: comfortRadius(a.id) + (a.carry && (a.carry.k === 'tree' || a.carry.k === 'sled') ? 0.3 : 0), partnerOf: partner, choice: a.crowdChoice ?? null, blocked: a.blockedT ?? 0, head: hd === undefined ? null : { X: Math.cos(hd), Z: Math.sin(hd) } });
+      items.push({ id: a.id, free: !!a.tram && a.tram.role !== 'wait', p: P, v: a.vel ?? { X: 0, Z: 0 }, pref, vmax, fixed, r: R_BODY, rc: comfortRadius(a.id) + (a.carry && (a.carry.k === 'tree' || a.carry.k === 'sled') ? 0.3 : 0), partnerOf: partner, choice: a.crowdChoice ?? null, blocked: a.blockedT ?? 0, head: hd === undefined ? null : { X: Math.cos(hd), Z: Math.sin(hd) } });
       ags.push(a); mvs.push(mv);
     }
     const obstacles = this.worldObstacles();
@@ -2075,7 +2078,9 @@ export class Simulation {
     const hold = this.holdPairs.some(([, fid]) => fid === f.id), hx = hold ? Math.abs(d.X) : 0;
     const kidPair = hold && (this.isChild(f) || this.isChild(L)); // děti mají kratší paže → jdou blíž
     const lat = (kidPair ? 0.4 : 0.72) * (1 - 0.3 * hx), back = (kidPair ? 0.16 : 0.4) + (kidPair ? 0.18 : 0.32) * hx;
-    const slot = { X: LP.X + right.X * side * lat - d.X * back, Z: LP.Z + right.Z * side * lat - d.Z * back };
+    let slot = { X: LP.X + right.X * side * lat - d.X * back, Z: LP.Z + right.Z * side * lat - d.Z * back };
+    // místo vedle vedoucího je na neprůchozí ploše (úzký chodník u vozovky) → jít za ním
+    if (this.project.noWalk && this.worldObstacles().some((o) => o.soft && insidePoly(slot, o.poly))) slot = { X: LP.X - d.X * 0.8, Z: LP.Z - d.Z * 0.8 };
     const e = { X: slot.X - P.X, Z: slot.Z - P.Z }, el = Math.hypot(e.X, e.Z);
     let v: World;
     if (lsp > 0.15) v = { X: lv.X + e.X * 1.2, Z: lv.Z + e.Z * 1.2 };

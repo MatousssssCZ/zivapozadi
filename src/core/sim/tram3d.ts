@@ -18,6 +18,7 @@ import { rand, randRange } from '../math/rng';
 export interface WPt { X: number; Z: number }
 export interface Tram3dLine {
   id: string; name: string;
+  /** false = linka nejezdí (editor) */ enabled?: boolean;
   /** osa koleje ve směru jízdy (svět, m); začíná i končí mimo obraz / za horizontem */ track: WPt[];
   /** zastávka: metry po dráze (střed rozvoru) při stání; bez zastávky = průjezd */ stopS?: number;
   /** strana dveří k chodníku (model: left = +z) */ doorSide?: 'left' | 'right';
@@ -42,6 +43,7 @@ export interface Tram3dCar {
   /** přechod, který vůz drží (chodci nesmí vstoupit) */ holds: string[];
   /** zastavení před přechodem kvůli chodci */ yielding?: boolean;
   /** čas zastavení a plánovaný pobyt v zastávce (s) */ stopT?: number; dwell?: number;
+  /** kolik nastupujících už je uvnitř (stojí na plošině) */ boardedIn?: number;
 }
 export interface Tram3dState { cars: Tram3dCar[]; next: Record<string, number>; rng: RngState; seq: number; runs: number }
 
@@ -99,7 +101,7 @@ export function stepTram3d(c: Tram3dConfig, st: Tram3dState, t: number, dt: numb
   const A = c.accel ?? TRAM3D_DEF.accel, Dc = c.decel ?? TRAM3D_DEF.decel, maxA = c.maxActive ?? TRAM3D_DEF.maxActive;
   // vypravení: v pořadí linek; je-li plno, odklad o 20–40 s (žádné kolony)
   for (const l of c.lines) {
-    if (t < st.next[l.id]) continue;
+    if (l.enabled === false || t < st.next[l.id]) continue;
     const active = st.cars.filter((k) => k.phase !== 'gone');
     const sameLine = active.filter((k) => k.line === l.id);
     const head = sameLine.length ? Math.min(...sameLine.map((k) => k.s)) : Infinity;

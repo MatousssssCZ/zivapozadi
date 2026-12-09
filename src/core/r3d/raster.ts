@@ -51,6 +51,7 @@ export interface RenderOpts {
   /** dynamické transformace uzlů podle jména (nahrazují lokální T) */
   dyn?: Map<string, M34>;
   /** vynechat uzly s lodNear (vzdálený vůz) */ lodFar?: boolean;
+  /** skrýt uzly těchto jmen (i s potomky) */ hide?: Set<string>;
   /** násobek svitu (např. ztlumení interiéru) */ emitGain?: number;
 }
 export interface RenderOut { x0: number; y0: number; w: number; h: number; rgba: Uint8ClampedArray; depth: Float32Array; tris: number; ms?: number }
@@ -65,6 +66,7 @@ export function renderModel(root: Node3, model: M34, mats: Material[], view: Vie
   const VW = mul(view.R, ident());
   const walk = (n: Node3, M: M34) => {
     if (o.lodFar && n.lodNear) return;
+    if (o.hide?.has(n.name)) return;
     const T = mul(M, o.dyn?.get(n.name) ?? n.T);
     if (n.mesh) {
       const m = n.mesh, nv = m.pos.length / 3;

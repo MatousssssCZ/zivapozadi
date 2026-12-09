@@ -10,8 +10,9 @@ import { getActivity } from '../core/activities/registry';
 import { roundCorners } from '../core/math/smooth';
 import { PLOW_ROUND } from '../core/sim/plow';
 import { SKI_ROUND } from '../core/sim/ep/ski';
+import { lineAt, lineGeo } from '../core/sim/tram3d';
 
-export type ActivityKind = 'carol' | 'cozy' | 'birds' | 'crowd' | 'zone' | 'episode' | 'hill' | 'plow' | 'horse' | 'traffic' | 'truck' | 'tow' | 'clearing' | 'sled' | 'pram' | 'rink' | 'tram' | 'bakery';
+export type ActivityKind = 'carol' | 'cozy' | 'birds' | 'crowd' | 'zone' | 'episode' | 'hill' | 'plow' | 'horse' | 'traffic' | 'truck' | 'tow' | 'clearing' | 'sled' | 'pram' | 'rink' | 'tram' | 'tram3d' | 'bakery';
 /** část zóny působení: plocha (closed) nebo trasa, případně body */
 export interface ZoneShape { pts: Vec2[]; closed: boolean; label?: string; dots?: boolean }
 export interface SceneActivity {
@@ -78,6 +79,17 @@ export function sceneActivities(p: ProjectFile): SceneActivity[] {
   if (p.pram) out.push({ id: 'pram', kind: 'pram', icon: '👶', name: 'Procházka s kočárkem', desc: 'Rodič veze kočárek, u lavičky zastaví a upraví deku.', zones: [{ pts: p.pram.path, closed: false, label: 'trasa' }, { pts: [p.pram.path[p.pram.stopAt]].filter(Boolean), closed: false, dots: true, label: 'zastavení' }], color: '#ff9ad0', paths: ['pram'] });
   if (p.rink) out.push({ id: 'rink', kind: 'rink', icon: '⛸', name: 'Bruslení', desc: 'Bruslaři různé zdatnosti jezdí po ledě, přezouvají se na lavičce; občas pád, skok nebo holubička.', zones: [{ pts: p.rink.ice, closed: true, label: 'led' }, { pts: [p.rink.gate], closed: false, dots: true, label: 'branka' }], color: '#8cf' });
   if (p.tram) out.push({ id: 'tram', kind: 'tram', icon: '🚋', name: 'Tramvaj', desc: 'Tramvaj přijede, zastaví v zastávce, lidé vystoupí a nastoupí, odjede.', zones: [{ pts: p.tram.track, closed: false, label: 'koleje' }, { pts: [{ x: p.tram.stopX, y: p.tram.track[0]?.y ?? 0 }], closed: false, dots: true, label: 'zastávka' }], color: '#f88' });
+  if (p.tram3d) {
+    const c = p.tram3d, zones: ZoneShape[] = [];
+    for (const l of c.lines) {
+      zones.push({ pts: l.track.map((q) => toScreen(cam, q)), closed: false, label: l.name });
+      if (l.stopS !== undefined) zones.push({ pts: [toScreen(cam, lineAt(lineGeo(l), l.stopS))], closed: false, dots: true, label: 'zastávka' });
+      for (const x of l.crossings ?? []) zones.push({ pts: [toScreen(cam, lineAt(lineGeo(l), x.s0)), toScreen(cam, lineAt(lineGeo(l), x.s1))], closed: false, label: 'přechod' });
+    }
+    if (c.waitSpots.length) zones.push({ pts: c.waitSpots, closed: false, dots: true, label: 'čekání' });
+    (p.noWalk ?? []).forEach((poly, i) => zones.push({ pts: poly, closed: true, label: i === 0 ? 'vozovka – chodci jen po přechodu' : undefined }));
+    out.push({ id: 'tram3d', kind: 'tram3d', icon: '🚋', name: `Tramvaje (${c.lines.filter((l) => l.enabled !== false).length}/${c.lines.length} linek)`, desc: 'Historické 3D tramvaje: linka se zastávkou přijede, zastaví, otevře dveře, cestující vystoupí a nastoupí, odjede; protisměr jen projíždí. U přechodu dávají chodcům přednost.', zones, color: '#ff6b6b' });
+  }
   const carol = p.characters.filter((c) => c.routine === 'caroler' && c.carol);
   if (carol.length) out.push({ id: 'carol', kind: 'carol', icon: '🎶', name: `Zpěváci koled (${carol.length})`, desc: 'Skupina v dobovém oblečení (cylindry, čepce, peleríny) stojí celou dobu na místě a zpívá: zpěvníky, lucerna na tyči, zvonek. Písně 38–50 s, mezi nimi otočí list a rozhlédnou se. Kolemjdoucí do ~7 m se zastaví a poslouchají.', zones: [{ pts: carol.map((c) => ({ x: c.carol!.x, y: c.carol!.y })), closed: false, dots: true, label: 'zpěváci' }], color: '#d4a640' });
   if (p.cozy) {

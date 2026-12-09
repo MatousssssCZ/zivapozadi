@@ -325,6 +325,9 @@ function buildBogie(): { frame: MB; wheel: (left: boolean) => MB } {
   return { frame: f, wheel };
 }
 
+/** místa stojících cestujících na přední plošině: x, |z| (od osy ke dveřím), natočení (rad, kladné = ke dveřím) */
+export const TRAM_PAX: [number, number, number][] = [[3.35, 0.66, 1.3], [3.62, 0.3, 0.9], [3.08, 0.24, 0.6], [3.45, -0.12, 1.0]];
+
 /** sedící / stojící postava (cestující, řidič) – jednoduchá silueta za sklem */
 function figure(mb: MB, x: number, z: number, seatY: number, coat: number, facing: number, standing = false, hat = true) {
   mb.with(mul(translate(x, seatY, z), rotY(facing)), () => {
@@ -428,7 +431,15 @@ export function buildTram(): { root: Node3; mats: Material[]; doorPivots: Record
     doorPivots[`${name}_A`] = { x: xa, z, sz, sx: 1 }; doorPivots[`${name}_B`] = { x: xb, z, sz, sx: -1 };
     doors.push(node(name, translate(0, 0, 0), undefined, [leafA, leafB]));
   }
-  const interior = node('Interior', translate(0, 0, 0), inner.m, [node('Furniture', translate(0, 0, 0), furn.m), node('Passengers', translate(0, 0, 0), people.m)]);
+  // cestující na přední plošině u dveří (zobrazují se podle provozu: kdo vystoupí / kdo právě nastoupil);
+  // místo 1 je hned za dveřmi (tam končí nástup a začíná výstup), další hlouběji v plošině
+  const pax: Node3[] = [];
+  const paxCoats = [M.coatWine, M.coatGreen, M.coatGrey, M.coatBrown];
+  for (const [side, sz] of [['L', 1], ['R', -1]] as const) TRAM_PAX.forEach(([x, z, f], i) => {
+    const mb = new MB(); figure(mb, x, sz * z, TRAM.floorY, paxCoats[i], sz * f, true, i % 2 === 0);
+    pax.push(node(`Pax${side}_${i + 1}`, translate(0, 0, 0), mb.m));
+  });
+  const interior = node('Interior', translate(0, 0, 0), inner.m, [node('Furniture', translate(0, 0, 0), furn.m), node('Passengers', translate(0, 0, 0), people.m), ...pax]);
   interior.children[1].lodNear = true; interior.children[0].lodNear = true;
   const root = node('TramRoot', translate(0, 0, 0), undefined, [
     node('Body', translate(0, 0, 0), body.m, doors),

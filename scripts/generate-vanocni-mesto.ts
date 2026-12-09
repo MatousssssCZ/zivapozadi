@@ -45,6 +45,9 @@ export const MESTO = {
   /** sloupy trolejového vedení: na levém okraji vozovky (m vlevo od osy levé koleje) */
   poleEvery: 26, poleOffset: -2.6,
   bakery: { door: [1050, 664, 1108, 734] as [number, number, number, number], inside: [1079, 731] as [number, number], outside: [1079, 754] as [number, number], sweep: [[1010, 756], [1150, 760]] as [[number, number], [number, number]] },
+  /** obrubníky vozovky odečtené z pozadí (px scény 1920×1080, shora dolů) – vozovka mezi nimi je mimo přechod neprůchozí */
+  curbRight: [[440, 460], [470, 490], [505, 535], [545, 590], [592, 650], [632, 707], [670, 760], [715, 807], [735, 835], [790, 905], [813, 947], [843, 1000], [873, 1047], [893, 1090]] as [number, number][],
+  curbLeft: [[371, 460], [368, 520], [365, 620], [350, 750], [315, 820], [300, 877], [285, 950], [255, 1090]] as [number, number][],
   visitors: 14, families: 2, seniors: 2, dogs: 1,
 };
 
@@ -104,6 +107,14 @@ export async function generateMesto(dir: string): Promise<ProjectFile> {
     waitSpots: MESTO.waitSpots.map(([x, y]) => B(x, y)),
     occluders: [{ poly: MESTO.occluder.poly.map(([x, y]) => B(x, y)), zMin: MESTO.occluder.zMin }],
   };
+  // vozovka mimo přechod = neprůchozí plocha (chodci jen po chodnících a přechodu; výjimkou nástup / výstup)
+  {
+    const right = MESTO.curbRight, left = MESTO.curbLeft;
+    const dense = (pl: [number, number][]) => { const out: Vec2[] = []; for (let i = 1; i < pl.length; i++) { const [x0, y0] = pl[i - 1], [x1, y1] = pl[i], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 6)); for (let k = 0; k < n; k++) out.push({ x: x0 + ((x1 - x0) * k) / n, y: y0 + ((y1 - y0) * k) / n }); } const [xl, yl] = pl[pl.length - 1]; out.push({ x: xl, y: yl }); return out; };
+    const R2 = dense(right), L2 = dense(left), Zof = (q: Vec2) => toWorld(cam, q).Z;
+    const part = (keep: (z: number) => boolean) => { const r = R2.filter((q) => keep(Zof(q))), l = L2.filter((q) => keep(Zof(q))).reverse(); return [...r, ...l].map((q) => ({ x: +q.x.toFixed(1), y: +q.y.toFixed(1) })); };
+    p.noWalk = [part((z) => z >= MESTO.crossingZ[1] + 0.8), part((z) => z <= MESTO.crossingZ[0] - 0.8)].filter((poly) => poly.length >= 3);
+  }
   // ---------------------------------------------------------------- pekárna (zelený dům): pekař a dveře
   const bk = MESTO.bakery, d0 = B(bk.door[0], bk.door[1]), d1 = B(bk.door[2], bk.door[3]);
   // pekař: odhrnuje sníh lopatou před pekárnou (modul odklízení), ven a zpět dveřmi pekárny, každých 8–15 min
@@ -119,7 +130,8 @@ export async function generateMesto(dir: string): Promise<ProjectFile> {
   const add = (id: string, x: number, y: number, name: string, extra: Partial<NavNode> = {}) => { const q = B(x, y); nodes.push({ id, ...q, name, ...extra }); };
   const link = (a2: string, b2: string, extra: Partial<NavEdge> = {}) => edges.push({ id: `e_${a2}_${b2}`, a: a2, b: b2, oneWay: false, narrow: false, ...extra });
   // B: chodník u stromu (od hřbetu ulice za levými stromy dolů k náměstí)
-  const bpts: [number, number][] = [[300, 386], [348, 389], [384, 401], [414, 428], [448, 466], [484, 514], [522, 566], [562, 616], [604, 662], [646, 704], [676, 728]];
+  // (střed chodníku mezi obrubníkem a zábradlím – dřív body ležely na obrubníku a chodci zasahovali do vozovky)
+  const bpts: [number, number][] = [[300, 386], [348, 389], [400, 401], [432, 428], [467, 466], [509, 514], [549, 566], [589, 616], [624, 662], [661, 704], [676, 728]];
   bpts.forEach(([x, y], i) => add(`b${i}`, x, y, i === 0 ? 'Vstup – chodník za stromy' : i === 8 ? 'Zastávka' : `Chodník u stromu ${i}`, i === 0 ? { portal: true } : {}));
   for (let i = 1; i < bpts.length; i++) link(`b${i - 1}`, `b${i}`);
   // C: před obchody (pekárna, kavárna, knihkupectví) → G (za pravým stromem)
@@ -135,9 +147,12 @@ export async function generateMesto(dir: string): Promise<ProjectFile> {
   add('f0', 688, 753, 'Přechod – vpravo'); add('f1', 540, 762, 'Přechod 1'); add('f2', 430, 762, 'Přechod 2'); add('f3', 318, 764, 'Přechod – vlevo');
   link('b10', 'f0'); link('s0', 'f0'); link('f0', 'f1', { crossing: 'F' }); link('f1', 'f2', { crossing: 'F' }); link('f2', 'f3', { crossing: 'F' });
   // levá strana: chodník podél ulice dolů a park E (krátká procházka k lavičce)
-  add('l0', 296, 840, 'Levý chodník'); add('l1', 288, 990, 'Vstup dole vlevo', { portal: true });
+  // (dřívější „levý chodník“ dolů vedl po okraji vozovky schovaném za keři → odchod vlevo parkem kolem lavičky)
+  add('l1', -40, 724, 'Vstup vlevo (park)', { portal: true });
   add('e0', 262, 712, 'Park – cesta'); add('e1', 214, 716, 'Park – u lavičky');
-  link('f3', 'l0'); link('l0', 'l1'); link('f3', 'e0'); link('e0', 'e1');
+  // zebra pokračuje pod keři v popředí až k levému obrubníku (f4); teprve odtud do parku – jinak šli šikmo přes vozovku
+  add('f4', 261, 764, 'Přechod – levý obrubník'); link('f3', 'f4', { crossing: 'F' });
+  link('f4', 'e0'); link('e0', 'e1'); link('e1', 'l1');
   // D: pravé náměstí (sněhulák, pes) – volná plocha mezi keři
   add('d0', 930, 800, 'Náměstí – volná plocha'); add('d1', 1060, 812, 'Náměstí – u keřů'); add('d2', 1160, 808, 'Náměstí – vpravo');
   link('c1', 'd0'); link('d0', 'd1'); link('d1', 'd2'); link('d2', 'c5');

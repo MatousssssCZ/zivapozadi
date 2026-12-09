@@ -48,6 +48,17 @@ npm run export:cli -- demo/Vanocni-mesto.zscena --out video.mp4 --duration 900  
   nejbližší stožár stojí mimo záběr.
 - Cestující nastupují a vystupují dveřmi (ořez rámem dveří, schod 0,44 m, podlaha 0,82 m). Nastupující tvoří frontu:
   další jde ke dveřím, už když předchozí stoupá po schůdku, a čeká před nimi; stoupání 0,75× rychlosti chůze.
+- Nástup bez „zmizení“: dveře zastávky jsou na straně odvrácené od kamery, takže ořez rámem dveří schovával
+  chodce na schodu ~6 s před koncem nástupu. Ořez rámem se teď použije jen pro dveře natočené ke kameře;
+  jinak chodce zakryje sama karoserie po pixelech (hloubka). Nastoupený cestující se pak objeví jako stojící
+  postava na plošině u předních dveří (`PaxL/R_1..4` v modelu, viditelné podle `boardedIn`); vystupující naopak
+  na plošině stojí, dokud nevystoupí.
+
+## Tramvaje v editoru
+- Panel Činnosti → **Tramvaje (n/m linek)**: provoz (nejvýš vozů naráz, rozjezd, brzdění) a pro každou linku
+  „Jezdí“, první příjezd, interval od–do, rychlost od–do; u zastavující linky i pobyt, počty vystupujících
+  a nastupujících a tlačítko „Přijet teď“. Ve scéně se zvýrazní koleje, zastávka, přechod, místa čekání
+  a neprůchozí vozovka.
 
 ## Chodci jen po chodníku
 - Uzly trasy podél pravého chodníku (s0–s2, f0) posunuté z vozovky na chodník.
@@ -55,8 +66,13 @@ npm run export:cli -- demo/Vanocni-mesto.zscena --out video.mp4 --duration 900  
 - Po výstupu z tramvaje, při dlouhém čekání a při odchodu se navigační kotva postavy přepočítá na nejbližší uzel
   (ne portál, ne přechod), aby trasa nevedla přes silnici z místa, kde postava byla dřív (`reanchor`).
 - Body trasy na přechodu se nepřeskakují, ani když chodec čeká > 3 s (jinak po čekání přecházel šikmo).
-- Ověřeno: za 30 min simulace je chodec v pásu kolejí mimo přechod jen 1,5 s (Ilona u dolního okraje obrazu, kde
-  ji dohání doprovod).
+- Projekt má `noWalk` – polygony vozovky mezi obrubníky (nad a pod přechodem). Pro davový solver jsou to měkké
+  překážky: neplatí jen pro nastupující/vystupující. Doprovod se místo boku vedoucího zařadí za něj, pokud by
+  bok padl do vozovky.
+- Trasa pravého chodníku vede středem chodníku (dřív po obrubníku); levá trasa pod keři vedla po silnici –
+  přesměrována parkem (`l1`) a přechod prodloužen k levému obrubníku (`f4`).
+- Ověřeno: za 30 min simulace je chodec na vozovce mimo přechod **0 s** (dřív 1,5 s; kontrola obrubníkovými
+  polygony, ne pásem kolejí).
 
 ## Život scény (P3)
 - 14 návštěvníků (2 dvojice, pes kolie), 2 děti s rodiči, 2 senioři, pekař – ve výhledu běžně 12–16 postav (limit 24).
@@ -100,5 +116,5 @@ npm run export:cli -- demo/Vanocni-mesto.zscena --out video.mp4 --duration 900  
 - Vzácné příběhy (1× za 4–8 min, odstup 15 min), očichávání psa a cílená setkání u stromu nejsou zvlášť nastavené.
 - Model má 17 tis. trojúhelníků (cíl 20–50 tis.).
 - Klipy: 30 s (`grafika/vanocni-mesto/nahled/mesto-30s.mp4`) a 3 min (mimo repozitář, příliš velký); 15 min a 60 min nevyrenderovány (při 4,7× reálného času ≈ 70 min a 4,7 h).
-- Nastavení tramvají nemá panel v editoru – mění se v generátoru nebo v `project.json` (`tram3d`).
+- Postavy na plošině mají pevné barvy kabátů, ne barvu skutečně nastoupivšího chodce.
 - Celá tramvaj se rasterizuje na CPU při každé změně polohy; stojící vůz se kešuje.

@@ -33,8 +33,9 @@ export interface CrowdItem {
   head?: World | null;
   /** Jak dlouho (s) je postava s trasou zbrzděná pod třetinu rychlosti – řešení zácpy. */
   blocked?: number;
+  /** smí přes měkké překážky (např. vozovku při nástupu do tramvaje) */ free?: boolean;
 }
-export interface ObstacleW { poly: World[] }
+export interface ObstacleW { poly: World[]; /** měkká (noWalk): neplatí pro postavy s free */ soft?: boolean }
 /** Ohraničující kruh překážky (počítá se jednou, uloží se mimo JSON stav) – rychlý předvýběr blízkých překážek. */
 const boundCache = new WeakMap<ObstacleW, { X: number; Z: number; r: number }>();
 function boundOf(ob: ObstacleW): { X: number; Z: number; r: number } {
@@ -101,7 +102,7 @@ export function planCrowd(items: CrowdItem[], obstacles: ObstacleW[]): void {
     const H = HORIZON;
     let best = { ang: 0, k: 1 }, bestC = Infinity, bestSafe = false;
     // jen překážky v dosahu 1,5 s chůze, a jen ty, ve kterých postava nestojí
-    const nearOb = nearObstacles(obstacles, me.p, sp * 1.5 * 1.3 + 0.3).filter((ob) => !insidePoly(me.p, ob.poly));
+    const nearOb = nearObstacles(obstacles, me.p, sp * 1.5 * 1.3 + 0.3).filter((ob) => !insidePoly(me.p, ob.poly) && !(ob.soft && me.free));
     // sousedé do 9 m – jednou na postavu (dřív pro každého z 90 kandidátů znovu); vše, co nezávisí na
     // kandidátovi, spočítané předem. Vzorce i pořadí sčítání jsou stejné → výsledek shodný do bitu.
     const nb: { rX: number; rZ: number; d0: number; vX: number; vZ: number; R: number; Rc: number; partner: boolean; opp: boolean }[] = [];
@@ -202,6 +203,7 @@ export function solveCrowd(items: CrowdItem[], want: World[], obstacles: Obstacl
     const a = items[i];
     if (a.fixed) continue;
     for (const ob of nearObstacles(obstacles, a.p, 0.6 + a.vmax * dt)) {
+      if (ob.soft && a.free) continue;
       const q = nearestOnPoly(a.p, ob.poly);
       if (!q || q.inside) continue;
       const d = q.d;
