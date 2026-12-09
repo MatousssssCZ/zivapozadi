@@ -53,26 +53,28 @@ npm run export:cli -- demo/Vanocni-mesto.zscena --out video.mp4 --duration 900  
   použito koště a posyp, lopata v této scéně zapojená není.
 - Sněhulák: zóna na náměstí, **jednou za běh** (`maxBuilds: 1`), nejdřív od času `notBefore` (6.–18. min podle
   seedu; se seedem demo 16. min začátek, 25,6 min hotovo) a pak stojí do konce.
+- Návštěva pekárny (`shopVisit`): část odchodů míří do dveří pekárny, postava uvnitř zůstane 25–70 s a vyjde
+  **týmiž dveřmi** se sáčkem pečiva. Za 20 min simulace 14 návštěv, pobyt 25,1–66,8 s, každý vstup má svůj výstup.
+  Postavy v obchodě nevybírá výstup z tramvaje ani setkání přátel.
 - Prohlížení vánočního stromu, setkání známých, čekání na tramvaj.
 
 ## Naměřeno (tento kontejner, 4 jádra, 1 vlákno renderu, 1920×1080)
 | | ms / snímek |
 |---|---|
-| simulace | 2,4 |
-| 2D vykreslení (bez 3D) | 65,2 |
-| 3D tramvaj | 26,3 (průměr 30 s klipu s vozem v záběru; jednotlivé snímky 36–130 ms) |
-| čtení pixelů | 56,2 |
-| čekání na kódování (x264 medium, souběžně) | 8,1 |
-| **celkem** | **158,1** → 4,7× delší než reálný čas |
+| simulace | 1,9 |
+| 2D vykreslení (bez 3D) | 57,9 |
+| 3D tramvaj | 26,2 (průměr 30 s klipu s vozem v záběru; jednotlivé snímky 36–130 ms) |
+| čtení pixelů | 55,5 |
+| čekání na kódování (x264 medium, souběžně) | 7,6 |
+| **celkem** | **149,2** → 4,5× delší než reálný čas |
 
 - Simulace 60 min: 75 s (bez vykreslování), 26 jízd tramvají, halda 51 MB na konci (20 min: 62 MB) – neroste.
-- Determinismus: dva běhy po 1200 s se stejným seedem mají stejný otisk stavu (`b828d9927958bf56`, poloha všech postav + stav tramvají); jiný seed dá jiný průběh.
+- Determinismus: dva běhy po 1200 s se stejným seedem mají stejný otisk stavu (poloha všech postav + stav tramvají; ověřeno znovu po přidání návštěv pekárny); jiný seed dá jiný průběh.
 - perf-check ostatních scén: „Vše shodné“.
 
 ## Známé limity / nesplněno
-- Návštěva pekárny s návratem téže osoby po 25–70 s **není** hotová (dveře pekárny slouží jako vstup/výstup scény).
 - Vzácné příběhy (1× za 4–8 min, odstup 15 min), očichávání psa a cílená setkání u stromu nejsou zvlášť nastavené.
 - Model má 17 tis. trojúhelníků (cíl 20–50 tis.).
-- Klipy: hotové 30 s a 3 min; 15 min a 60 min nevyrenderovány (při 4,7× reálného času ≈ 70 min a 4,7 h).
+- Klipy: 30 s (`grafika/vanocni-mesto/nahled/mesto-30s.mp4`) a 3 min (mimo repozitář, příliš velký); 15 min a 60 min nevyrenderovány (při 4,7× reálného času ≈ 70 min a 4,7 h).
 - Nastavení tramvají nemá panel v editoru – mění se v generátoru nebo v `project.json` (`tram3d`).
 - Celá tramvaj se rasterizuje na CPU při každé změně polohy; stojící vůz se kešuje.

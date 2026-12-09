@@ -103,6 +103,8 @@ export async function generateMesto(dir: string): Promise<ProjectFile> {
   // ---------------------------------------------------------------- pekárna (zelený dům): pekař a dveře
   const bk = MESTO.bakery, d0 = B(bk.door[0], bk.door[1]), d1 = B(bk.door[2], bk.door[3]);
   p.bakery = { bakerId: 'ch_pekar', door: { x0: d0.x, y0: d0.y, x1: d1.x, y1: d1.y, hinge: 'left' }, inside: B(...bk.inside), outside: B(...bk.outside), sweep: [B(...bk.sweep[0]), B(...bk.sweep[1])], interval: [480, 900], firstAt: 660, sign: true, tasks: { sweep: 0.7, salt: 0.3, crate: 0 } };
+  // návštěva pekárny: část odchodů vejde dveřmi dovnitř, za 25–70 s vyjde týmiž dveřmi s pečivem
+  p.shopVisit = { portal: 'pek_dvere', stay: [25, 70], chance: 0.35, carry: 'bakery' };
   // ---------------------------------------------------------------- trasy (px masteru)
   const nodes: NavNode[] = [], edges: NavEdge[] = [];
   const add = (id: string, x: number, y: number, name: string, extra: Partial<NavNode> = {}) => { const q = B(x, y); nodes.push({ id, ...q, name, ...extra }); };

@@ -408,4 +408,6 @@ export interface ProjectFile {
   tram3d?: import('../sim/tram3d').Tram3dConfig;
   /** pekař a dveře pekařství */
   bakery?: import('../sim/bakery').BakeryConfig;
+  /** Návštěva obchodu dveřmi: část odchodů míří do dveří (portál), uvnitř stay s, pak vyjde týmiž dveřmi s nákupem. */
+  shopVisit?: { portal: string; stay: [number, number]; chance: number; carry?: import('../sim/carry').CarryKind };
 }

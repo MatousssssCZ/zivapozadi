@@ -609,7 +609,7 @@ export class Simulation {
     const door = this.tramDoor();
     // výstup: po jednom, jen když ve dveřích nikdo není; vystupující je zpočátku ořezaný rámem dveří
     if (st.phase === 'alight' && door && st.alighted < st.nAlight && !inRole('alight').some((a) => a.clip) && !inRole('board').length) {
-      const cand = ag.filter((a) => a.hidden && a.visit?.mode === 'offstage' && !this.chars.get(a.id)?.companionId && !ag.some((x) => x.follow?.leaderId === a.id) && this.chars.get(a.id)?.routine === 'visitor' && !this.chars.get(a.id)?.pet && this.crowdAllows(a, 'walkers'));
+      const cand = ag.filter((a) => a.hidden && a.visit?.mode === 'offstage' && !a.visit.returnVia && !this.chars.get(a.id)?.companionId && !ag.some((x) => x.follow?.leaderId === a.id) && this.chars.get(a.id)?.routine === 'visitor' && !this.chars.get(a.id)?.pet && this.crowdAllows(a, 'walkers'));
       const a = cand.length ? cand[Math.floor(rand(st.rng) * cand.length)] : null;
       if (a) {
         a.hidden = false; a.pos = { ...door.floor }; a.visPrev = undefined; a.off = { x: 0, y: 0 }; a.look = null; a.route = null;
@@ -689,7 +689,7 @@ export class Simulation {
       const door = (car.phase === 'alighting' || car.phase === 'boarding' || car.phase === 'doors_closing' || car.phase === 'doors_opening') ? this.tram3dDoor(car) : null;
       // výstup: po jednom, ve dveřích nikdo; postava je zpočátku ořezaná otvorem dveří (podlaha → schůdek → země)
       if (car.phase === 'alighting' && door && car.alighted < car.nAlight && !inRole('alight', car).some((a) => a.clip) && !inRole('board', car).length) {
-        const cand = ag.filter((a) => a.hidden && a.visit?.mode === 'offstage' && !this.chars.get(a.id)?.companionId && !ag.some((x) => x.follow?.leaderId === a.id) && this.chars.get(a.id)?.routine === 'visitor' && !this.chars.get(a.id)?.pet && this.crowdAllows(a, 'walkers'));
+        const cand = ag.filter((a) => a.hidden && a.visit?.mode === 'offstage' && !a.visit.returnVia && !this.chars.get(a.id)?.companionId && !ag.some((x) => x.follow?.leaderId === a.id) && this.chars.get(a.id)?.routine === 'visitor' && !this.chars.get(a.id)?.pet && this.crowdAllows(a, 'walkers'));
         const a = cand.length ? cand[Math.floor(rand(st.rng) * cand.length)] : null;
         if (a) {
           a.hidden = false; a.pos = { ...door.floor }; a.visPrev = undefined; a.off = { x: 0, y: 0 }; a.look = null; a.route = null;
@@ -2383,6 +2383,12 @@ export class Simulation {
   }
 
   private leaveScene(a: AgentState, t: number) {
+    // návštěva obchodu (jen scény s shopVisit): místo odchodu ze scény zajde dveřmi dovnitř a později se vrátí
+    const sv = this.project.shopVisit, c = this.chars.get(a.id);
+    if (sv && c?.routine === 'visitor' && !c.pet && !c.companionId && !this.isChild(a) && !this.state.agents.some((x) => x.follow?.leaderId === a.id && this.isChild(x))
+      && this.anchorOf(a) !== sv.portal && this.reachable(this.anchorOf(a), sv.portal) && rand(a.rng) < sv.chance) {
+      a.visit = { mode: 'leave', until: 0, target: sv.portal, since: t }; this.ctx.goToNode(a, sv.portal, 'do obchodu'); return;
+    }
     const ex = this.exitFor(a);
     if (ex) { a.visit = { mode: 'leave', until: 0, target: ex, since: t }; this.ctx.goToNode(a, ex, 'odchod'); return; }
     // scéna bez vstupů: dojít na vzdálený bod a chvíli postát
@@ -2391,12 +2397,14 @@ export class Simulation {
   }
 
   private goOffstage(a: AgentState, t: number) {
+    const sv = this.project.shopVisit, viaShop = !!sv && a.visit?.mode === 'leave' && a.visit.target === sv.portal;
     // odchod portálem: postava odnese své věci (taška) – zmizí spolu s ní, ne dřív ani později
     if (a.holding) { const id = a.holding; this.state.props = this.state.props.filter((p) => p.id !== id); a.holding = null; a.holdingKind = null; }
     this.dropCarry(a); for (const f of this.state.agents) if (f.follow?.leaderId === a.id && this.chars.get(f.id)?.companionId === a.id) this.dropCarry(f);
     a.hidden = true; a.speed = 0; a.look = null; stopAction(a.anim);
     a.visit = { mode: 'offstage', until: t + randRange(a.rng, 4, 15), since: t };
     a.status = 'Mimo scénu';
+    if (viaShop) { a.visit = { mode: 'offstage', until: t + randRange(a.rng, sv!.stay[0], sv!.stay[1]), since: t, returnVia: sv!.portal }; a.status = 'V obchodě'; this.log('info', `${a.name} vešel(a) do obchodu.`, a.id); }
     for (const f of this.state.agents.filter((x) => x.follow?.leaderId === a.id)) {
       const fc = this.chars.get(f.id)!;
       if (fc.companionId === a.id) continue; // stálá dvojice zůstává spolu (skryje se s vůdcem)
@@ -2431,7 +2439,16 @@ export class Simulation {
     const v = (a.visit ??= { mode: 'choose', until: t, since: t });
     switch (v.mode) {
       case 'offstage': {
-        a.hidden = true; a.status = 'Mimo scénu';
+        a.hidden = true; a.status = v.returnVia ? 'V obchodě' : 'Mimo scénu';
+        if (v.returnVia) {
+          // z obchodu ven týmiž dveřmi s nákupem (nezávisle na hustotě davu – byl už ve scéně)
+          if (t < v.until) return;
+          const via = v.returnVia; this.enterScene(a, t, null, [via]);
+          if (a.hidden) { a.visit = { mode: 'offstage', until: t + 1.5, since: t, returnVia: via }; return; }
+          a.carry = { k: this.project.shopVisit?.carry ?? 'bakery', v: 0, nextSip: 1e9, nextAdj: 1e9 };
+          this.log('info', `${a.name} vyšel(a) z obchodu.`, a.id);
+          return;
+        }
         if (t >= v.until && !this.crowdAllows(a, 'walkers')) { v.until = t + 4; return; } // hustota davu
         if (t >= v.until) this.enterScene(a, t);
         return;
@@ -2708,7 +2725,7 @@ export class Simulation {
   /** Přítel pro setkání: jiný návštěvník, který je právě mimo scénu a nemá stálou dvojici. */
   private pickFriend(a: AgentState): AgentState | null {
     if (this.state.agents.some((x) => x.follow?.leaderId === a.id)) return null;
-    const cands = this.state.agents.filter((x) => x.id !== a.id && x.hidden && x.visit?.mode === 'offstage' && !x.follow
+    const cands = this.state.agents.filter((x) => x.id !== a.id && x.hidden && x.visit?.mode === 'offstage' && !x.visit.returnVia && !x.follow
       && this.chars.get(x.id)?.routine === 'visitor' && !this.chars.get(x.id)?.companionId
       && !this.state.agents.some((y) => y.follow?.leaderId === x.id) && !x.pendingActivity);
     return cands.length ? cands[Math.floor(rand(a.rng) * cands.length)] : null;

@@ -44,6 +44,8 @@ export interface VisitState {
   seat?: string | null; leaveNext?: boolean;
   /** Uzel, kam návštěvník odchází (vstup/výstup), nebo kde se setkává. */
   target?: string | null;
+  /** návštěva obchodu: po pobytu uvnitř se vrátí týmiž dveřmi (uzel portálu) */
+  returnVia?: string | null;
   friendId?: string | null;
   /** Kdo z dvojice přátel vede (jde na kávu, ostatní ho následují). */
   lead?: boolean;

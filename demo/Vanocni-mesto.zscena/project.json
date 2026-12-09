@@ -3,8 +3,8 @@
   "formatVersion": 1,
   "meta": {
     "name": "Vánoční město",
-    "createdAt": "2026-12-09T10:46:01.798Z",
-    "modifiedAt": "2026-12-09T10:46:01.900Z",
+    "createdAt": "2026-12-09T10:56:59.030Z",
+    "modifiedAt": "2026-12-09T10:56:59.141Z",
     "appVersion": "0.1.0"
   },
   "seed": 12092026,
@@ -3550,6 +3550,15 @@
       "salt": 0.3,
       "crate": 0
     }
+  },
+  "shopVisit": {
+    "portal": "pek_dvere",
+    "stay": [
+      25,
+      70
+    ],
+    "chance": 0.35,
+    "carry": "bakery"
   },
   "crowd": {
     "walkers": 1,
