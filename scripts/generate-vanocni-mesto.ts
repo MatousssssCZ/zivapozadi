@@ -70,6 +70,10 @@ export async function generateMesto(dir: string): Promise<ProjectFile> {
   lamp.shape = { bodyU0: 0.42, bodyU1: 0.58, depthM: 0.3, lights: [{ u: L.glow[0] / L.w, v: L.glow[1] / L.h, color: '#FFD6A0', heightM: 3.7, radiusM: 2.6, groundGain: 0.06, haloOpacity: 0.07, haloSigmaPx: 3.5, characterGain: 0.1, flicker: 0.008 }] };
   const fg = await imp('porost.png', 'Pravý porost (strom a keře)', { x: 0, y: 0 });
   for (const id of ['builtin_postava_cg', 'builtin_postava_dite']) await addBuiltinAsset('resources/builtin', dir, p, id);
+  // sprity sněhuláka sdílené s ostatními scénami
+  for (const n of ['snowman_base', 'snowman_middle', 'snowman_head', 'snowball', 'carrot', 'scarf', 'coal_0', 'coal_1', 'coal_2', 'coal_3', 'coal_4']) {
+    const a = await importAssetFile(dir, path.join('grafika/ziva-pozadi', 'sprites_clean', `${n}.png`), 'image'); a.id = `sprite_${n}`; a.name = `Sprite – ${n}`; a.anchor = { x: 0.5, y: 0.5 }; a.pixelScale = 1; p.assets.push(a);
+  }
   const obj = (o: Partial<SceneObject> & Pick<SceneObject, 'id' | 'name' | 'assetId' | 'x' | 'y' | 'scale'>): SceneObject => ({ layer: 'world', zBias: 0, flipX: false, visible: true, locked: false, ...o });
   const lampI = () => { const x = defaultIntegration(); x.grade.enabled = false; x.lights.enabled = true; x.lights.gain = 0.8; return x; };
   const ppm = (y: number) => (y - cam.yh) / cam.h;
@@ -130,6 +134,8 @@ export async function generateMesto(dir: string): Promise<ProjectFile> {
   p.areas = [{ id: 'area_snih', name: 'Zasněžené chodníky a náměstí', kind: 'snow', polygon: [{ x: 0, y: 430 }, { x: 1920, y: 430 }, { x: 1920, y: 1080 }, { x: 0, y: 1080 }] }];
   // prohlížení stromu a výloh
   p.zones = [
+    // sněhulák: jednou za běh (maxBuilds 1), nejdřív v 6.–18. minutě (notBefore ze seedu), pak stojí do konce
+    { id: 'zone_snehulak', name: 'Sněhulák na náměstí', activityType: 'snowman', activityVersion: 1, enabled: true, bounds: [B(1000, 790), B(1120, 790), B(1120, 822), B(1000, 822)], objectRoles: {}, params: { chance: 0.95, maxBuilds: 1, notBefore: 360 + ((p.seed * 7919) % 600) } },
     { id: 'zone_strom', name: 'Pohled na vánoční strom', activityType: 'viewing', activityVersion: 1, enabled: true, bounds: [B(560, 600), B(700, 600), B(700, 740), B(560, 740)], objectRoles: {}, params: { lookMin: 5, lookMax: 14 } },
   ];
   // ---------------------------------------------------------------- postavy

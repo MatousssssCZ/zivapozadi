@@ -1,0 +1,20 @@
+{
+  "klip": "mesto-30s.mp4",
+  "od": 112,
+  "delka": 30,
+  "fps": 30,
+  "rozliseni": "1920x1080",
+  "snimku": 900,
+  "nahrati_do_startu_ms": 3338,
+  "ms_na_snimek": {
+    "simulace": 2.4,
+    "vykresleni_2d_bez_3d": 65.2,
+    "tramvaj_3d": 26.3,
+    "cteni_pixelu": 56.2,
+    "kodovani_cekani": 8.1,
+    "celkem": 158.1
+  },
+  "realny_cas_k_delce": 4.74,
+  "halda_MB": 24,
+  "rss_MB": 385
+}

@@ -3,8 +3,8 @@
   "formatVersion": 1,
   "meta": {
     "name": "Vánoční město",
-    "createdAt": "2026-12-09T10:36:53.620Z",
-    "modifiedAt": "2026-12-09T10:36:53.763Z",
+    "createdAt": "2026-12-09T10:46:01.798Z",
+    "modifiedAt": "2026-12-09T10:46:01.900Z",
     "appVersion": "0.1.0"
   },
   "seed": 12092026,
@@ -112,6 +112,149 @@
       "name": "Malované dítě – díly z ChatGPT",
       "file": "assets/characters/malovana-postava-dite.json",
       "includeDir": "painted-parts-child"
+    },
+    {
+      "id": "sprite_snowman_base",
+      "kind": "image",
+      "name": "Sprite – snowman_base",
+      "file": "assets/images/snowman-base-1456dd69.png",
+      "width": 455,
+      "height": 456,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_snowman_middle",
+      "kind": "image",
+      "name": "Sprite – snowman_middle",
+      "file": "assets/images/snowman-middle-4f3fa7e1.png",
+      "width": 358,
+      "height": 351,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_snowman_head",
+      "kind": "image",
+      "name": "Sprite – snowman_head",
+      "file": "assets/images/snowman-head-e00f8459.png",
+      "width": 270,
+      "height": 268,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_snowball",
+      "kind": "image",
+      "name": "Sprite – snowball",
+      "file": "assets/images/snowball-a3bd5900.png",
+      "width": 223,
+      "height": 219,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_carrot",
+      "kind": "image",
+      "name": "Sprite – carrot",
+      "file": "assets/images/carrot-c9713499.png",
+      "width": 217,
+      "height": 86,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_scarf",
+      "kind": "image",
+      "name": "Sprite – scarf",
+      "file": "assets/images/scarf-bf8a014c.png",
+      "width": 356,
+      "height": 325,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_coal_0",
+      "kind": "image",
+      "name": "Sprite – coal_0",
+      "file": "assets/images/coal-0-83531266.png",
+      "width": 80,
+      "height": 76,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_coal_1",
+      "kind": "image",
+      "name": "Sprite – coal_1",
+      "file": "assets/images/coal-1-bbc956e2.png",
+      "width": 82,
+      "height": 73,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_coal_2",
+      "kind": "image",
+      "name": "Sprite – coal_2",
+      "file": "assets/images/coal-2-130c6425.png",
+      "width": 76,
+      "height": 68,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_coal_3",
+      "kind": "image",
+      "name": "Sprite – coal_3",
+      "file": "assets/images/coal-3-246f18fa.png",
+      "width": 77,
+      "height": 69,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_coal_4",
+      "kind": "image",
+      "name": "Sprite – coal_4",
+      "file": "assets/images/coal-4-c6bd7a3c.png",
+      "width": 76,
+      "height": 68,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
     },
     {
       "id": "animal_dog_collie_fl_a",
@@ -1386,6 +1529,37 @@
     }
   ],
   "zones": [
+    {
+      "id": "zone_snehulak",
+      "name": "Sněhulák na náměstí",
+      "activityType": "snowman",
+      "activityVersion": 1,
+      "enabled": true,
+      "bounds": [
+        {
+          "x": 1148.3,
+          "y": 907.2
+        },
+        {
+          "x": 1286.1,
+          "y": 907.2
+        },
+        {
+          "x": 1286.1,
+          "y": 943.9
+        },
+        {
+          "x": 1148.3,
+          "y": 943.9
+        }
+      ],
+      "objectRoles": {},
+      "params": {
+        "chance": 0.95,
+        "maxBuilds": 1,
+        "notBefore": 854
+      }
+    },
     {
       "id": "zone_strom",
       "name": "Pohled na vánoční strom",

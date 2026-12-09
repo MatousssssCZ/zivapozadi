@@ -33,6 +33,8 @@ for (let t = 0; t <= until + 1e-9; t += 0.5) {
   }
 }
 console.log(events.join('\n'));
-const log = sim.state.log?.filter?.((e: { msg: string }) => /tramvaj|přechod/i.test(e.msg)).slice(-12) ?? [];
+const log = sim.state.log?.filter?.((e: { msg: string }) => /tramvaj|přechod|sněhul/i.test(e.msg)).slice(-30) ?? [];
 console.log(log.map((e: { t: number; msg: string }) => `${e.t?.toFixed?.(1)} ${e.msg}`).join('\n'));
+const { createHash } = await import('node:crypto');
+console.log('otisk stavu:', createHash('sha1').update(JSON.stringify(sim.state.agents.map((a) => [a.id, Math.round(a.pos.x * 100), Math.round(a.pos.y * 100), a.hidden])) + JSON.stringify(sim.state.tram3d)).digest('hex').slice(0, 16), 'heap MB', (process.memoryUsage().heapUsed / 1048576).toFixed(0));
 console.log(`simulace ${until} s: ${simMs.toFixed(0)} ms, tramvají celkem ${sim.state.tram3d?.runs ?? 0}`);

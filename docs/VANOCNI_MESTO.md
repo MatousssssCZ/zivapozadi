@@ -1,0 +1,78 @@
+# Vánoční město – historická 3D tramvaj linky 3
+
+Scéna podle předávacího balíčku `grafika/vanocni-mesto/originaly/` (originály beze změn).
+V aplikaci: úvodní menu → Scény → **Vánoční město** (web i desktop; klíč `?scena=mesto`).
+
+## Spuštění a export
+
+```bash
+npx tsx scripts/generate-vanocni-mesto.ts            # vygeneruje demo/Vanocni-mesto.zscena
+npx tsx scripts/tram3d-check.ts                      # model, GLB, 3 náhledy, počty trojúhelníků
+npx tsx scripts/vanocni-mesto-check.ts --do 3600     # průběh tramvají, sněhulák, otisk stavu, paměť
+npx tsx scripts/vanocni-mesto-klip.ts --od 112 --delka 30 --out klip.mp4   # klip + měření fází
+npm run export:cli -- demo/Vanocni-mesto.zscena --out video.mp4 --duration 900   # běžný export
+```
+
+## Podklady (P0)
+- `scripts/process-vanocni-mesto.py` → `grafika/vanocni-mesto/pracovni/`: pozadí 1920×1080 z `background_master.png`
+  (je závazné), opravená lampa (odstraněný halo/obdélník, okraje doplněné z jádra) a pravý porost (odstraněný
+  závoj, červené lemy, zarovnaný na kmen v pozadí). Kontrolní listy na bílém / tmavém / barevném / skutečném pozadí:
+  `kontrola-lampa.png`, `kontrola-porost.png`.
+- Kalibrace kamery: horizont y = 225 (master px), výška kamery 13,34 m, FOV 50°, rozchod 1 m.
+  Koleje (`pracovni/koleje.json`) jsou sledované v obraze, převedené do světa, vyhlazené a převzorkované po 2 m;
+  chyba promítnutí ≤ 3,7 px.
+
+## Tramvaj (P1)
+- Vlastní softwarový z-buffer rasterizér (`src/core/r3d/raster.ts`, supersampling, sklo zvlášť, zimní soumrak + opar),
+  model `src/core/r3d/tramModel.ts`, export GLB `src/core/r3d/glb.ts`.
+- Výstupy v `grafika/vanocni-mesto/tramvaj/`: `tramvaj.glb` (703 kB), `nahled-predni-34.png`, `nahled-zadni-34.png`,
+  `nahled-bok-dvere.png`, `nahled-ve-scene.png`, `tramvaj-info.json`.
+- **17 366 trojúhelníků** (vzdálená LOD 14 342) – pod cílem 20–50 tis. z balíčku. Podvozek s pružnicemi, koly s okolky
+  a paprsky, dvoukřídlé dveře na obou stranách, interiér s lavicemi, cestujícími a řidičem, lyrový sběrač, sníh na střeše,
+  číslo linky 3.
+- Uzly pro animaci: `Wheel_FL/FR/RL/RR`, `Door_{Left,Right}_{Front,Rear}_{A,B}`, `Collector`, `Headlamp`, `TailLights`.
+
+## Provoz a integrace (P2)
+- `src/core/sim/tram3d.ts`: linka 3 jede po pravé koleji ze vzdálenosti k divákovi, zastaví u chodníku vpravo
+  (pobyt 15–25 s, dveře 1,9 s, výstup 1–3, nástup 0–3), pak odjede dolů ze záběru. Protisměr `linka3z` po levé koleji
+  jen projíždí. Interval 180–300 s, resp. 240–420 s; rychlost 2,5–4,5 m/s, zrychlení 0,42 / brzdění 0,45 m/s²;
+  nejvýš 2 vozy naráz.
+- **Rozhodnutí o směru:** podle balíčku stojí zastávka u pravého chodníku a vůz přijíždí shora – to znamená jízdu
+  vlevo (levostranný provoz). Ponecháno doslova podle zadání; prohození kolejí je jedna změna v generátoru (`track`).
+- Přechod F: vůz, který už nezastaví, přechod „drží“ (chodci čekají se stavem „Čeká u přechodu“); je-li na přechodu
+  chodec, vůz zastaví 1,5 m před ním. Stojící vůz na zastávce přechod nedrží – drží ho až při rozjezdu.
+- Vykreslení: model se rasterizuje do RGBA + hloubky a rozřeže se podle hloubkových klíčů ostatních prvků scény
+  (lampy, postavy, porost), takže zakrývání člověk/tramvaj/lampa je po pixelech. Levé stromy nad horizontem zakrývají
+  vzdálené vozy i postavy (polygon, Z > 112 m). Troleje a stožáry se kreslí 2D projekcí stejné kamery;
+  nejbližší stožár stojí mimo záběr.
+- Cestující nastupují a vystupují dveřmi (ořez rámem dveří, schod 0,44 m, podlaha 0,82 m).
+
+## Život scény (P3)
+- 14 návštěvníků (2 dvojice, pes kolie), 2 děti s rodiči, 2 senioři, pekař – ve výhledu běžně 12–16 postav (limit 24).
+- Pekař: zametání / posyp / bedýnka každých 8–15 min (stávající modul pekárny). Zadání žádá odhrnování lopatou –
+  použito koště a posyp, lopata v této scéně zapojená není.
+- Sněhulák: zóna na náměstí, **jednou za běh** (`maxBuilds: 1`), nejdřív od času `notBefore` (6.–18. min podle
+  seedu; se seedem demo 16. min začátek, 25,6 min hotovo) a pak stojí do konce.
+- Prohlížení vánočního stromu, setkání známých, čekání na tramvaj.
+
+## Naměřeno (tento kontejner, 4 jádra, 1 vlákno renderu, 1920×1080)
+| | ms / snímek |
+|---|---|
+| simulace | 2,4 |
+| 2D vykreslení (bez 3D) | 65,2 |
+| 3D tramvaj | 26,3 (průměr 30 s klipu s vozem v záběru; jednotlivé snímky 36–130 ms) |
+| čtení pixelů | 56,2 |
+| čekání na kódování (x264 medium, souběžně) | 8,1 |
+| **celkem** | **158,1** → 4,7× delší než reálný čas |
+
+- Simulace 60 min: 75 s (bez vykreslování), 26 jízd tramvají, halda 51 MB na konci (20 min: 62 MB) – neroste.
+- Determinismus: dva běhy po 1200 s se stejným seedem mají stejný otisk stavu (`b828d9927958bf56`, poloha všech postav + stav tramvají); jiný seed dá jiný průběh.
+- perf-check ostatních scén: „Vše shodné“.
+
+## Známé limity / nesplněno
+- Návštěva pekárny s návratem téže osoby po 25–70 s **není** hotová (dveře pekárny slouží jako vstup/výstup scény).
+- Vzácné příběhy (1× za 4–8 min, odstup 15 min), očichávání psa a cílená setkání u stromu nejsou zvlášť nastavené.
+- Model má 17 tis. trojúhelníků (cíl 20–50 tis.).
+- Klipy: hotové 30 s a 3 min; 15 min a 60 min nevyrenderovány (při 4,7× reálného času ≈ 70 min a 4,7 h).
+- Nastavení tramvají nemá panel v editoru – mění se v generátoru nebo v `project.json` (`tram3d`).
+- Celá tramvaj se rasterizuje na CPU při každé změně polohy; stojící vůz se kešuje.

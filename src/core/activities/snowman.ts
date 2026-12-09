@@ -102,8 +102,13 @@ export function freeSnowmanSlot(host: Pick<SessionHost, 'state'>, zone: Activity
   for (const k of [0, 1]) if (!host.state.runtimeObjects?.some((o) => o.zoneId === zone.id && (o.slot ?? 0) === k)) return k;
   return null;
 }
-export function snowmanZoneFree(host: Pick<SessionHost, 'state' | 'isSnow'>, zone: ActivityZone): string | null {
+export function snowmanZoneFree(host: Pick<SessionHost, 'state' | 'isSnow'> & { time?(): number }, zone: ActivityZone): string | null {
   if (!zone.enabled || zone.activityType !== 'snowman' || zone.bounds.length < 3) return 'Zóna je vypnutá nebo nemá vymezený prostor.';
+  // volitelné meze zóny: nejdřív v čase notBefore (s), nejvýš maxBuilds sněhuláků za běh (stojících i rozestavěných)
+  const nb = Number(zone.params.notBefore ?? 0);
+  if (nb > 0 && host.time && host.time() < nb) return `Sněhulák se tu smí stavět až od ${Math.round(nb)} s.`;
+  const mb = Number(zone.params.maxBuilds ?? 0);
+  if (mb > 0 && (host.state.runtimeObjects?.filter((o) => o.kind === 'snowman' && o.zoneId === zone.id).length ?? 0) >= mb) return 'Sněhulák v této zóně už stojí (limit na běh).';
   const slot = freeSnowmanSlot(host, zone);
   if (slot === null) return 'V zóně už stojí dva sněhuláci.';
   if (!host.isSnow(snowmanSpot(zone, slot))) return 'V zóně není sníh.';
