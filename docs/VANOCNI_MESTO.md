@@ -71,6 +71,9 @@ npm run export:cli -- demo/Vanocni-mesto.zscena --out video.mp4 --duration 900  
   bok padl do vozovky.
 - Trasa pravého chodníku vede středem chodníku (dřív po obrubníku); levá trasa pod keři vedla po silnici –
   přesměrována parkem (`l1`) a přechod prodloužen k levému obrubníku (`f4`).
+- Levý keř v popředí (`porost-levy.png`, dodaný podklad `originaly/foreground_left.png`) je přední vrstva jako
+  pravý porost. Za ním vede levý chodník dolů (`k0`–`k3`, ≈ 1,1 m od obrubníku, odchod dolním okrajem); chodci jsou
+  za keřem schovaní, nad nižšími větvemi jim vykukují hlavy. Za 30 min ho projde 49× (postava × minuta).
 - Ověřeno: za 30 min simulace je chodec na vozovce mimo přechod **0 s** (dřív 1,5 s; kontrola obrubníkovými
   polygony, ne pásem kolejí).
 

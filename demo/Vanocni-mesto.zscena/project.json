@@ -3,8 +3,8 @@
   "formatVersion": 1,
   "meta": {
     "name": "Vánoční město",
-    "createdAt": "2026-12-09T13:10:28.521Z",
-    "modifiedAt": "2026-12-09T13:10:28.622Z",
+    "createdAt": "2026-12-09T15:22:36.263Z",
+    "modifiedAt": "2026-12-09T15:22:39.058Z",
     "appVersion": "0.1.0"
   },
   "seed": 12092026,
@@ -92,6 +92,19 @@
       "kind": "image",
       "name": "Pravý porost (strom a keře)",
       "file": "assets/images/porost-cdbd0d25.png",
+      "width": 1920,
+      "height": 1080,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "asset_image_porost-levy_ac530ea9",
+      "kind": "image",
+      "name": "Levý keř (popředí)",
+      "file": "assets/images/porost-levy-ac530ea9.png",
       "width": 1920,
       "height": 1080,
       "anchor": {
@@ -1057,6 +1070,19 @@
       "x": 0,
       "y": 0,
       "scale": 1
+    },
+    {
+      "layer": "foreground",
+      "zBias": 0,
+      "flipX": false,
+      "visible": true,
+      "locked": false,
+      "id": "obj_porost_levy",
+      "name": "Levý keř",
+      "assetId": "asset_image_porost-levy_ac530ea9",
+      "x": 0,
+      "y": 0,
+      "scale": 1
     }
   ],
   "nav": {
@@ -1264,6 +1290,31 @@
         "x": 299.7,
         "y": 877.3,
         "name": "Přechod – levý obrubník"
+      },
+      {
+        "id": "k0",
+        "x": 240,
+        "y": 911.8,
+        "name": "Levý chodník (za keřem)"
+      },
+      {
+        "id": "k1",
+        "x": 223.9,
+        "y": 962.3,
+        "name": "Levý chodník 2"
+      },
+      {
+        "id": "k2",
+        "x": 205.6,
+        "y": 1020.9,
+        "name": "Levý chodník 3"
+      },
+      {
+        "id": "k3",
+        "x": 170,
+        "y": 1143.7,
+        "name": "Vstup vlevo dole (za keřem)",
+        "portal": true
       },
       {
         "id": "d0",
@@ -1524,6 +1575,34 @@
         "id": "e_e1_l1",
         "a": "e1",
         "b": "l1",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_f4_k0",
+        "a": "f4",
+        "b": "k0",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_k0_k1",
+        "a": "k0",
+        "b": "k1",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_k1_k2",
+        "a": "k1",
+        "b": "k2",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_k2_k3",
+        "a": "k2",
+        "b": "k3",
         "oneWay": false,
         "narrow": false
       },

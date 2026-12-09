@@ -45,5 +45,14 @@
   ],
   "footY": 795.0,
   "note": "jedna přední vrstva (strom + keře); trasy chodců vedou za ní"
+ },
+ "porostLevy": {
+  "bbox": [
+   0,
+   701,
+   437,
+   940
+  ],
+  "note": "levý keř v popředí; levý chodník vede za ním"
  }
 }

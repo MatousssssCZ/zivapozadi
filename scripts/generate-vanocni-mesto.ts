@@ -73,6 +73,7 @@ export async function generateMesto(dir: string): Promise<ProjectFile> {
   const L = meta.lampa, lamp = await imp('lampa.png', 'Pouliční lampa', { x: L.foot[0] / L.w, y: L.foot[1] / L.h });
   lamp.shape = { bodyU0: 0.42, bodyU1: 0.58, depthM: 0.3, lights: [{ u: L.glow[0] / L.w, v: L.glow[1] / L.h, color: '#FFD6A0', heightM: 3.7, radiusM: 2.6, groundGain: 0.06, haloOpacity: 0.07, haloSigmaPx: 3.5, characterGain: 0.1, flicker: 0.008 }] };
   const fg = await imp('porost.png', 'Pravý porost (strom a keře)', { x: 0, y: 0 });
+  const fgL = await imp('porost-levy.png', 'Levý keř (popředí)', { x: 0, y: 0 });
   for (const id of ['builtin_postava_cg', 'builtin_postava_dite']) await addBuiltinAsset('resources/builtin', dir, p, id);
   // sprity sněhuláka sdílené s ostatními scénami
   for (const n of ['shovel', 'shovel_snow', 'snow_pile', 'pavement']) {
@@ -90,6 +91,8 @@ export async function generateMesto(dir: string): Promise<ProjectFile> {
         footprint: [[-0.18, -0.12], [0.18, -0.12], [0.18, 0.12], [-0.18, 0.12]].map(([u, v]) => ({ x: Math.round((u * ppm(q.y)) / sc), y: Math.round((v * ppm(q.y) * 0.4) / sc) })) }); }),
     // pravý strom s keři: jedna přední vrstva (chodci vedou za ní – vstup G)
     obj({ id: 'obj_porost', name: 'Pravý porost', assetId: fg.id, x: 0, y: 0, scale: 1, layer: 'foreground' }),
+    // levý keř: přední vrstva – levý chodník dolů (k0–k3) vede za ním
+    obj({ id: 'obj_porost_levy', name: 'Levý keř', assetId: fgL.id, x: 0, y: 0, scale: 1, layer: 'foreground' }),
   ];
   // ---------------------------------------------------------------- tramvaje
   const W = (q: [number, number]): WPt => ({ X: q[0], Z: q[1] });
@@ -153,6 +156,10 @@ export async function generateMesto(dir: string): Promise<ProjectFile> {
   // zebra pokračuje pod keři v popředí až k levému obrubníku (f4); teprve odtud do parku – jinak šli šikmo přes vozovku
   add('f4', 261, 764, 'Přechod – levý obrubník'); link('f3', 'f4', { crossing: 'F' });
   link('f4', 'e0'); link('e0', 'e1'); link('e1', 'l1');
+  // levý chodník dolů za levým keřem (≈ 1,1 m od obrubníku) a odchod dolním okrajem
+  add('k0', 209, 794, 'Levý chodník (za keřem)'); add('k1', 195, 838, 'Levý chodník 2'); add('k2', 179, 889, 'Levý chodník 3');
+  add('k3', 148, 996, 'Vstup vlevo dole (za keřem)', { portal: true });
+  link('f4', 'k0'); link('k0', 'k1'); link('k1', 'k2'); link('k2', 'k3');
   // D: pravé náměstí (sněhulák, pes) – volná plocha mezi keři
   add('d0', 930, 800, 'Náměstí – volná plocha'); add('d1', 1060, 812, 'Náměstí – u keřů'); add('d2', 1160, 808, 'Náměstí – vpravo');
   link('c1', 'd0'); link('d0', 'd1'); link('d1', 'd2'); link('d2', 'c5');

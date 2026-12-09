@@ -9,6 +9,7 @@ Výstup do grafika/vanocni-mesto/pracovni:
  - porost.png: pravý strom s keři – zarovnaný podle kmene a paty (měřítko 0,8 kolem paty kmene,
    pata na místo stromu z referenčního náhledu), bez červeného závoje koruny a barevných lemů,
    bez osamocených zrnek; plátno scény 1920×1080.
+ - porost-levy.png: levý keř v popředí (dodán zarovnaný na master), stejné měřítko K.
  - kontrola-*.png: drafty po opravě na bílém, tmavém, barevném a skutečném pozadí.
  - podklady.json: měřítko, ořez, kotvy a transformace (pro generátor scény).
 Spuštění: python3 -I scripts/process-vanocni-mesto.py
@@ -88,6 +89,13 @@ al.resize((1920, Hs), Image.LANCZOS).crop((0, 0, 1920, 1080)).save(f'{OUT}/poros
 ya, xa = np.where(arr[..., 3] > 8)
 meta['porost'] = {'scale': S, 'trunkDraft': P0, 'trunkMaster': P1, 'bbox': [int(xa.min()), int(ya.min()), int(xa.max()), int(ya.max())],
                   'footY': P1[1], 'note': 'jedna přední vrstva (strom + keře); trasy chodců vedou za ní'}
+
+# ---------------------------------------------------------------- levý keř (dodaný už zarovnaný na master; 1671 px → doplnit vpravo)
+lf = Image.open(f'{SRC}/foreground_left.png').convert('RGBA')
+canvas = Image.new('RGBA', (W0, H0)); canvas.paste(lf, (0, H0 - lf.size[1])); lf = canvas
+lf.resize((1920, Hs), Image.LANCZOS).crop((0, 0, 1920, 1080)).save(f'{OUT}/porost-levy.png')
+ya, xa = np.where(np.asarray(lf)[..., 3] > 8)
+meta['porostLevy'] = {'bbox': [int(xa.min()), int(ya.min()), int(xa.max()), int(ya.max())], 'note': 'levý keř v popředí; levý chodník vede za ním'}
 
 # ---------------------------------------------------------------- kontrolní archy (bílá, tmavá, barevná, skutečné pozadí)
 def sheet(img: Image.Image, name: str, real: Image.Image):
