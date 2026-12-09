@@ -102,3 +102,13 @@ sheet(lamp, 'lampa', bg0.crop((1260, 380, 1460, 760)))
 sheet(al.crop((1000, 0, W0, H0)), 'porost', bg0.crop((1000, 0, W0, H0)))
 json.dump(meta, open(f'{OUT}/podklady.json', 'w'), indent=1, ensure_ascii=False)
 print(json.dumps({k2: v for k2, v in meta.items()}, ensure_ascii=False)[:900])
+
+# ---------------------------------------------------------------- odkrytá dlažba pod odhrnutým sněhem: textura z ostatních scén přebarvená do teplé šedé této scény
+def dlazba(src: str, out: str, target=(146, 132, 122)):
+    import numpy as np
+    im = Image.open(src).convert('RGBA'); a = np.asarray(im).astype(np.float32)
+    lum = a[..., :3] @ np.array([0.299, 0.587, 0.114], np.float32)
+    d = lum - lum[a[..., 3] > 0].mean()
+    rgb = np.clip(np.array(target, np.float32)[None, None, :] + d[..., None] * 0.9, 0, 255)
+    Image.fromarray(np.dstack([rgb, a[..., 3:]]).astype(np.uint8), 'RGBA').save(out)
+dlazba('grafika/ziva-pozadi/sprites/pavement.png', f'{OUT}/dlazba.png')

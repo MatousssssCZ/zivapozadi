@@ -695,6 +695,7 @@ export class Simulation {
           a.hidden = false; a.pos = { ...door.floor }; a.visPrev = undefined; a.off = { x: 0, y: 0 }; a.look = null; a.route = null;
           a.anim.walkBlend = 0; a.anim.settle = null; a.anim.anchors = undefined; a.anim.anchorsXY = undefined;
           a.clip = door.quad; a.tram = { role: 'alight', since: t, car: car.id, gy: door.gy }; a.visit = { mode: 'choose', until: 1e12, since: t };
+          this.reanchor(a, door.out); // trasa naváže od chodníku u dveří, ne od místa, kde postava naposledy odešla
           h.walkPath(a, [door.step, door.ground, door.out], 'výstup z tramvaje'); a.speedFactor = 0.7; car.alighted++;
           this.log('info', `${a.name} vystupuje z tramvaje.`, a.id);
         } else car.alighted = car.nAlight;
@@ -705,14 +706,14 @@ export class Simulation {
       }
       // nástup: čekající po jednom, až všichni vystoupí; zem → schůdek → plošina → zmizí v interiéru
       const myWait = waiting;
-      if (car.phase === 'boarding' && door && car.boarded < car.nBoard && !inRole('alight', car).length && !inRole('board', car).length && myWait.length) {
+      if (car.phase === 'boarding' && door && car.boarded < car.nBoard && !inRole('alight', car).length && !inRole('board', car).some((x) => x.tram!.step === 0) && myWait.length) {
         const a = myWait.sort((p, q) => p.tram!.since - q.tram!.since)[0];
         if (a.tram!.spot !== undefined) this.res.release(`tram:spot:${a.tram!.spot}`, a.id);
         a.tram = { role: 'board', step: 0, since: t, car: car.id }; h.walkPath(a, [door.out, door.ground], 'nástup do tramvaje'); a.speedFactor = 0.85; car.boarded++;
       }
       for (const a of inRole('board', car)) {
         if (a.route || !door) continue;
-        if (a.tram!.step === 0) { a.tram!.step = 1; a.clip = door.quad; a.tram!.gy = door.gy; h.walkPath(a, [door.step, door.floor], 'nástup do tramvaje'); a.speedFactor = 0.5; }
+        if (a.tram!.step === 0) { if (inRole('board', car).some((x) => x !== a && x.tram!.step === 1)) continue; a.tram!.step = 1; a.clip = door.quad; a.tram!.gy = door.gy; h.walkPath(a, [door.step, door.floor], 'nástup do tramvaje'); a.speedFactor = 0.75; }
         else { a.clip = null; a.tram = null; this.goOffstage(a, t); this.log('info', `${a.name} nastoupil(a) do tramvaje.`, a.id); }
       }
     }
@@ -1642,7 +1643,7 @@ export class Simulation {
       worker: () => self.state.agents.find((x) => x.id === id),
       others: () => self.state.agents.filter((x) => x.id !== id),
       walkPath: (a, pts, speed) => { self.sessionHost().walkPath(a, pts, 'odklízení', true); a.speedFactor = speed; },
-      hide: (a) => sh().hide(a), show: (a, p) => sh().show(a, p),
+      hide: (a) => { if (cfg?.viaDoor && !a.hidden) self.passDoor(self.time()); sh().hide(a); }, show: (a, p) => { if (cfg?.viaDoor) self.passDoor(self.time()); sh().show(a, p); },
       giveShovel: (a, on) => {
         if (on && !a.holding) { const p: PropState = { id: `prop${self.state.nextPropId++}`, kind: 'shovel', place: { kind: 'held', agentId: a.id }, appearedAt: self.time(), sips: 0 }; self.state.props.push(p); a.holding = p.id; a.holdingKind = 'shovel'; }
         if (!on && a.holdingKind === 'shovel') { const hid = a.holding; self.state.props = self.state.props.filter((p) => p.id !== hid); a.holding = null; a.holdingKind = null; a.anim.tool = null; }
@@ -2156,7 +2157,8 @@ export class Simulation {
       }
       // mezilehlý bod, ke kterému se postava přes dav nedostane (zablokovaná > 3 s): přeskočit ho –
       // jinak trasa „o kus zpět a pak dopředu“ přes stojící frontu postavu zasekla natrvalo
-      if (!passed && !last && (a.blockedT ?? 0) > 3) { passed = true; a.blockedT = 0; }
+      // (body přechodu přes koleje se nikdy nepřeskakují – čekání na volný přechod není zablokování)
+      if (!passed && !last && (a.blockedT ?? 0) > 3 && !(wp.edgeId && this.graph.edges.get(wp.edgeId)?.crossing) && !(wps[r.idx + 1]?.edgeId && this.graph.edges.get(wps[r.idx + 1].edgeId!)?.crossing)) { passed = true; a.blockedT = 0; }
       // cíl obsazený někým jiným (např. přítel na místě setkání): stačí dojít co nejblíž
       if (!passed && last) {
         a.stuckT = d < 1.5 && sp < 0.05 ? (a.stuckT ?? 0) + SIM_DT : 0;
@@ -2383,6 +2385,7 @@ export class Simulation {
   }
 
   private leaveScene(a: AgentState, t: number) {
+    if (this.project.tram3d && !a.hidden) this.reanchor(a); // od zastávky / dveří tramvaje po chodníku, ne napříč vozovkou
     // návštěva obchodu (jen scény s shopVisit): místo odchodu ze scény zajde dveřmi dovnitř a později se vrátí
     const sv = this.project.shopVisit, c = this.chars.get(a.id);
     if (sv && c?.routine === 'visitor' && !c.pet && !c.companionId && !this.isChild(a) && !this.state.agents.some((x) => x.follow?.leaderId === a.id && this.isChild(x))
@@ -2435,8 +2438,18 @@ export class Simulation {
     return this.project.zones.find((z) => z.enabled && z.activityType === 'coffee' && runner.canStart(this.ctx, a, z).ok) ?? null;
   }
 
+  /** Uzel sítě tras nejblíž bodu p (bez vstupů a uzlů přechodu) – po pobytu mimo síť (zastávka, tramvaj). */
+  private reanchor(a: AgentState, p: Vec2 = a.pos) {
+    const crossN = (this.crossNodes ??= new Set(this.project.nav.edges.filter((e) => e.crossing).flatMap((e) => [e.a, e.b])));
+    let best: string | null = null, bd = Infinity;
+    for (const n of this.project.nav.nodes) { if (n.portal || crossN.has(n.id)) continue; const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n.id; } }
+    if (best) a.loc = { kind: 'node', nodeId: best };
+  }
+  private crossNodes: Set<string> | null = null;
   private stepVisitor(a: AgentState, c: CharacterInstance, t: number) {
     const v = (a.visit ??= { mode: 'choose', until: t, since: t });
+    // scéna s 3D tramvají: stojí-li postava mimo svůj uzel (zastávka, výstup), trasa naváže od nejbližšího uzlu chodníku
+    if (this.project.tram3d && !a.route && !a.hidden && !a.tram && a.loc?.kind === 'node') { const n = this.graph.nodes.get(a.loc.nodeId); if (n && Math.hypot(n.x - a.pos.x, n.y - a.pos.y) > 40) this.reanchor(a); }
     switch (v.mode) {
       case 'offstage': {
         a.hidden = true; a.status = v.returnVia ? 'V obchodě' : 'Mimo scénu';

@@ -477,10 +477,19 @@ export function skeletonPose(tpl: SkeletonTemplate, view: ViewId, mirror: boolea
     return at(hi);
   };
   const swingShift: Vec2[] = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
+  // délka předání ve švihu (podíl švihu): zadní noha drží pánev a rovinu ještě chvíli po odlepení; při 0,3
+  // to u rychlé kadence dětí byly ~3 snímky a pánev vyskočila (s ní koleno)
+  const SWC = 0.5;
   const swingCarry = [0, 0]; // jak moc noha v začátku švihu ještě „drží“ pánev (plynulé narovnání)
   // váha úprav plné chůze (odvalení, přenos do švihu, zaboření): plynule podle prolnutí chůze – dřív
   // se zapínaly skokem při b ≥ 1, takže drobný pokles rychlosti (b 1 → 0,97) nohou cukl
   const kb = a.settle ? 0 : smoothstep(clamp((b - 0.3) / 0.7, 0, 1));
+  // přenos roviny nohy do začátku švihu počítat vždy – dřív se při kb = 0 (zastavování) vynuloval skokem
+  // a rovina nohy (gLeg) se otočila na jediný snímek („uskočené“ koleno)
+  if (!a.settle) {
+    const ev0 = gaitEvents(w);
+    for (let i = 0; i < 2; i++) if (gaitFeet[i].contact === 'swing') { const sw = (qs[i] - ev0.toeOff) / (1 - ev0.toeOff); if (sw < SWC) swingCarry[i] = 1 - smoothstep(sw / SWC); }
+  }
   if (kb > 0) {
     const ev = gaitEvents(w);
     for (let i = 0; i < 2; i++) {
@@ -500,9 +509,8 @@ export function skeletonPose(tpl: SkeletonTemplate, view: ViewId, mirror: boolea
       else if (g.contact === 'swing') {
         // úpravu z konce odvalení plynule přenést do začátku švihu (žádné cuknutí při odlepení)
         const sw = (qs[i] - ev.toeOff) / (1 - ev.toeOff);
-        if (sw < 0.3) {
-          const k0 = 1 - smoothstep(sw / 0.3), k = k0 * kb;
-          swingCarry[i] = k0;
+        if (sw < SWC) {
+          const k0 = 1 - smoothstep(sw / SWC), k = k0 * kb;
           const f0 = footAt(ev.toeOff - 1e-6, S, w, geom, rel[i] ?? undefined);
           let f1 = reachAdjust(f0, i);
           if (anchored[i]) {
@@ -574,8 +582,10 @@ export function skeletonPose(tpl: SkeletonTemplate, view: ViewId, mirror: boolea
     const dx = fa.x - hipRoots[i].x, dy = fa.y - hipRoots[i].y; // dy > 0: kotník pod kyčlí
     if (dx * dx + dy * dy > maxD * maxD) lower = Math.max(lower, w8 * (dy - Math.sqrt(Math.max(0, maxD * maxD - dx * dx))));
     // skutečná (3D) délka nohy: vodorovná složka u se v šikmém pohledu v obraze zkracuje
-    const u = legU(i), vv = dy - gLeg(i).y * u;
-    if (u * u + vv * vv > maxD * maxD) lower = Math.max(lower, w8 * (vv - Math.sqrt(Math.max(0, maxD * maxD - u * u))));
+    // měkce: nad 97 % délky se vzdálenost kyčel–kotník k 99,5 % blíží plynule (pánev o kousek níž, koleno
+    // nepatrně pokrčené) – u plně natažené nohy jinak drobný pohyb pánve hodil kolenem o několik pixelů
+    const u = legU(i), vv = dy - gLeg(i).y * u, D = Math.hypot(u, vv), Lm = T + Sh, ds = Lm * 0.97, de = Lm * 0.995 - ds;
+    if (D > ds && vv > 0) { const Dk = ds + de * (1 - Math.exp(-(D - ds) / de)); lower = Math.max(lower, w8 * (vv - Math.sqrt(Math.max(0, Dk * Dk - u * u)))); }
   }
   if (lower > 0) { hip.y += lower; for (const r of hipRoots) r.y += lower; }
   const legs = [0, 1].map((i) => {

@@ -35,7 +35,8 @@ npm run export:cli -- demo/Vanocni-mesto.zscena --out video.mp4 --duration 900  
 ## Provoz a integrace (P2)
 - `src/core/sim/tram3d.ts`: linka 3 jede po pravé koleji ze vzdálenosti k divákovi, zastaví u chodníku vpravo
   (pobyt 15–25 s, dveře 1,9 s, výstup 1–3, nástup 0–3), pak odjede dolů ze záběru. Protisměr `linka3z` po levé koleji
-  jen projíždí. Interval 180–300 s, resp. 240–420 s; rychlost 2,5–4,5 m/s, zrychlení 0,42 / brzdění 0,45 m/s²;
+  jen projíždí. Interval 100–160 s, resp. 90–150 s (na přání uživatele častěji než 180–300 / 240–420 s
+  v balíčku; první vozy v 20. a 50. s); rychlost 2,5–4,5 m/s, zrychlení 0,42 / brzdění 0,45 m/s²;
   nejvýš 2 vozy naráz.
 - **Rozhodnutí o směru:** podle balíčku stojí zastávka u pravého chodníku a vůz přijíždí shora – to znamená jízdu
   vlevo (levostranný provoz). Ponecháno doslova podle zadání; prohození kolejí je jedna změna v generátoru (`track`).
@@ -45,12 +46,22 @@ npm run export:cli -- demo/Vanocni-mesto.zscena --out video.mp4 --duration 900  
   (lampy, postavy, porost), takže zakrývání člověk/tramvaj/lampa je po pixelech. Levé stromy nad horizontem zakrývají
   vzdálené vozy i postavy (polygon, Z > 112 m). Troleje a stožáry se kreslí 2D projekcí stejné kamery;
   nejbližší stožár stojí mimo záběr.
-- Cestující nastupují a vystupují dveřmi (ořez rámem dveří, schod 0,44 m, podlaha 0,82 m).
+- Cestující nastupují a vystupují dveřmi (ořez rámem dveří, schod 0,44 m, podlaha 0,82 m). Nastupující tvoří frontu:
+  další jde ke dveřím, už když předchozí stoupá po schůdku, a čeká před nimi; stoupání 0,75× rychlosti chůze.
+
+## Chodci jen po chodníku
+- Uzly trasy podél pravého chodníku (s0–s2, f0) posunuté z vozovky na chodník.
+- Scéna má `maxWalkSlopeDeg: 90` – klikatění do svahu vytlačovalo chodce z úzkého chodníku do kolejí.
+- Po výstupu z tramvaje, při dlouhém čekání a při odchodu se navigační kotva postavy přepočítá na nejbližší uzel
+  (ne portál, ne přechod), aby trasa nevedla přes silnici z místa, kde postava byla dřív (`reanchor`).
+- Body trasy na přechodu se nepřeskakují, ani když chodec čeká > 3 s (jinak po čekání přecházel šikmo).
+- Ověřeno: za 30 min simulace je chodec v pásu kolejí mimo přechod jen 1,5 s (Ilona u dolního okraje obrazu, kde
+  ji dohání doprovod).
 
 ## Život scény (P3)
 - 14 návštěvníků (2 dvojice, pes kolie), 2 děti s rodiči, 2 senioři, pekař – ve výhledu běžně 12–16 postav (limit 24).
-- Pekař: zametání / posyp / bedýnka každých 8–15 min (stávající modul pekárny). Zadání žádá odhrnování lopatou –
-  použito koště a posyp, lopata v této scéně zapojená není.
+- Pekař: odhrnuje sníh **lopatou** před pekárnou (modul `clearing` – hromada sněhu, odkrytá dlažba přebarvená do
+  teplé šedé). Vychází a vrací se **dveřmi pekárny** (`viaDoor`), poprvé ve 150. s, pak každých 8–15 min.
 - Sněhulák: zóna na náměstí, **jednou za běh** (`maxBuilds: 1`), nejdřív od času `notBefore` (6.–18. min podle
   seedu; se seedem demo 16. min začátek, 25,6 min hotovo) a pak stojí do konce.
 - Návštěva pekárny (`shopVisit`): část odchodů míří do dveří pekárny, postava uvnitř zůstane 25–70 s a vyjde
@@ -70,7 +81,20 @@ npm run export:cli -- demo/Vanocni-mesto.zscena --out video.mp4 --duration 900  
 
 - Simulace 60 min: 75 s (bez vykreslování), 26 jízd tramvají, halda 51 MB na konci (20 min: 62 MB) – neroste.
 - Determinismus: dva běhy po 1200 s se stejným seedem mají stejný otisk stavu (poloha všech postav + stav tramvají; ověřeno znovu po přidání návštěv pekárny); jiný seed dá jiný průběh.
-- perf-check ostatních scén: „Vše shodné“.
+- perf-check ostatních scén: liší se – záměrně, kvůli opravě kolena níže (kostra je společná všem scénám a polohy
+  pat a rukou se ukládají do stavu simulace, takže se průběh časem rozejde). Bez změny kostry „Vše shodné“.
+  Referenci `.perf-ref` je potřeba uložit znovu (`npx tsx scripts/perf-check.ts --uloz`).
+
+## Oprava „uskakujícího“ kolena (všechny scény)
+- Příčina: zadní noha při odrazu drží pánev níž (u sledovaného dítěte o 9 jednotek kostry) a po odlepení ji pustila během ~3
+  snímků; pánev vyskočila a koleno téměř natažené nohy (kde se jeho poloha mění nejprudčeji) s ní.
+- Oprava v `skeleton.ts`: předání ve švihu trvá 50 % švihu místo 30 %; pánev se k natažené noze dotahuje měkce
+  (nad 97 % délky se vzdálenost kyčel–kotník k 99,5 % blíží plynule, koleno zůstane nepatrně pokrčené); přenos
+  roviny nohy se počítá i při zastavování. Kosti i opřená chodidla zůstávají přesné (testy chůze procházejí).
+- Naměřeno (Vánoční město, stejný seed, čas 30–210 s, 30 fps, skok = druhá diference kolena > 0,12 délky stehna×2
+  a > 2,5× kotník): 515 → 196; velké skoky (> 0,2): 55 → 16. Zbytek jsou menší cuknutí hlavně u dětí.
+- Vedlejší účinek: test Liberce „koulovačka samotných dětí do 15 min“ selhává – kvůli rozběhnutí průběhu nastane
+  až ve 29. min (dřív těsně před 15. min).
 
 ## Známé limity / nesplněno
 - Vzácné příběhy (1× za 4–8 min, odstup 15 min), očichávání psa a cílená setkání u stromu nejsou zvlášť nastavené.

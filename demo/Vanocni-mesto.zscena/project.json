@@ -3,8 +3,8 @@
   "formatVersion": 1,
   "meta": {
     "name": "Vánoční město",
-    "createdAt": "2026-12-09T10:56:59.030Z",
-    "modifiedAt": "2026-12-09T10:56:59.141Z",
+    "createdAt": "2026-12-09T11:17:48.973Z",
+    "modifiedAt": "2026-12-09T11:17:49.090Z",
     "appVersion": "0.1.0"
   },
   "seed": 12092026,
@@ -26,6 +26,7 @@
       "wind": 0.06
     },
     "fovDeg": 50,
+    "maxWalkSlopeDeg": 90,
     "environment": {
       "variableSnow": true,
       "gusts": false,
@@ -112,6 +113,58 @@
       "name": "Malované dítě – díly z ChatGPT",
       "file": "assets/characters/malovana-postava-dite.json",
       "includeDir": "painted-parts-child"
+    },
+    {
+      "id": "sprite_shovel",
+      "kind": "image",
+      "name": "Sprite – shovel",
+      "file": "assets/images/shovel-21cfbc7a.png",
+      "width": 857,
+      "height": 394,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_shovel_snow",
+      "kind": "image",
+      "name": "Sprite – shovel_snow",
+      "file": "assets/images/shovel-snow-c8b0dc4c.png",
+      "width": 312,
+      "height": 189,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_snow_pile",
+      "kind": "image",
+      "name": "Sprite – snow_pile",
+      "file": "assets/images/snow-pile-b25e59a0.png",
+      "width": 1153,
+      "height": 214,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_pavement",
+      "kind": "image",
+      "name": "Sprite – pavement",
+      "file": "assets/images/dlazba-d6b0844b.png",
+      "width": 1473,
+      "height": 226,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
     },
     {
       "id": "sprite_snowman_base",
@@ -1146,27 +1199,27 @@
       },
       {
         "id": "s0",
-        "x": 714.3,
-        "y": 918.7,
+        "x": 849.8,
+        "y": 930.1,
         "name": "Chodník dolů"
       },
       {
         "id": "s1",
-        "x": 746.4,
-        "y": 999,
+        "x": 885.4,
+        "y": 1040.4,
         "name": "Chodník dolů 2"
       },
       {
         "id": "s2",
-        "x": 776.3,
-        "y": 1136.8,
+        "x": 925.6,
+        "y": 1149.5,
         "name": "Vstup dole",
         "portal": true
       },
       {
         "id": "f0",
-        "x": 746.4,
-        "y": 875,
+        "x": 790,
+        "y": 864.7,
         "name": "Přechod – vpravo"
       },
       {
@@ -2703,7 +2756,7 @@
         },
         "locks": []
       },
-      "routine": "baker",
+      "routine": "shovel",
       "activities": {}
     }
   ],
@@ -3055,10 +3108,10 @@
         "stopS": 193.22,
         "doorSide": "left",
         "interval": [
-          180,
-          300
+          100,
+          160
         ],
-        "firstAt": 75,
+        "firstAt": 20,
         "dwell": [
           15,
           25
@@ -3413,10 +3466,10 @@
           }
         ],
         "interval": [
-          240,
-          420
+          90,
+          150
         ],
-        "firstAt": 320,
+        "firstAt": 50,
         "cruise": [
           3,
           4.2
@@ -3512,45 +3565,37 @@
       }
     ]
   },
-  "bakery": {
-    "bakerId": "ch_pekar",
-    "door": {
-      "x0": 1205.7,
-      "y0": 762.5,
-      "x1": 1272.3,
-      "y1": 842.9,
-      "hinge": "left"
-    },
-    "inside": {
-      "x": 1239,
-      "y": 839.4
-    },
-    "outside": {
-      "x": 1239,
-      "y": 865.8
-    },
-    "sweep": [
-      {
-        "x": 1159.8,
-        "y": 868.1
+  "clearings": [
+    {
+      "workerId": "ch_pekar",
+      "viaDoor": true,
+      "enter": {
+        "x": 1239,
+        "y": 839.4
       },
-      {
-        "x": 1320.6,
-        "y": 872.7
-      }
-    ],
-    "interval": [
-      480,
-      900
-    ],
-    "firstAt": 660,
-    "sign": true,
-    "tasks": {
-      "sweep": 0.7,
-      "salt": 0.3,
-      "crate": 0
+      "approach": [
+        {
+          "x": 1239,
+          "y": 865.8
+        }
+      ],
+      "work": {
+        "x0": 4.37,
+        "x1": 7.83,
+        "z0": 43.01,
+        "z1": 44.91
+      },
+      "pileAt": {
+        "X": 8.33,
+        "Z": 44.01
+      },
+      "firstDelay": 150,
+      "repeat": [
+        480,
+        900
+      ]
     }
-  },
+  ],
   "shopVisit": {
     "portal": "pek_dvere",
     "stay": [

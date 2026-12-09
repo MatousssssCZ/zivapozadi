@@ -42,6 +42,7 @@ export interface ClearingConfig {
   /** odklízená plocha ve světě (m): X podél pruhů (hrne se k +X), Z napříč */ work: { x0: number; x1: number; z0: number; z1: number };
   /** hromada u okraje (svět, m) */ pileAt: { X: number; Z: number };
   enter: Vec2; approach?: Vec2[]; firstDelay?: number; snow?: Partial<SnowParams>;
+  /** vstup a odchod dveřmi budovy (enter = práh za dveřmi): při objevení / zmizení se otevřou dveře */ viaDoor?: boolean;
   /** pauza mezi úklidy (s), výchozí 600–1200 */ repeat?: [number, number];
 }
 
