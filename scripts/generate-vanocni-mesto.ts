@@ -57,6 +57,7 @@ export async function generateMesto(dir: string): Promise<ProjectFile> {
   const meta = JSON.parse(await fs.readFile(path.join(G, 'podklady.json'), 'utf8'));
   const tracks = JSON.parse(await fs.readFile(path.join(G, 'koleje.json'), 'utf8')) as Record<'L' | 'R', { pts: [number, number][] }>;
   const p = createEmptyProject('Vánoční město', MESTO.seed);
+  p.demoRev = 1; // zvýšit při změně tras / provozu / vrstev – uložené kopie ve webové verzi to převezmou
   // hloubka z kalibrace: s(y) = a·(y − y_h), a = Q / h
   const a = Q / CAM.h, yF = 420, yN = 1080;
   p.scene.depth = { enabled: true, yFar: yF, scaleFar: +(a * (yF - CAM.yh)).toFixed(5), yNear: yN, scaleNear: +(a * (yN - CAM.yh)).toFixed(5) };

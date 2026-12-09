@@ -54,6 +54,12 @@ npm run export:cli -- demo/Vanocni-mesto.zscena --out video.mp4 --duration 900  
   postava na plošině u předních dveří (`PaxL/R_1..4` v modelu, viditelné podle `boardedIn`); vystupující naopak
   na plošině stojí, dokud nevystoupí.
 
+## Uložená kopie ve webové verzi
+- Webová verze si scénu při prvním otevření uloží do prohlížeče a dál otevírá tuto kopii. Scéna má `demoRev`;
+  když je přibalená revize novější, kopie při otevření převezme trasy, tramvaje, neprůchozí vozovku, úklid,
+  návštěvy obchodu a doplní nové objekty a postavy (`refreshDemoRev`). Vzhled postav a další úpravy zůstanou.
+  Při každé změně tras, provozu nebo vrstev v generátoru je potřeba `demoRev` zvýšit.
+
 ## Tramvaje v editoru
 - Panel Činnosti → **Tramvaje (n/m linek)**: provoz (nejvýš vozů naráz, rozjezd, brzdění) a pro každou linku
   „Jezdí“, první příjezd, interval od–do, rychlost od–do; u zastavující linky i pobyt, počty vystupujících

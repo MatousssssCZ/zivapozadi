@@ -3,8 +3,8 @@
   "formatVersion": 1,
   "meta": {
     "name": "Vánoční město",
-    "createdAt": "2026-12-09T15:22:36.263Z",
-    "modifiedAt": "2026-12-09T15:22:39.058Z",
+    "createdAt": "2026-12-09T15:35:58.354Z",
+    "modifiedAt": "2026-12-09T15:35:58.678Z",
     "appVersion": "0.1.0"
   },
   "seed": 12092026,
@@ -2854,6 +2854,7 @@
     "outputPath": null,
     "diagnosticPngSequence": false
   },
+  "demoRev": 1,
   "tram3d": {
     "lines": [
       {

@@ -12,7 +12,7 @@ import type { ProjectFile } from './types';
  * stromu se převezmou zapnuté. Vrací true při změně.
  */
 export function refreshDemoLayers(user: ProjectFile, bundled: ProjectFile): boolean {
-  let ch = false;
+  let ch = refreshDemoRev(user, bundled);
   if (bundled.birds && !user.birds) { user.birds = { ...structuredClone(bundled.birds), enabled: false }; ch = true; }
   // útulnost (okna, stmívání, světýlka) se převezme zapnutá – nemění kompozici, jen světlo
   if (bundled.cozy && !user.cozy) { user.cozy = structuredClone(bundled.cozy); ch = true; }
@@ -52,4 +52,28 @@ export function refreshDemoBackground(user: ProjectFile, bundled: ProjectFile): 
   user.scene.backgroundAssetId = bid;
   if (ua && !JSON.stringify({ ...user, assets: [] }).includes(ua.id)) user.assets = user.assets.filter((a) => a.id !== ua.id);
   return [ba.file];
+}
+
+/**
+ * Novější revize přibalené scény (`demoRev`): do uložené kopie se převezme „stavba“ scény – trasy, tramvaje,
+ * neprůchozí plochy, úklid a návštěvy obchodu – a doplní se nové objekty, podklady a postavy. Ostatní úpravy
+ * uživatele (vzhled postav, hustota davu, nastavení scény) zůstanou. Postavám, jejichž výchozí uzel už v trase
+ * není, se uzel vezme z přibalené scény. Vrací true při změně.
+ */
+export function refreshDemoRev(user: ProjectFile, bundled: ProjectFile): boolean {
+  if ((bundled.demoRev ?? 0) <= (user.demoRev ?? 0)) return false;
+  user.nav = structuredClone(bundled.nav);
+  if (bundled.scene.maxWalkSlopeDeg !== undefined) user.scene.maxWalkSlopeDeg = bundled.scene.maxWalkSlopeDeg;
+  for (const k of ['tram3d', 'noWalk', 'clearings', 'shopVisit'] as const) if (bundled[k] !== undefined) (user as unknown as Record<string, unknown>)[k] = structuredClone(bundled[k]);
+  for (const a of bundled.assets) if (!user.assets.some((x) => x.id === a.id)) user.assets.push(structuredClone(a));
+  for (const o of bundled.objects) if (!user.objects.some((x) => x.id === o.id)) user.objects.push(structuredClone(o));
+  for (const c of bundled.characters) if (!user.characters.some((x) => x.id === c.id)) user.characters.push(structuredClone(c));
+  const nodes = new Set(user.nav.nodes.map((n) => n.id)), first = user.nav.nodes.find((n) => n.portal)?.id ?? user.nav.nodes[0]?.id;
+  for (const c of user.characters) {
+    const b = bundled.characters.find((x) => x.id === c.id);
+    if (b && b.routine !== c.routine) c.routine = b.routine; // např. pekař s lopatou místo koštěte
+    if (c.startNodeId && !nodes.has(c.startNodeId)) c.startNodeId = b && nodes.has(b.startNodeId) ? b.startNodeId : first!;
+  }
+  user.demoRev = bundled.demoRev;
+  return true;
 }

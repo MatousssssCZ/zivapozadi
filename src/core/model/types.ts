@@ -339,6 +339,8 @@ export interface ProjectFile {
   seed: number;
   /** části scény, které uživatel odstranil (ukázková scéna je při otevření nedoplní zpět), např. „horseSleigh“ */
   dismissed?: string[];
+  /** revize přibalené (demo) scény – novější revize se při otevření převezme do uložené kopie (trasy, provoz, nové vrstvy) */
+  demoRev?: number;
   scene: SceneSettings;
   assets: AssetEntry[];
   objects: SceneObject[];
