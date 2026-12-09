@@ -1,0 +1,62 @@
+{
+  "status": "proposal_not_calibrated",
+  "coordinate_system": "normalized_image_top_left",
+  "seed": 12092026,
+  "people": {
+    "target_min": 12,
+    "target_max": 18,
+    "hard_limit": 24
+  },
+  "tram": {
+    "arrival_interval_s": [
+      180,
+      300
+    ],
+    "opposite_interval_s": [
+      240,
+      420
+    ],
+    "stop_duration_s": [
+      15,
+      25
+    ],
+    "max_active": 2,
+    "speed_m_s": [
+      2.5,
+      4.5
+    ],
+    "track_paths": null,
+    "stop_position": null
+  },
+  "events": {
+    "rare_interval_s": [
+      240,
+      480
+    ],
+    "same_event_cooldown_s": 900,
+    "max_rare_concurrent": 1,
+    "snowman_max_per_run": 1
+  },
+  "export": {
+    "pilot_width": 1920,
+    "pilot_height": 1080,
+    "fps": 30,
+    "duration_s": 3600,
+    "fit": "preserve_aspect_ratio_calibrate_crop"
+  },
+  "asset_requirements": {
+    "lamp_cleanup_required": true,
+    "foreground_alignment_required": true
+  },
+  "activities": [
+    "walking",
+    "tram_boarding",
+    "shop_visit",
+    "conversation",
+    "dog_walk",
+    "snowman",
+    "shoveling",
+    "rare_story"
+  ],
+  "notes": "Tracks and final navigation polygons must be calibrated against background_master.png, not invented from this config."
+}

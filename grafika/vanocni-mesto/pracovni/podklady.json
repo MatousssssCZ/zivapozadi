@@ -1,0 +1,49 @@
+{
+ "src": [
+  1672,
+  941
+ ],
+ "K": 1.1483253588516746,
+ "crop": {
+  "scaled": [
+   1920,
+   1081
+  ],
+  "top": 0,
+  "bottom": 1,
+  "note": "stejné měřítko K v obou osách, ořez spodních řádků"
+ },
+ "lampa": {
+  "w": 181,
+  "h": 1396,
+  "foot": [
+   90.0,
+   1394
+  ],
+  "glow": [
+   88.3,
+   181.2
+  ],
+  "heightM": 4.2,
+  "note": "halo odstraněno; záře se kreslí za běhu (svítící sklo = glow)"
+ },
+ "porost": {
+  "scale": 0.8,
+  "trunkDraft": [
+   1510.0,
+   775.0
+  ],
+  "trunkMaster": [
+   1625.0,
+   795.0
+  ],
+  "bbox": [
+   1211,
+   183,
+   1671,
+   920
+  ],
+  "footY": 795.0,
+  "note": "jedna přední vrstva (strom + keře); trasy chodců vedou za ní"
+ }
+}

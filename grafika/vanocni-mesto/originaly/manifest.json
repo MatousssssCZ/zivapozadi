@@ -1,0 +1,56 @@
+[
+  {
+    "file": "background_master.png",
+    "width": 1672,
+    "height": 941,
+    "mode": "RGB",
+    "alpha_range": null,
+    "sha256": "a13348f3691592661d7bc2017fdab910775462e6cc754578fe26fb651c4d60f1",
+    "status": "background_master"
+  },
+  {
+    "file": "reference_populated.png",
+    "width": 1672,
+    "height": 941,
+    "mode": "RGB",
+    "alpha_range": null,
+    "sha256": "c61df34b65892942f8a30fc15f61f6a82019c8d701c48910043ebbf9caed2e41",
+    "status": "reference_only"
+  },
+  {
+    "file": "reference_selection.webp",
+    "width": 1188,
+    "height": 682,
+    "mode": "RGBA",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "sha256": "6f4640417dd81d020f95bdd0b3cce742ac2f8f9d9d8d025123c7fc44888ee0c8",
+    "status": "reference_only"
+  },
+  {
+    "file": "foreground_right_DRAFT.png",
+    "width": 1672,
+    "height": 941,
+    "mode": "RGBA",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "sha256": "1ca97de78fe0e4b70282240b734741b7fc124d821e42ba0007be0eb2455211ff",
+    "status": "draft_requires_cleanup"
+  },
+  {
+    "file": "lamp_DRAFT.png",
+    "width": 1024,
+    "height": 1536,
+    "mode": "RGBA",
+    "alpha_range": [
+      0,
+      254
+    ],
+    "sha256": "4d6f3c3ffc57ae4624427060ecf83631dfc59f9dd29a68f31f5362b9c7e697d7",
+    "status": "draft_requires_cleanup"
+  }
+]
