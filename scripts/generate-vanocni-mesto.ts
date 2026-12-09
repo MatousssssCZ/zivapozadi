@@ -1,0 +1,164 @@
+/**
+ * Scéna „Vánoční město“ (balíček grafika/vanocni-mesto): klidné město se 3D tramvají linky 3.
+ *
+ * Podklady: grafika/vanocni-mesto/pracovni (scripts/process-vanocni-mesto.py) – master 1672×941
+ * zvětšený K = 1920/1672 a oříznutý o 1 spodní řádek. Body masteru se převádějí B(x, y) = (x·K, y·K).
+ * Kamera: kalibrace na namalované koleje (rozchod 1 m; scripts – viz docs/VANOCNI_MESTO.md):
+ * horizont y_h = 225 px masteru, výška kamery 13,34 m, vodorovný zorný úhel 50°.
+ * Koleje: grafika/vanocni-mesto/pracovni/koleje.json (osy obou kolejí ve světě, m).
+ * Spuštění: npx tsx scripts/generate-vanocni-mesto.ts [cílová složka = demo/Vanocni-mesto.zscena]
+ */
+import path from 'node:path';
+import { promises as fs } from 'node:fs';
+import { createEmptyProject } from '../src/core/model/defaults';
+import type { ProjectFile, NavNode, NavEdge, CharacterInstance, AssetEntry, SceneObject } from '../src/core/model/types';
+import type { Vec2 } from '../src/core/math/vec';
+import { addBuiltinAsset } from '../src/node/builtin';
+import type { PartLibrary } from '../src/core/anim/partLibrary';
+import { generateGroup } from '../src/core/anim/appearanceGenerator';
+import { createProjectDir, saveProject, importAssetFile } from '../src/node/projectIO';
+import { defaultIntegration } from '../src/core/render/integration';
+import { cameraFor, toScreen, Q } from '../src/core/scene/camera';
+import type { Tram3dLine, WPt } from '../src/core/sim/tram3d';
+import { importBreeds } from './generate-liberec-demo';
+
+const G = 'grafika/vanocni-mesto/pracovni';
+const K = 1920 / 1672;
+const B = (x: number, y: number): Vec2 => ({ x: Math.round(x * K * 10) / 10, y: Math.round(y * K * 10) / 10 });
+/** kalibrace kamery (px scény) */
+const CAM = { yh: 225 * K, h: 13.34 };
+
+/** Přehledná konfigurace scény (px masteru 1672×941, převod B()). */
+export const MESTO = {
+  seed: 12092026,
+  /** lampy na chodníku u stromu (pata na zemi) a jedna na náměstí */
+  lamps: [[398, 404], [430, 445], [472, 500], [524, 568], [588, 650], [668, 736], [862, 768]] as [number, number][],
+  lampHeightM: 4.2,
+  /** zastávka (B): čekací místa na chodníku u předních dveří */
+  waitSpots: [[628, 668], [650, 690], [606, 646], [674, 708]] as [number, number][],
+  /** přechod (F): pásy zebry v hloubce (m od kamery) */
+  crossingZ: [43.4, 46.1] as [number, number],
+  /** zastávka: střed vozu (Z, m) – čelo 1,5 m před přechodem */
+  stopZ: 52.4,
+  /** kulisa, za kterou vůz mizí (levé stromy nad hřbetem ulice) – px masteru, platí dál než zMin */
+  occluder: { poly: [[-40, -40], [331, -40], [331, 378], [327, 398], [323, 420], [329, 446], [336, 472], [-40, 472]] as [number, number][], zMin: 112 },
+  /** sloupy trolejového vedení: na levém okraji vozovky (m vlevo od osy levé koleje) */
+  poleEvery: 26, poleOffset: -2.6,
+  bakery: { door: [1050, 664, 1108, 734] as [number, number, number, number], inside: [1079, 731] as [number, number], outside: [1079, 754] as [number, number], sweep: [[1010, 756], [1150, 760]] as [[number, number], [number, number]] },
+  visitors: 14, families: 2, seniors: 2, dogs: 1,
+};
+
+export async function generateMesto(dir: string): Promise<ProjectFile> {
+  await fs.rm(dir, { recursive: true, force: true });
+  await createProjectDir(dir);
+  const meta = JSON.parse(await fs.readFile(path.join(G, 'podklady.json'), 'utf8'));
+  const tracks = JSON.parse(await fs.readFile(path.join(G, 'koleje.json'), 'utf8')) as Record<'L' | 'R', { pts: [number, number][] }>;
+  const p = createEmptyProject('Vánoční město', MESTO.seed);
+  // hloubka z kalibrace: s(y) = a·(y − y_h), a = Q / h
+  const a = Q / CAM.h, yF = 420, yN = 1080;
+  p.scene.depth = { enabled: true, yFar: yF, scaleFar: +(a * (yF - CAM.yh)).toFixed(5), yNear: yN, scaleNear: +(a * (yN - CAM.yh)).toFixed(5) };
+  p.scene.fovDeg = 50;
+  p.scene.snowfall = { enabled: true, density: 0.45, wind: 0.06 };
+  p.scene.environment = { variableSnow: true, gusts: false, cupSteam: true, stallSteam: false, sources: [],
+    door: { x: B(1050, 664).x, y: B(1050, 664).y, w: Math.round(58 * K), h: Math.round(70 * K) } };
+  const cam = cameraFor(p.scene);
+  const imp = async (file: string, name: string, anchor: Vec2, id?: string): Promise<AssetEntry> => {
+    const as = await importAssetFile(dir, path.join(G, file), 'image'); as.name = name; as.anchor = anchor; as.pixelScale = 1; if (id) as.id = id; p.assets.push(as); return as;
+  };
+  const bg = await imp('pozadi.png', 'Pozadí – Vánoční město', { x: 0, y: 0 }); p.scene.backgroundAssetId = bg.id;
+  const L = meta.lampa, lamp = await imp('lampa.png', 'Pouliční lampa', { x: L.foot[0] / L.w, y: L.foot[1] / L.h });
+  lamp.shape = { bodyU0: 0.42, bodyU1: 0.58, depthM: 0.3, lights: [{ u: L.glow[0] / L.w, v: L.glow[1] / L.h, color: '#FFD6A0', heightM: 3.7, radiusM: 2.6, groundGain: 0.06, haloOpacity: 0.07, haloSigmaPx: 3.5, characterGain: 0.1, flicker: 0.008 }] };
+  const fg = await imp('porost.png', 'Pravý porost (strom a keře)', { x: 0, y: 0 });
+  for (const id of ['builtin_postava_cg', 'builtin_postava_dite']) await addBuiltinAsset('resources/builtin', dir, p, id);
+  const obj = (o: Partial<SceneObject> & Pick<SceneObject, 'id' | 'name' | 'assetId' | 'x' | 'y' | 'scale'>): SceneObject => ({ layer: 'world', zBias: 0, flipX: false, visible: true, locked: false, ...o });
+  const lampI = () => { const x = defaultIntegration(); x.grade.enabled = false; x.lights.enabled = true; x.lights.gain = 0.8; return x; };
+  const ppm = (y: number) => (y - cam.yh) / cam.h;
+  p.objects = [
+    ...MESTO.lamps.map(([x, y], i) => { const q = B(x, y), sc = (MESTO.lampHeightM * ppm(q.y)) / L.h;
+      return obj({ id: `obj_lampa${i + 1}`, name: `Lampa ${i + 1}`, assetId: lamp.id, x: q.x, y: q.y, scale: +sc.toFixed(4), integration: lampI(),
+        footprint: [[-0.18, -0.12], [0.18, -0.12], [0.18, 0.12], [-0.18, 0.12]].map(([u, v]) => ({ x: Math.round((u * ppm(q.y)) / sc), y: Math.round((v * ppm(q.y) * 0.4) / sc) })) }); }),
+    // pravý strom s keři: jedna přední vrstva (chodci vedou za ní – vstup G)
+    obj({ id: 'obj_porost', name: 'Pravý porost', assetId: fg.id, x: 0, y: 0, scale: 1, layer: 'foreground' }),
+  ];
+  // ---------------------------------------------------------------- tramvaje
+  const W = (q: [number, number]): WPt => ({ X: q[0], Z: q[1] });
+  const R = tracks.R.pts.map(W).reverse(), Lt = tracks.L.pts.map(W); // R: z dálky ke kameře; L: od kamery do dálky
+  const sAtZ = (pts: WPt[], Z: number) => { let s = 0; for (let i = 1; i < pts.length; i++) { const A = pts[i - 1], Bq = pts[i], d = Math.hypot(Bq.X - A.X, Bq.Z - A.Z); if ((A.Z - Z) * (Bq.Z - Z) <= 0 && Math.abs(Bq.Z - A.Z) > 1e-6) return s + d * ((Z - A.Z) / (Bq.Z - A.Z)); s += d; } return s; };
+  const cr = (pts: WPt[]) => { const s0 = sAtZ(pts, MESTO.crossingZ[0]), s1 = sAtZ(pts, MESTO.crossingZ[1]); return [{ id: 'F', s0: Math.min(s0, s1), s1: Math.max(s0, s1) }]; };
+  const lines: Tram3dLine[] = [
+    { id: 'linka3', name: 'Linka 3 – do centra (zastavuje)', track: R, stopS: +sAtZ(R, MESTO.stopZ).toFixed(2), doorSide: 'left', interval: [180, 300], firstAt: 75, dwell: [15, 25], cruise: [3.2, 4.4], alight: [1, 3], board: [0, 3], crossings: cr(R) },
+    { id: 'linka3z', name: 'Linka 3 – opačný směr (průjezd)', track: Lt, interval: [240, 420], firstAt: 320, cruise: [3.0, 4.2], crossings: cr(Lt) },
+  ];
+  const poles: WPt[] = [];
+  for (let Z = 13; Z <= 128; Z += MESTO.poleEvery) { const i = Lt.findIndex((q) => q.Z >= Z); const q = Lt[Math.max(0, i)]; poles.push({ X: +(q.X + MESTO.poleOffset).toFixed(2), Z: +q.Z.toFixed(2) }); }
+  p.tram3d = {
+    lines, maxActive: 2, wireH: 5.2, poles,
+    waitSpots: MESTO.waitSpots.map(([x, y]) => B(x, y)),
+    occluders: [{ poly: MESTO.occluder.poly.map(([x, y]) => B(x, y)), zMin: MESTO.occluder.zMin }],
+  };
+  // ---------------------------------------------------------------- pekárna (zelený dům): pekař a dveře
+  const bk = MESTO.bakery, d0 = B(bk.door[0], bk.door[1]), d1 = B(bk.door[2], bk.door[3]);
+  p.bakery = { bakerId: 'ch_pekar', door: { x0: d0.x, y0: d0.y, x1: d1.x, y1: d1.y, hinge: 'left' }, inside: B(...bk.inside), outside: B(...bk.outside), sweep: [B(...bk.sweep[0]), B(...bk.sweep[1])], interval: [480, 900], firstAt: 660, sign: true, tasks: { sweep: 0.7, salt: 0.3, crate: 0 } };
+  // ---------------------------------------------------------------- trasy (px masteru)
+  const nodes: NavNode[] = [], edges: NavEdge[] = [];
+  const add = (id: string, x: number, y: number, name: string, extra: Partial<NavNode> = {}) => { const q = B(x, y); nodes.push({ id, ...q, name, ...extra }); };
+  const link = (a2: string, b2: string, extra: Partial<NavEdge> = {}) => edges.push({ id: `e_${a2}_${b2}`, a: a2, b: b2, oneWay: false, narrow: false, ...extra });
+  // B: chodník u stromu (od hřbetu ulice za levými stromy dolů k náměstí)
+  const bpts: [number, number][] = [[300, 386], [348, 389], [384, 401], [414, 428], [448, 466], [484, 514], [522, 566], [562, 616], [604, 662], [646, 704], [676, 728]];
+  bpts.forEach(([x, y], i) => add(`b${i}`, x, y, i === 0 ? 'Vstup – chodník za stromy' : i === 8 ? 'Zastávka' : `Chodník u stromu ${i}`, i === 0 ? { portal: true } : {}));
+  for (let i = 1; i < bpts.length; i++) link(`b${i - 1}`, `b${i}`);
+  // C: před obchody (pekárna, kavárna, knihkupectví) → G (za pravým stromem)
+  const cpts: [number, number][] = [[760, 734], [880, 742], [990, 752], [1079, 760], [1160, 764], [1228, 768], [1330, 772], [1435, 776], [1540, 782], [1720, 790]];
+  const cn = ['Náměstí', 'Náměstí 2', 'U pekárny', 'Před pekárnou', 'Mezi obchody', 'Před kavárnou', 'Mezi obchody 2', 'Před knihkupectvím', 'Za stromem', 'Vstup vpravo (za stromem)'];
+  cpts.forEach(([x, y], i) => add(`c${i}`, x, y, cn[i], i === cpts.length - 1 ? { portal: true } : {}));
+  link('b10', 'c0'); for (let i = 1; i < cpts.length; i++) link(`c${i - 1}`, `c${i}`);
+  add('pek_dvere', 1079, 742, 'Dveře pekárny', { portal: true, door: true }); link('c3', 'pek_dvere');
+  // spodní chodník vpravo od ulice → spodní okraj
+  add('s0', 622, 800, 'Chodník dolů'); add('s1', 650, 870, 'Chodník dolů 2'); add('s2', 676, 990, 'Vstup dole', { portal: true });
+  link('b10', 's0'); link('c0', 's0'); link('s0', 's1'); link('s1', 's2');
+  // F: přechod přes obě koleje (rezervace proti tramvaji)
+  add('f0', 650, 762, 'Přechod – vpravo'); add('f1', 540, 762, 'Přechod 1'); add('f2', 430, 762, 'Přechod 2'); add('f3', 318, 764, 'Přechod – vlevo');
+  link('b10', 'f0'); link('s0', 'f0'); link('f0', 'f1', { crossing: 'F' }); link('f1', 'f2', { crossing: 'F' }); link('f2', 'f3', { crossing: 'F' });
+  // levá strana: chodník podél ulice dolů a park E (krátká procházka k lavičce)
+  add('l0', 296, 840, 'Levý chodník'); add('l1', 288, 990, 'Vstup dole vlevo', { portal: true });
+  add('e0', 262, 712, 'Park – cesta'); add('e1', 214, 716, 'Park – u lavičky');
+  link('f3', 'l0'); link('l0', 'l1'); link('f3', 'e0'); link('e0', 'e1');
+  // D: pravé náměstí (sněhulák, pes) – volná plocha mezi keři
+  add('d0', 930, 800, 'Náměstí – volná plocha'); add('d1', 1060, 812, 'Náměstí – u keřů'); add('d2', 1160, 808, 'Náměstí – vpravo');
+  link('c1', 'd0'); link('d0', 'd1'); link('d1', 'd2'); link('d2', 'c5');
+  p.nav.nodes = nodes; p.nav.edges = edges;
+  p.areas = [{ id: 'area_snih', name: 'Zasněžené chodníky a náměstí', kind: 'snow', polygon: [{ x: 0, y: 430 }, { x: 1920, y: 430 }, { x: 1920, y: 1080 }, { x: 0, y: 1080 }] }];
+  // prohlížení stromu a výloh
+  p.zones = [
+    { id: 'zone_strom', name: 'Pohled na vánoční strom', activityType: 'viewing', activityVersion: 1, enabled: true, bounds: [B(560, 600), B(700, 600), B(700, 740), B(560, 740)], objectRoles: {}, params: { lookMin: 5, lookMax: 14 } },
+  ];
+  // ---------------------------------------------------------------- postavy
+  await importBreeds(dir, p, ['dog_collie']);
+  const lib = JSON.parse(await fs.readFile('resources/builtin/painted-parts-cg/library.json', 'utf8')) as PartLibrary;
+  const childLib = JSON.parse(await fs.readFile('resources/builtin/painted-parts-child/library.json', 'utf8')) as PartLibrary;
+  const pal = { coat: '#c8553d', hat: '#f2c14e', scarf: '#f7f3e3', skin: '#f1c9a5', trousers: '#3b4a6b' };
+  const vis = generateGroup(lib, MESTO.visitors, 9301).appearances, portals = ['b0', 'c9', 's2', 'l1'];
+  const names = ['Adéla', 'Boris', 'Cyril', 'Dagmar', 'Erik', 'Fanny', 'Gerta', 'Hugo', 'Ilona', 'Jonáš', 'Kamila', 'Lukáš', 'Marie', 'Norbert'];
+  // chůze 0,7–1,3 m/s (jednotky postavy za s: m / Q)
+  p.characters = vis.map((app, i): CharacterInstance => ({ id: `ch_${i + 1}`, name: names[i], assetId: 'builtin_postava_cg', startNodeId: portals[i % 4], baseScale: 1, walkSpeed: Math.round(((0.85 + 0.35 * app.motion.speed - 0.3) / Q) * 10) / 10, palette: pal, wander: true, appearance: app, routine: 'visitor', activities: {} }));
+  // dvojice (stálý doprovod), pes
+  for (const [a2, b2] of [['ch_2', 'ch_9'], ['ch_5', 'ch_12']]) { const c = p.characters.find((x) => x.id === b2)!; c.companionId = a2; c.companionSide = 1; c.startNodeId = p.characters.find((x) => x.id === a2)!.startNodeId; }
+  p.characters[2].pet = 'dog'; p.characters[2].petBreed = 'dog_collie';
+  const kids = generateGroup(childLib, MESTO.families, 9302).appearances;
+  ['ch_4', 'ch_7'].slice(0, MESTO.families).forEach((pid, i) => { const par = p.characters.find((c) => c.id === pid)!; p.characters.push({ id: `kid_${i + 1}`, name: ['Toník', 'Bára'][i], assetId: 'builtin_postava_dite', startNodeId: par.startNodeId, baseScale: 1, walkSpeed: par.walkSpeed, palette: pal, wander: true, appearance: kids[i], routine: 'visitor', activities: {}, companionId: par.id, companionSide: i % 2 ? 1 : -1 }); });
+  const olds = generateGroup(lib, MESTO.seniors, 9303).appearances;
+  olds.forEach((old, i) => { if (lib.variants.some((v) => v.id === 'head_11_cg')) old.variants.head = 'head_11_cg'; p.characters.push({ id: `ch_senior${i + 1}`, name: ['Pan Bohumil', 'Paní Věra'][i], assetId: 'builtin_postava_cg', startNodeId: portals[(i + 1) % 4], baseScale: 0.97, walkSpeed: Math.round((0.55 / Q) * 10) / 10, palette: pal, wander: true, appearance: old, routine: 'visitor', activities: {}, gaitProfile: i ? 'elderA' : 'elderB' }); });
+  const baker = generateGroup(lib, 1, 9304).appearances[0];
+  p.characters.push({ id: 'ch_pekar', name: 'Pekař', assetId: 'builtin_postava_cg', startNodeId: 'c3', baseScale: 1, walkSpeed: 55, palette: pal, wander: false, appearance: baker, routine: 'baker', activities: {} });
+  p.crowd = { walkers: 1, walkersN: 15, dogs: 1 };
+  p.director = { gap: [240, 480], maxSessions: 1 };
+  p.export = { ...p.export, durationSec: 3600, chunkSec: 30 };
+  await saveProject(dir, p);
+  void toScreen;
+  return p;
+}
+
+if (process.argv[1]?.includes('generate-vanocni-mesto')) {
+  const dir = path.resolve(process.argv[2] ?? 'demo/Vanocni-mesto.zscena');
+  generateMesto(dir).then((p) => console.log('Scéna vytvořena:', dir, 'postav:', p.characters.length, 'stop s:', p.tram3d?.lines[0].stopS));
+}

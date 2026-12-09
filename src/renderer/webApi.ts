@@ -19,7 +19,7 @@ import { Muxer, ArrayBufferTarget, StreamTarget } from 'mp4-muxer';
 import { pickWebEncoder } from './webcodecs';
 
 const BASE = new URL('.', document.baseURI).href;
-const DEMOS: Record<string, string> = { namesti: 'Vanocni-namesti', radnice: 'Namesti-radnice', liberec: 'Liberec-zivy-trh', pastel: 'Pastelove-kluziste', pastel2: 'Pastelove-kluziste-2', pastel3: 'Pastelove-kluziste-3', hory: 'Horske-mestecko', ulice: 'Zasnezena-ulice', tram: 'Tramvajova-ulice' };
+const DEMOS: Record<string, string> = { namesti: 'Vanocni-namesti', radnice: 'Namesti-radnice', liberec: 'Liberec-zivy-trh', pastel: 'Pastelove-kluziste', pastel2: 'Pastelove-kluziste-2', pastel3: 'Pastelove-kluziste-3', hory: 'Horske-mestecko', ulice: 'Zasnezena-ulice', tram: 'Tramvajova-ulice', mesto: 'Vanocni-mesto' };
 const DEFAULT_DEMO = 'Liberec-zivy-trh';
 
 // ------------------------------------------------------------------ IndexedDB (klíč → hodnota)

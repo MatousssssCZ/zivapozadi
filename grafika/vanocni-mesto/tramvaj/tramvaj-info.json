@@ -1,0 +1,62 @@
+{
+ "triangles": {
+  "total": 17366,
+  "farLOD": 14342,
+  "byNode": {
+   "TramRoot": 17366,
+   "Body": 4742,
+   "Door_Left_Front": 208,
+   "Door_Left_Front_A": 104,
+   "Door_Left_Front_B": 104,
+   "Door_Left_Rear": 208,
+   "Door_Left_Rear_A": 104,
+   "Door_Left_Rear_B": 104,
+   "Door_Right_Front": 208,
+   "Door_Right_Front_A": 104,
+   "Door_Right_Front_B": 104,
+   "Door_Right_Rear": 208,
+   "Door_Right_Rear_A": 104,
+   "Door_Right_Rear_B": 104,
+   "Roof": 2380,
+   "Sign": 192,
+   "SnowCaps": 1948,
+   "Bogie": 4140,
+   "Wheel_FL": 848,
+   "Wheel_FR": 848,
+   "Wheel_RL": 848,
+   "Wheel_RR": 848,
+   "Collector": 292,
+   "Interior": 3436,
+   "Furniture": 1008,
+   "Passengers": 2016,
+   "Driver": 284,
+   "Headlamp": 64,
+   "TailLights": 80
+  }
+ },
+ "glbBytes": 703064,
+ "buildMs": 21,
+ "renderMs": {
+  "nahled-predni-34.png": 1433,
+  "nahled-zadni-34.png": 857,
+  "nahled-bok-dvere.png": 512
+ },
+ "dims": {
+  "length": 9,
+  "width": 2.25,
+  "roof": 3.2,
+  "wheelbase": 3.2,
+  "wheelR": 0.35,
+  "gauge": 1,
+  "floorY": 0.82,
+  "stepY": 0.44,
+  "hw": 1.125,
+  "xs": 3.85,
+  "xe": 4.5,
+  "wireH": 5.2,
+  "door": [
+   2.95,
+   3.75
+  ]
+ }
+}

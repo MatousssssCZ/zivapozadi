@@ -167,6 +167,8 @@ export interface NavEdge {
   oneWay: boolean;
   /** Úzký průchod: současně jím smí procházet jen jedna postava (rezervace). */
   narrow: boolean;
+  /** Přechod přes koleje (id přechodu v tram3d): vstup jen, když se neblíží tramvaj. */
+  crossing?: string;
 }
 
 export type AreaKind = 'obstacle' | 'snow';
@@ -402,6 +404,8 @@ export interface ProjectFile {
   rink?: import('../sim/rink').RinkConfig;
   /** tramvaj (scéna Vánoční tramvajová ulice) */
   tram?: import('../sim/tram').TramConfig;
+  /** 3D tramvaje (scéna Vánoční město): dráhy, zastávka, přechod, trolej */
+  tram3d?: import('../sim/tram3d').Tram3dConfig;
   /** pekař a dveře pekařství */
   bakery?: import('../sim/bakery').BakeryConfig;
 }

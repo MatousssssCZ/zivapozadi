@@ -82,7 +82,7 @@ export interface AgentState {
   boardAt?: [number, number, number] | null;
   /** nastupuje / vystupuje z auta (id auta): kreslí se po karoserii s ořezem */ boarding?: number | null;
   /** tramvaj: role cestujícího (čeká, vystupuje, nastupuje) a čekací místo */
-  tram?: { role: 'wait' | 'alight' | 'board'; spot?: number; step?: number; since: number } | null;
+  tram?: { role: 'wait' | 'alight' | 'board'; spot?: number; step?: number; since: number; /** 3D tramvaj: id vozu a klíč řazení (y země v hloubce dveří) */ car?: number; gy?: number } | null;
   id: string;
   name: string;
   rng: RngState;
@@ -220,6 +220,7 @@ export interface SimState {
   falls?: import('./falls').FallsState;
   rink?: import('./rink').RinkState;
   tram?: import('./tram').TramState;
+  tram3d?: import('./tram3d').Tram3dState;
   bakery?: import('./bakery').BakeryState;
   /** Sáňky (B02): stav průchodu. */
   sled?: import('./sled').SledState;

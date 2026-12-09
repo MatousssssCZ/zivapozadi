@@ -1,0 +1,3392 @@
+{
+  "format": "zimni-scena-projekt",
+  "formatVersion": 1,
+  "meta": {
+    "name": "Vánoční město",
+    "createdAt": "2026-12-09T10:36:53.620Z",
+    "modifiedAt": "2026-12-09T10:36:53.763Z",
+    "appVersion": "0.1.0"
+  },
+  "seed": 12092026,
+  "scene": {
+    "width": 1920,
+    "height": 1080,
+    "backgroundAssetId": "asset_image_pozadi_10c3a1df",
+    "backgroundColor": "#dfe8f2",
+    "depth": {
+      "enabled": true,
+      "yFar": 420,
+      "scaleFar": 0.1631,
+      "yNear": 1080,
+      "scaleNear": 0.82911
+    },
+    "snowfall": {
+      "enabled": true,
+      "density": 0.45,
+      "wind": 0.06
+    },
+    "fovDeg": 50,
+    "environment": {
+      "variableSnow": true,
+      "gusts": false,
+      "cupSteam": true,
+      "stallSteam": false,
+      "sources": [],
+      "door": {
+        "x": 1205.7,
+        "y": 762.5,
+        "w": 67,
+        "h": 80
+      }
+    }
+  },
+  "assets": [
+    {
+      "id": "asset_image_pozadi_10c3a1df",
+      "kind": "image",
+      "name": "Pozadí – Vánoční město",
+      "file": "assets/images/pozadi-10c3a1df.png",
+      "width": 1920,
+      "height": 1080,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "asset_image_lampa_0a18d01d",
+      "kind": "image",
+      "name": "Pouliční lampa",
+      "file": "assets/images/lampa-0a18d01d.png",
+      "width": 181,
+      "height": 1396,
+      "anchor": {
+        "x": 0.4972375690607735,
+        "y": 0.998567335243553
+      },
+      "pixelScale": 1,
+      "shape": {
+        "bodyU0": 0.42,
+        "bodyU1": 0.58,
+        "depthM": 0.3,
+        "lights": [
+          {
+            "u": 0.4878453038674033,
+            "v": 0.1297994269340974,
+            "color": "#FFD6A0",
+            "heightM": 3.7,
+            "radiusM": 2.6,
+            "groundGain": 0.06,
+            "haloOpacity": 0.07,
+            "haloSigmaPx": 3.5,
+            "characterGain": 0.1,
+            "flicker": 0.008
+          }
+        ]
+      }
+    },
+    {
+      "id": "asset_image_porost_cdbd0d25",
+      "kind": "image",
+      "name": "Pravý porost (strom a keře)",
+      "file": "assets/images/porost-cdbd0d25.png",
+      "width": 1920,
+      "height": 1080,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "builtin_postava_cg",
+      "kind": "character",
+      "name": "Malovaná postava – díly z ChatGPT",
+      "file": "assets/characters/malovana-postava-cg.json",
+      "includeDir": "painted-parts-cg"
+    },
+    {
+      "id": "builtin_postava_dite",
+      "kind": "character",
+      "name": "Malované dítě – díly z ChatGPT",
+      "file": "assets/characters/malovana-postava-dite.json",
+      "includeDir": "painted-parts-child"
+    },
+    {
+      "id": "animal_dog_collie_fl_a",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_fl_a",
+      "file": "assets/images/dog-collie-fl-a-5435b082.png",
+      "width": 100,
+      "height": 193,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_fl_a_back",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_fl_a_back",
+      "file": "assets/images/dog-collie-fl-a-back-75234da3.png",
+      "width": 102,
+      "height": 194,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_fl_b",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_fl_b",
+      "file": "assets/images/dog-collie-fl-b-d37dd7eb.png",
+      "width": 107,
+      "height": 187,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_fl_b_back",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_fl_b_back",
+      "file": "assets/images/dog-collie-fl-b-back-61d142ee.png",
+      "width": 104,
+      "height": 188,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_fu_a",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_fu_a",
+      "file": "assets/images/dog-collie-fu-a-5f64d955.png",
+      "width": 120,
+      "height": 222,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_fu_a_back",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_fu_a_back",
+      "file": "assets/images/dog-collie-fu-a-back-6c245298.png",
+      "width": 122,
+      "height": 222,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_fu_b",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_fu_b",
+      "file": "assets/images/dog-collie-fu-b-24dc9ee3.png",
+      "width": 109,
+      "height": 221,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_fu_b_back",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_fu_b_back",
+      "file": "assets/images/dog-collie-fu-b-back-13e30766.png",
+      "width": 111,
+      "height": 221,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_head",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_head",
+      "file": "assets/images/dog-collie-head-9e2570dd.png",
+      "width": 221,
+      "height": 317,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_head_back",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_head_back",
+      "file": "assets/images/dog-collie-head-back-79a4e62f.png",
+      "width": 222,
+      "height": 316,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_hl_a",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_hl_a",
+      "file": "assets/images/dog-collie-hl-a-fc9eac34.png",
+      "width": 95,
+      "height": 197,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_hl_a_back",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_hl_a_back",
+      "file": "assets/images/dog-collie-hl-a-back-21207ab7.png",
+      "width": 105,
+      "height": 199,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_hl_b",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_hl_b",
+      "file": "assets/images/dog-collie-hl-b-023758f4.png",
+      "width": 102,
+      "height": 199,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_hl_b_back",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_hl_b_back",
+      "file": "assets/images/dog-collie-hl-b-back-2d68bb8d.png",
+      "width": 103,
+      "height": 198,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_hu_a",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_hu_a",
+      "file": "assets/images/dog-collie-hu-a-a57a1471.png",
+      "width": 159,
+      "height": 266,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_hu_a_back",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_hu_a_back",
+      "file": "assets/images/dog-collie-hu-a-back-970ec9f9.png",
+      "width": 158,
+      "height": 267,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_hu_b",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_hu_b",
+      "file": "assets/images/dog-collie-hu-b-ab276e0d.png",
+      "width": 161,
+      "height": 268,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_hu_b_back",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_hu_b_back",
+      "file": "assets/images/dog-collie-hu-b-back-ad148634.png",
+      "width": 164,
+      "height": 267,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_tail",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_tail",
+      "file": "assets/images/dog-collie-tail-790d7ecb.png",
+      "width": 213,
+      "height": 260,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_tail_back",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_tail_back",
+      "file": "assets/images/dog-collie-tail-back-4fbd598b.png",
+      "width": 216,
+      "height": 254,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_torso",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_torso",
+      "file": "assets/images/dog-collie-torso-4042fc85.png",
+      "width": 378,
+      "height": 248,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "animal_dog_collie_torso_back",
+      "kind": "image",
+      "name": "Zvíře – dog_collie_torso_back",
+      "file": "assets/images/dog-collie-torso-back-43e09c53.png",
+      "width": 382,
+      "height": 246,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    }
+  ],
+  "objects": [
+    {
+      "layer": "world",
+      "zBias": 0,
+      "flipX": false,
+      "visible": true,
+      "locked": false,
+      "id": "obj_lampa1",
+      "name": "Lampa 1",
+      "assetId": "asset_image_lampa_0a18d01d",
+      "x": 457,
+      "y": 463.9,
+      "scale": 0.0464,
+      "integration": {
+        "contact": {
+          "enabled": true,
+          "opacity": 0.22,
+          "sigmaPx": 0.6,
+          "color": "#627196"
+        },
+        "ao": {
+          "enabled": true,
+          "opacity": 0.1,
+          "sigmaPx": 1.5,
+          "expandM": 0.07
+        },
+        "snowLip": {
+          "enabled": true,
+          "heightM": 0.035,
+          "coverage": 0.75
+        },
+        "grade": {
+          "enabled": false,
+          "saturation": 0.88,
+          "contrast": 0.95,
+          "exposureEV": 0,
+          "ambientMix": 0.08,
+          "ambient": "#9aa8d6",
+          "hazeBeta": 0.0015,
+          "hazeColor": "#BBC9E4"
+        },
+        "lights": {
+          "enabled": true,
+          "gain": 0.8
+        }
+      },
+      "footprint": [
+        {
+          "x": -60,
+          "y": -16
+        },
+        {
+          "x": 60,
+          "y": -16
+        },
+        {
+          "x": 60,
+          "y": 16
+        },
+        {
+          "x": -60,
+          "y": 16
+        }
+      ]
+    },
+    {
+      "layer": "world",
+      "zBias": 0,
+      "flipX": false,
+      "visible": true,
+      "locked": false,
+      "id": "obj_lampa2",
+      "name": "Lampa 2",
+      "assetId": "asset_image_lampa_0a18d01d",
+      "x": 493.8,
+      "y": 511,
+      "scale": 0.057,
+      "integration": {
+        "contact": {
+          "enabled": true,
+          "opacity": 0.22,
+          "sigmaPx": 0.6,
+          "color": "#627196"
+        },
+        "ao": {
+          "enabled": true,
+          "opacity": 0.1,
+          "sigmaPx": 1.5,
+          "expandM": 0.07
+        },
+        "snowLip": {
+          "enabled": true,
+          "heightM": 0.035,
+          "coverage": 0.75
+        },
+        "grade": {
+          "enabled": false,
+          "saturation": 0.88,
+          "contrast": 0.95,
+          "exposureEV": 0,
+          "ambientMix": 0.08,
+          "ambient": "#9aa8d6",
+          "hazeBeta": 0.0015,
+          "hazeColor": "#BBC9E4"
+        },
+        "lights": {
+          "enabled": true,
+          "gain": 0.8
+        }
+      },
+      "footprint": [
+        {
+          "x": -60,
+          "y": -16
+        },
+        {
+          "x": 60,
+          "y": -16
+        },
+        {
+          "x": 60,
+          "y": 16
+        },
+        {
+          "x": -60,
+          "y": 16
+        }
+      ]
+    },
+    {
+      "layer": "world",
+      "zBias": 0,
+      "flipX": false,
+      "visible": true,
+      "locked": false,
+      "id": "obj_lampa3",
+      "name": "Lampa 3",
+      "assetId": "asset_image_lampa_0a18d01d",
+      "x": 542,
+      "y": 574.2,
+      "scale": 0.0712,
+      "integration": {
+        "contact": {
+          "enabled": true,
+          "opacity": 0.22,
+          "sigmaPx": 0.6,
+          "color": "#627196"
+        },
+        "ao": {
+          "enabled": true,
+          "opacity": 0.1,
+          "sigmaPx": 1.5,
+          "expandM": 0.07
+        },
+        "snowLip": {
+          "enabled": true,
+          "heightM": 0.035,
+          "coverage": 0.75
+        },
+        "grade": {
+          "enabled": false,
+          "saturation": 0.88,
+          "contrast": 0.95,
+          "exposureEV": 0,
+          "ambientMix": 0.08,
+          "ambient": "#9aa8d6",
+          "hazeBeta": 0.0015,
+          "hazeColor": "#BBC9E4"
+        },
+        "lights": {
+          "enabled": true,
+          "gain": 0.8
+        }
+      },
+      "footprint": [
+        {
+          "x": -60,
+          "y": -16
+        },
+        {
+          "x": 60,
+          "y": -16
+        },
+        {
+          "x": 60,
+          "y": 16
+        },
+        {
+          "x": -60,
+          "y": 16
+        }
+      ]
+    },
+    {
+      "layer": "world",
+      "zBias": 0,
+      "flipX": false,
+      "visible": true,
+      "locked": false,
+      "id": "obj_lampa4",
+      "name": "Lampa 4",
+      "assetId": "asset_image_lampa_0a18d01d",
+      "x": 601.7,
+      "y": 652.2,
+      "scale": 0.0888,
+      "integration": {
+        "contact": {
+          "enabled": true,
+          "opacity": 0.22,
+          "sigmaPx": 0.6,
+          "color": "#627196"
+        },
+        "ao": {
+          "enabled": true,
+          "opacity": 0.1,
+          "sigmaPx": 1.5,
+          "expandM": 0.07
+        },
+        "snowLip": {
+          "enabled": true,
+          "heightM": 0.035,
+          "coverage": 0.75
+        },
+        "grade": {
+          "enabled": false,
+          "saturation": 0.88,
+          "contrast": 0.95,
+          "exposureEV": 0,
+          "ambientMix": 0.08,
+          "ambient": "#9aa8d6",
+          "hazeBeta": 0.0015,
+          "hazeColor": "#BBC9E4"
+        },
+        "lights": {
+          "enabled": true,
+          "gain": 0.8
+        }
+      },
+      "footprint": [
+        {
+          "x": -60,
+          "y": -16
+        },
+        {
+          "x": 60,
+          "y": -16
+        },
+        {
+          "x": 60,
+          "y": 16
+        },
+        {
+          "x": -60,
+          "y": 16
+        }
+      ]
+    },
+    {
+      "layer": "world",
+      "zBias": 0,
+      "flipX": false,
+      "visible": true,
+      "locked": false,
+      "id": "obj_lampa5",
+      "name": "Lampa 5",
+      "assetId": "asset_image_lampa_0a18d01d",
+      "x": 675.2,
+      "y": 746.4,
+      "scale": 0.1101,
+      "integration": {
+        "contact": {
+          "enabled": true,
+          "opacity": 0.22,
+          "sigmaPx": 0.6,
+          "color": "#627196"
+        },
+        "ao": {
+          "enabled": true,
+          "opacity": 0.1,
+          "sigmaPx": 1.5,
+          "expandM": 0.07
+        },
+        "snowLip": {
+          "enabled": true,
+          "heightM": 0.035,
+          "coverage": 0.75
+        },
+        "grade": {
+          "enabled": false,
+          "saturation": 0.88,
+          "contrast": 0.95,
+          "exposureEV": 0,
+          "ambientMix": 0.08,
+          "ambient": "#9aa8d6",
+          "hazeBeta": 0.0015,
+          "hazeColor": "#BBC9E4"
+        },
+        "lights": {
+          "enabled": true,
+          "gain": 0.8
+        }
+      },
+      "footprint": [
+        {
+          "x": -60,
+          "y": -16
+        },
+        {
+          "x": 60,
+          "y": -16
+        },
+        {
+          "x": 60,
+          "y": 16
+        },
+        {
+          "x": -60,
+          "y": 16
+        }
+      ]
+    },
+    {
+      "layer": "world",
+      "zBias": 0,
+      "flipX": false,
+      "visible": true,
+      "locked": false,
+      "id": "obj_lampa6",
+      "name": "Lampa 6",
+      "assetId": "asset_image_lampa_0a18d01d",
+      "x": 767.1,
+      "y": 845.2,
+      "scale": 0.1323,
+      "integration": {
+        "contact": {
+          "enabled": true,
+          "opacity": 0.22,
+          "sigmaPx": 0.6,
+          "color": "#627196"
+        },
+        "ao": {
+          "enabled": true,
+          "opacity": 0.1,
+          "sigmaPx": 1.5,
+          "expandM": 0.07
+        },
+        "snowLip": {
+          "enabled": true,
+          "heightM": 0.035,
+          "coverage": 0.75
+        },
+        "grade": {
+          "enabled": false,
+          "saturation": 0.88,
+          "contrast": 0.95,
+          "exposureEV": 0,
+          "ambientMix": 0.08,
+          "ambient": "#9aa8d6",
+          "hazeBeta": 0.0015,
+          "hazeColor": "#BBC9E4"
+        },
+        "lights": {
+          "enabled": true,
+          "gain": 0.8
+        }
+      },
+      "footprint": [
+        {
+          "x": -60,
+          "y": -16
+        },
+        {
+          "x": 60,
+          "y": -16
+        },
+        {
+          "x": 60,
+          "y": 16
+        },
+        {
+          "x": -60,
+          "y": 16
+        }
+      ]
+    },
+    {
+      "layer": "world",
+      "zBias": 0,
+      "flipX": false,
+      "visible": true,
+      "locked": false,
+      "id": "obj_lampa7",
+      "name": "Lampa 7",
+      "assetId": "asset_image_lampa_0a18d01d",
+      "x": 989.9,
+      "y": 881.9,
+      "scale": 0.1406,
+      "integration": {
+        "contact": {
+          "enabled": true,
+          "opacity": 0.22,
+          "sigmaPx": 0.6,
+          "color": "#627196"
+        },
+        "ao": {
+          "enabled": true,
+          "opacity": 0.1,
+          "sigmaPx": 1.5,
+          "expandM": 0.07
+        },
+        "snowLip": {
+          "enabled": true,
+          "heightM": 0.035,
+          "coverage": 0.75
+        },
+        "grade": {
+          "enabled": false,
+          "saturation": 0.88,
+          "contrast": 0.95,
+          "exposureEV": 0,
+          "ambientMix": 0.08,
+          "ambient": "#9aa8d6",
+          "hazeBeta": 0.0015,
+          "hazeColor": "#BBC9E4"
+        },
+        "lights": {
+          "enabled": true,
+          "gain": 0.8
+        }
+      },
+      "footprint": [
+        {
+          "x": -60,
+          "y": -16
+        },
+        {
+          "x": 60,
+          "y": -16
+        },
+        {
+          "x": 60,
+          "y": 16
+        },
+        {
+          "x": -60,
+          "y": 16
+        }
+      ]
+    },
+    {
+      "layer": "foreground",
+      "zBias": 0,
+      "flipX": false,
+      "visible": true,
+      "locked": false,
+      "id": "obj_porost",
+      "name": "Pravý porost",
+      "assetId": "asset_image_porost_cdbd0d25",
+      "x": 0,
+      "y": 0,
+      "scale": 1
+    }
+  ],
+  "nav": {
+    "nodes": [
+      {
+        "id": "b0",
+        "x": 344.5,
+        "y": 443.3,
+        "name": "Vstup – chodník za stromy",
+        "portal": true
+      },
+      {
+        "id": "b1",
+        "x": 399.6,
+        "y": 446.7,
+        "name": "Chodník u stromu 1"
+      },
+      {
+        "id": "b2",
+        "x": 441,
+        "y": 460.5,
+        "name": "Chodník u stromu 2"
+      },
+      {
+        "id": "b3",
+        "x": 475.4,
+        "y": 491.5,
+        "name": "Chodník u stromu 3"
+      },
+      {
+        "id": "b4",
+        "x": 514.4,
+        "y": 535.1,
+        "name": "Chodník u stromu 4"
+      },
+      {
+        "id": "b5",
+        "x": 555.8,
+        "y": 590.2,
+        "name": "Chodník u stromu 5"
+      },
+      {
+        "id": "b6",
+        "x": 599.4,
+        "y": 650,
+        "name": "Chodník u stromu 6"
+      },
+      {
+        "id": "b7",
+        "x": 645.4,
+        "y": 707.4,
+        "name": "Chodník u stromu 7"
+      },
+      {
+        "id": "b8",
+        "x": 693.6,
+        "y": 760.2,
+        "name": "Zastávka"
+      },
+      {
+        "id": "b9",
+        "x": 741.8,
+        "y": 808.4,
+        "name": "Chodník u stromu 9"
+      },
+      {
+        "id": "b10",
+        "x": 776.3,
+        "y": 836,
+        "name": "Chodník u stromu 10"
+      },
+      {
+        "id": "c0",
+        "x": 872.7,
+        "y": 842.9,
+        "name": "Náměstí"
+      },
+      {
+        "id": "c1",
+        "x": 1010.5,
+        "y": 852.1,
+        "name": "Náměstí 2"
+      },
+      {
+        "id": "c2",
+        "x": 1136.8,
+        "y": 863.5,
+        "name": "U pekárny"
+      },
+      {
+        "id": "c3",
+        "x": 1239,
+        "y": 872.7,
+        "name": "Před pekárnou"
+      },
+      {
+        "id": "c4",
+        "x": 1332.1,
+        "y": 877.3,
+        "name": "Mezi obchody"
+      },
+      {
+        "id": "c5",
+        "x": 1410.1,
+        "y": 881.9,
+        "name": "Před kavárnou"
+      },
+      {
+        "id": "c6",
+        "x": 1527.3,
+        "y": 886.5,
+        "name": "Mezi obchody 2"
+      },
+      {
+        "id": "c7",
+        "x": 1647.8,
+        "y": 891.1,
+        "name": "Před knihkupectvím"
+      },
+      {
+        "id": "c8",
+        "x": 1768.4,
+        "y": 898,
+        "name": "Za stromem"
+      },
+      {
+        "id": "c9",
+        "x": 1975.1,
+        "y": 907.2,
+        "name": "Vstup vpravo (za stromem)",
+        "portal": true
+      },
+      {
+        "id": "pek_dvere",
+        "x": 1239,
+        "y": 852.1,
+        "name": "Dveře pekárny",
+        "portal": true,
+        "door": true
+      },
+      {
+        "id": "s0",
+        "x": 714.3,
+        "y": 918.7,
+        "name": "Chodník dolů"
+      },
+      {
+        "id": "s1",
+        "x": 746.4,
+        "y": 999,
+        "name": "Chodník dolů 2"
+      },
+      {
+        "id": "s2",
+        "x": 776.3,
+        "y": 1136.8,
+        "name": "Vstup dole",
+        "portal": true
+      },
+      {
+        "id": "f0",
+        "x": 746.4,
+        "y": 875,
+        "name": "Přechod – vpravo"
+      },
+      {
+        "id": "f1",
+        "x": 620.1,
+        "y": 875,
+        "name": "Přechod 1"
+      },
+      {
+        "id": "f2",
+        "x": 493.8,
+        "y": 875,
+        "name": "Přechod 2"
+      },
+      {
+        "id": "f3",
+        "x": 365.2,
+        "y": 877.3,
+        "name": "Přechod – vlevo"
+      },
+      {
+        "id": "l0",
+        "x": 339.9,
+        "y": 964.6,
+        "name": "Levý chodník"
+      },
+      {
+        "id": "l1",
+        "x": 330.7,
+        "y": 1136.8,
+        "name": "Vstup dole vlevo",
+        "portal": true
+      },
+      {
+        "id": "e0",
+        "x": 300.9,
+        "y": 817.6,
+        "name": "Park – cesta"
+      },
+      {
+        "id": "e1",
+        "x": 245.7,
+        "y": 822.2,
+        "name": "Park – u lavičky"
+      },
+      {
+        "id": "d0",
+        "x": 1067.9,
+        "y": 918.7,
+        "name": "Náměstí – volná plocha"
+      },
+      {
+        "id": "d1",
+        "x": 1217.2,
+        "y": 932.4,
+        "name": "Náměstí – u keřů"
+      },
+      {
+        "id": "d2",
+        "x": 1332.1,
+        "y": 927.8,
+        "name": "Náměstí – vpravo"
+      }
+    ],
+    "edges": [
+      {
+        "id": "e_b0_b1",
+        "a": "b0",
+        "b": "b1",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_b1_b2",
+        "a": "b1",
+        "b": "b2",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_b2_b3",
+        "a": "b2",
+        "b": "b3",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_b3_b4",
+        "a": "b3",
+        "b": "b4",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_b4_b5",
+        "a": "b4",
+        "b": "b5",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_b5_b6",
+        "a": "b5",
+        "b": "b6",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_b6_b7",
+        "a": "b6",
+        "b": "b7",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_b7_b8",
+        "a": "b7",
+        "b": "b8",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_b8_b9",
+        "a": "b8",
+        "b": "b9",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_b9_b10",
+        "a": "b9",
+        "b": "b10",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_b10_c0",
+        "a": "b10",
+        "b": "c0",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_c0_c1",
+        "a": "c0",
+        "b": "c1",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_c1_c2",
+        "a": "c1",
+        "b": "c2",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_c2_c3",
+        "a": "c2",
+        "b": "c3",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_c3_c4",
+        "a": "c3",
+        "b": "c4",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_c4_c5",
+        "a": "c4",
+        "b": "c5",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_c5_c6",
+        "a": "c5",
+        "b": "c6",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_c6_c7",
+        "a": "c6",
+        "b": "c7",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_c7_c8",
+        "a": "c7",
+        "b": "c8",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_c8_c9",
+        "a": "c8",
+        "b": "c9",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_c3_pek_dvere",
+        "a": "c3",
+        "b": "pek_dvere",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_b10_s0",
+        "a": "b10",
+        "b": "s0",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_c0_s0",
+        "a": "c0",
+        "b": "s0",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_s0_s1",
+        "a": "s0",
+        "b": "s1",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_s1_s2",
+        "a": "s1",
+        "b": "s2",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_b10_f0",
+        "a": "b10",
+        "b": "f0",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_s0_f0",
+        "a": "s0",
+        "b": "f0",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_f0_f1",
+        "a": "f0",
+        "b": "f1",
+        "oneWay": false,
+        "narrow": false,
+        "crossing": "F"
+      },
+      {
+        "id": "e_f1_f2",
+        "a": "f1",
+        "b": "f2",
+        "oneWay": false,
+        "narrow": false,
+        "crossing": "F"
+      },
+      {
+        "id": "e_f2_f3",
+        "a": "f2",
+        "b": "f3",
+        "oneWay": false,
+        "narrow": false,
+        "crossing": "F"
+      },
+      {
+        "id": "e_f3_l0",
+        "a": "f3",
+        "b": "l0",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_l0_l1",
+        "a": "l0",
+        "b": "l1",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_f3_e0",
+        "a": "f3",
+        "b": "e0",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_e0_e1",
+        "a": "e0",
+        "b": "e1",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_c1_d0",
+        "a": "c1",
+        "b": "d0",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_d0_d1",
+        "a": "d0",
+        "b": "d1",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_d1_d2",
+        "a": "d1",
+        "b": "d2",
+        "oneWay": false,
+        "narrow": false
+      },
+      {
+        "id": "e_d2_c5",
+        "a": "d2",
+        "b": "c5",
+        "oneWay": false,
+        "narrow": false
+      }
+    ]
+  },
+  "areas": [
+    {
+      "id": "area_snih",
+      "name": "Zasněžené chodníky a náměstí",
+      "kind": "snow",
+      "polygon": [
+        {
+          "x": 0,
+          "y": 430
+        },
+        {
+          "x": 1920,
+          "y": 430
+        },
+        {
+          "x": 1920,
+          "y": 1080
+        },
+        {
+          "x": 0,
+          "y": 1080
+        }
+      ]
+    }
+  ],
+  "zones": [
+    {
+      "id": "zone_strom",
+      "name": "Pohled na vánoční strom",
+      "activityType": "viewing",
+      "activityVersion": 1,
+      "enabled": true,
+      "bounds": [
+        {
+          "x": 643.1,
+          "y": 689
+        },
+        {
+          "x": 803.8,
+          "y": 689
+        },
+        {
+          "x": 803.8,
+          "y": 849.8
+        },
+        {
+          "x": 643.1,
+          "y": 849.8
+        }
+      ],
+      "objectRoles": {},
+      "params": {
+        "lookMin": 5,
+        "lookMax": 14
+      }
+    }
+  ],
+  "characters": [
+    {
+      "id": "ch_1",
+      "name": "Adéla",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "b0",
+      "baseScale": 1,
+      "walkSpeed": 69.6,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 972205412,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_coat_cg",
+          "hat": "hat_beanie_cg",
+          "scarf": "scarf_long_cg",
+          "trousers": "trousers_slim_cg",
+          "boots": "boots_hiking_cg",
+          "gloves": "gloves_cg",
+          "head": "head_12_cg"
+        },
+        "colors": {
+          "jacket": "kremova",
+          "hat": "hneda",
+          "scarf": "tmave-seda",
+          "gloves": "hneda",
+          "trousers": "hneda",
+          "boots": "tmave-seda"
+        },
+        "proportions": {
+          "height": 1.025,
+          "build": 0.964
+        },
+        "motion": {
+          "strideScale": 0.995,
+          "armSwing": 1.181,
+          "bob": 0.973,
+          "sway": 0.899,
+          "idleTempo": 1.083,
+          "lean": 0.31,
+          "speed": 1.105,
+          "phase": 0.774,
+          "armLag": 3.041,
+          "armLR": 0.852
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {}
+    },
+    {
+      "id": "ch_2",
+      "name": "Boris",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "c9",
+      "baseScale": 1,
+      "walkSpeed": 70.6,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 716456287,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_puffer_cg",
+          "hat": "hat_beanie_cg",
+          "scarf": "scarf_long_cg",
+          "trousers": "trousers_slim_cg",
+          "boots": "boots_hiking_cg",
+          "gloves": "gloves_puffer_cg",
+          "head": "head_05_cg"
+        },
+        "colors": {
+          "jacket": "petrolejova",
+          "hat": "tmave-seda",
+          "scarf": "okrova",
+          "gloves": "tmave-seda",
+          "trousers": "tmave-seda",
+          "boots": "hneda"
+        },
+        "proportions": {
+          "height": 1.042,
+          "build": 0.965
+        },
+        "motion": {
+          "strideScale": 0.937,
+          "armSwing": 0.691,
+          "bob": 1.026,
+          "sway": 1.051,
+          "idleTempo": 0.889,
+          "lean": 0.814,
+          "speed": 1.145,
+          "phase": 0.858,
+          "armLag": 1.855,
+          "armLR": 1.113
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {}
+    },
+    {
+      "id": "ch_3",
+      "name": "Cyril",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "s2",
+      "baseScale": 1,
+      "walkSpeed": 72.8,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 1069193909,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_puffer_cg",
+          "hat": "hat_rib_cg",
+          "scarf": "scarf_long_cg",
+          "trousers": "trousers_cg",
+          "boots": "boots_cg",
+          "gloves": "gloves_cg",
+          "head": "head_cg"
+        },
+        "colors": {
+          "jacket": "tmave-seda",
+          "hat": "petrolejova",
+          "scarf": "okrova",
+          "gloves": "okrova",
+          "trousers": "olivova",
+          "boots": "tmave-seda"
+        },
+        "proportions": {
+          "height": 1.042,
+          "build": 0.99
+        },
+        "motion": {
+          "strideScale": 1.009,
+          "armSwing": 0.959,
+          "bob": 1.033,
+          "sway": 1.011,
+          "idleTempo": 1.059,
+          "lean": 1.747,
+          "speed": 1.23,
+          "phase": 0.559,
+          "armLag": 3.794,
+          "armLR": 0.928
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {},
+      "pet": "dog",
+      "petBreed": "dog_collie"
+    },
+    {
+      "id": "ch_4",
+      "name": "Dagmar",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "l1",
+      "baseScale": 1,
+      "walkSpeed": 70.6,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 1147815200,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_puffer_cg",
+          "hat": "hat_rib_cg",
+          "scarf": "scarf_long_cg",
+          "trousers": "trousers_cg",
+          "boots": "boots_hiking_cg",
+          "gloves": "gloves_cg",
+          "head": "head_12_cg"
+        },
+        "colors": {
+          "jacket": "kremova",
+          "hat": "petrolejova",
+          "scarf": "hneda",
+          "gloves": "petrolejova",
+          "trousers": "hneda",
+          "boots": "tmave-seda"
+        },
+        "proportions": {
+          "height": 1.049,
+          "build": 1.033
+        },
+        "motion": {
+          "strideScale": 0.948,
+          "armSwing": 1.175,
+          "bob": 0.853,
+          "sway": 1.192,
+          "idleTempo": 1.105,
+          "lean": 1.962,
+          "speed": 1.143,
+          "phase": 0.873,
+          "armLag": 3.407,
+          "armLR": 0.869
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {}
+    },
+    {
+      "id": "ch_5",
+      "name": "Erik",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "b0",
+      "baseScale": 1,
+      "walkSpeed": 72.9,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 2058224984,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_coat_cg",
+          "hat": "hat_beanie_cg",
+          "scarf": "scarf_long_cg",
+          "trousers": "trousers_cg",
+          "boots": "boots_hiking_cg",
+          "gloves": "gloves_puffer_cg",
+          "head": "head_02_cg"
+        },
+        "colors": {
+          "jacket": "tmave-seda",
+          "hat": "hneda",
+          "scarf": "petrolejova",
+          "gloves": "petrolejova",
+          "trousers": "olivova",
+          "boots": "hneda"
+        },
+        "proportions": {
+          "height": 1.03,
+          "build": 0.974
+        },
+        "motion": {
+          "strideScale": 1.036,
+          "armSwing": 1.318,
+          "bob": 0.833,
+          "sway": 1.068,
+          "idleTempo": 0.944,
+          "lean": 1.966,
+          "speed": 1.232,
+          "phase": 0.096,
+          "armLag": 0.561,
+          "armLR": 0.948
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {}
+    },
+    {
+      "id": "ch_6",
+      "name": "Fanny",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "c9",
+      "baseScale": 1,
+      "walkSpeed": 63.9,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 201591363,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_puffer_cg",
+          "hat": "hat_rib_cg",
+          "scarf": "scarf_long_cg",
+          "trousers": "trousers_cg",
+          "boots": "boots_hiking_cg",
+          "gloves": "gloves_cg",
+          "head": "head_09_cg"
+        },
+        "colors": {
+          "jacket": "okrova",
+          "hat": "hneda",
+          "scarf": "kremova",
+          "gloves": "hneda",
+          "trousers": "tmave-seda",
+          "boots": "hneda"
+        },
+        "proportions": {
+          "height": 1.018,
+          "build": 0.973
+        },
+        "motion": {
+          "strideScale": 1.028,
+          "armSwing": 1.147,
+          "bob": 0.816,
+          "sway": 1.145,
+          "idleTempo": 0.918,
+          "lean": 2.966,
+          "speed": 0.886,
+          "phase": 0.059,
+          "armLag": 1.097,
+          "armLR": 1.068
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {}
+    },
+    {
+      "id": "ch_7",
+      "name": "Gerta",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "s2",
+      "baseScale": 1,
+      "walkSpeed": 64.4,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 1995350202,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_coat_cg",
+          "hat": "hat_rib_cg",
+          "scarf": "scarf_neckwarmer_cg",
+          "trousers": "trousers_cg",
+          "boots": "boots_cg",
+          "gloves": "gloves_puffer_cg",
+          "head": "head_04_cg"
+        },
+        "colors": {
+          "jacket": "petrolejova",
+          "hat": "olivova",
+          "scarf": "tmave-seda",
+          "gloves": "tmave-seda",
+          "trousers": "olivova",
+          "boots": "tmave-seda"
+        },
+        "proportions": {
+          "height": 0.998,
+          "build": 0.999
+        },
+        "motion": {
+          "strideScale": 1.053,
+          "armSwing": 0.925,
+          "bob": 0.861,
+          "sway": 0.8,
+          "idleTempo": 0.92,
+          "lean": 2.981,
+          "speed": 0.906,
+          "phase": 0.239,
+          "armLag": 2.538,
+          "armLR": 1.14
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {}
+    },
+    {
+      "id": "ch_8",
+      "name": "Hugo",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "l1",
+      "baseScale": 1,
+      "walkSpeed": 71.4,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 675600389,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_puffer_cg",
+          "hat": "hat_rib_cg",
+          "scarf": "scarf_long_cg",
+          "trousers": "trousers_cg",
+          "boots": "boots_cg",
+          "gloves": "gloves_puffer_cg",
+          "head": "head_03_cg"
+        },
+        "colors": {
+          "jacket": "hneda",
+          "hat": "okrova",
+          "scarf": "kremova",
+          "gloves": "okrova",
+          "trousers": "tmave-seda",
+          "boots": "hneda"
+        },
+        "proportions": {
+          "height": 0.998,
+          "build": 1.04
+        },
+        "motion": {
+          "strideScale": 1.047,
+          "armSwing": 1.3,
+          "bob": 0.878,
+          "sway": 1.156,
+          "idleTempo": 0.967,
+          "lean": 0.369,
+          "speed": 1.175,
+          "phase": 0.978,
+          "armLag": -1.868,
+          "armLR": 1.047
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {}
+    },
+    {
+      "id": "ch_9",
+      "name": "Ilona",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "c9",
+      "baseScale": 1,
+      "walkSpeed": 63.1,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 1049126363,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_puffer_cg",
+          "hat": "hat_beanie_cg",
+          "scarf": "scarf_neckwarmer_cg",
+          "trousers": "trousers_cg",
+          "boots": "boots_cg",
+          "gloves": "gloves_puffer_cg",
+          "head": "head_01_cg"
+        },
+        "colors": {
+          "jacket": "okrova",
+          "hat": "petrolejova",
+          "scarf": "tmave-seda",
+          "gloves": "tmave-seda",
+          "trousers": "tmave-seda",
+          "boots": "hneda"
+        },
+        "proportions": {
+          "height": 1.049,
+          "build": 0.956
+        },
+        "motion": {
+          "strideScale": 0.955,
+          "armSwing": 0.847,
+          "bob": 0.955,
+          "sway": 1.139,
+          "idleTempo": 0.92,
+          "lean": 2.86,
+          "speed": 0.854,
+          "phase": 0.318,
+          "armLag": 2.974,
+          "armLR": 0.99
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {},
+      "companionId": "ch_2",
+      "companionSide": 1
+    },
+    {
+      "id": "ch_10",
+      "name": "Jonáš",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "c9",
+      "baseScale": 1,
+      "walkSpeed": 73.2,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 1334753511,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_puffer_cg",
+          "hat": "hat_rib_cg",
+          "scarf": "scarf_neckwarmer_cg",
+          "trousers": "trousers_cg",
+          "boots": "boots_cg",
+          "gloves": "gloves_cg",
+          "head": "head_10_cg"
+        },
+        "colors": {
+          "jacket": "olivova",
+          "hat": "hneda",
+          "scarf": "okrova",
+          "gloves": "okrova",
+          "trousers": "tmave-seda",
+          "boots": "hneda"
+        },
+        "proportions": {
+          "height": 0.996,
+          "build": 0.999
+        },
+        "motion": {
+          "strideScale": 1.046,
+          "armSwing": 0.843,
+          "bob": 0.99,
+          "sway": 1.058,
+          "idleTempo": 1.084,
+          "lean": 1.886,
+          "speed": 1.245,
+          "phase": 0.901,
+          "armLag": 2.333,
+          "armLR": 0.882
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {}
+    },
+    {
+      "id": "ch_11",
+      "name": "Kamila",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "s2",
+      "baseScale": 1,
+      "walkSpeed": 63.3,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 214242368,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_coat_cg",
+          "hat": "hat_rib_cg",
+          "scarf": "scarf_neckwarmer_cg",
+          "trousers": "trousers_slim_cg",
+          "boots": "boots_cg",
+          "gloves": "gloves_cg",
+          "head": "head_03_cg"
+        },
+        "colors": {
+          "jacket": "okrova",
+          "hat": "vinova",
+          "scarf": "kremova",
+          "gloves": "kremova",
+          "trousers": "olivova",
+          "boots": "tmave-seda"
+        },
+        "proportions": {
+          "height": 0.954,
+          "build": 0.98
+        },
+        "motion": {
+          "strideScale": 0.998,
+          "armSwing": 0.701,
+          "bob": 0.935,
+          "sway": 1.235,
+          "idleTempo": 0.955,
+          "lean": 0.105,
+          "speed": 0.864,
+          "phase": 0.177,
+          "armLag": 0.791,
+          "armLR": 0.871
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {}
+    },
+    {
+      "id": "ch_12",
+      "name": "Lukáš",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "b0",
+      "baseScale": 1,
+      "walkSpeed": 72.4,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 2070927574,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_puffer_cg",
+          "hat": "hat_rib_cg",
+          "scarf": "scarf_neckwarmer_cg",
+          "trousers": "trousers_slim_cg",
+          "boots": "boots_cg",
+          "gloves": "gloves_cg",
+          "head": "head_08_cg"
+        },
+        "colors": {
+          "jacket": "kremova",
+          "hat": "tmave-seda",
+          "scarf": "okrova",
+          "gloves": "okrova",
+          "trousers": "olivova",
+          "boots": "hneda"
+        },
+        "proportions": {
+          "height": 1.048,
+          "build": 1.004
+        },
+        "motion": {
+          "strideScale": 0.948,
+          "armSwing": 0.921,
+          "bob": 1.022,
+          "sway": 1.158,
+          "idleTempo": 1.048,
+          "lean": 0.014,
+          "speed": 1.212,
+          "phase": 0.289,
+          "armLag": 1.668,
+          "armLR": 0.964
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {},
+      "companionId": "ch_5",
+      "companionSide": 1
+    },
+    {
+      "id": "ch_13",
+      "name": "Marie",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "b0",
+      "baseScale": 1,
+      "walkSpeed": 66.6,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 1701360748,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_puffer_cg",
+          "hat": "hat_rib_cg",
+          "scarf": "scarf_neckwarmer_cg",
+          "trousers": "trousers_slim_cg",
+          "boots": "boots_cg",
+          "gloves": "gloves_puffer_cg",
+          "head": "head_08_cg"
+        },
+        "colors": {
+          "jacket": "hneda",
+          "hat": "kremova",
+          "scarf": "tmave-seda",
+          "gloves": "tmave-seda",
+          "trousers": "olivova",
+          "boots": "hneda"
+        },
+        "proportions": {
+          "height": 1.017,
+          "build": 0.953
+        },
+        "motion": {
+          "strideScale": 0.902,
+          "armSwing": 1.028,
+          "bob": 0.84,
+          "sway": 0.88,
+          "idleTempo": 1.01,
+          "lean": 2.66,
+          "speed": 0.992,
+          "phase": 0.008,
+          "armLag": 3.342,
+          "armLR": 1.04
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {}
+    },
+    {
+      "id": "ch_14",
+      "name": "Norbert",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "c9",
+      "baseScale": 1,
+      "walkSpeed": 67.9,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 1102684851,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_coat_cg",
+          "hat": "hat_beanie_cg",
+          "scarf": "scarf_long_cg",
+          "trousers": "trousers_slim_cg",
+          "boots": "boots_hiking_cg",
+          "gloves": "gloves_puffer_cg",
+          "head": "head_09_cg"
+        },
+        "colors": {
+          "jacket": "petrolejova",
+          "hat": "okrova",
+          "scarf": "vinova",
+          "gloves": "vinova",
+          "trousers": "hneda",
+          "boots": "tmave-seda"
+        },
+        "proportions": {
+          "height": 1.022,
+          "build": 1.027
+        },
+        "motion": {
+          "strideScale": 0.932,
+          "armSwing": 0.974,
+          "bob": 0.89,
+          "sway": 1.166,
+          "idleTempo": 1.037,
+          "lean": 2.299,
+          "speed": 1.041,
+          "phase": 0.1,
+          "armLag": 2.17,
+          "armLR": 1.109
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {}
+    },
+    {
+      "id": "kid_1",
+      "name": "Toník",
+      "assetId": "builtin_postava_dite",
+      "startNodeId": "l1",
+      "baseScale": 1,
+      "walkSpeed": 70.6,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-dite-v1",
+        "seed": 1501726178,
+        "bodyTemplate": "child-cg",
+        "variants": {
+          "jacket": "jacket_coat_child",
+          "hat": "hat_beanie_child",
+          "scarf": "scarf_long_child",
+          "trousers": "trousers_child",
+          "boots": "boots_child",
+          "gloves": "gloves_child",
+          "head": "head_child"
+        },
+        "colors": {
+          "jacket": "okrova",
+          "hat": "tmave-seda",
+          "scarf": "petrolejova",
+          "gloves": "tmave-seda",
+          "trousers": "tmave-seda",
+          "boots": "hneda"
+        },
+        "proportions": {
+          "height": 1.049,
+          "build": 0.985
+        },
+        "motion": {
+          "strideScale": 0.955,
+          "armSwing": 0.944,
+          "bob": 0.888,
+          "sway": 1.08,
+          "idleTempo": 1.149,
+          "lean": 2.201,
+          "speed": 1.096,
+          "phase": 0.433,
+          "armLag": -0.256,
+          "armLR": 0.94
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {},
+      "companionId": "ch_4",
+      "companionSide": -1
+    },
+    {
+      "id": "kid_2",
+      "name": "Bára",
+      "assetId": "builtin_postava_dite",
+      "startNodeId": "s2",
+      "baseScale": 1,
+      "walkSpeed": 64.4,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-dite-v1",
+        "seed": 77777881,
+        "bodyTemplate": "child-cg",
+        "variants": {
+          "jacket": "jacket_coat_child",
+          "hat": "hat_beanie_child",
+          "scarf": "scarf_long_child",
+          "trousers": "trousers_child",
+          "boots": "boots_child",
+          "gloves": "gloves_child",
+          "head": "head_child"
+        },
+        "colors": {
+          "jacket": "kremova",
+          "hat": "okrova",
+          "scarf": "petrolejova",
+          "gloves": "petrolejova",
+          "trousers": "tmave-seda",
+          "boots": "hneda"
+        },
+        "proportions": {
+          "height": 1.029,
+          "build": 0.997
+        },
+        "motion": {
+          "strideScale": 1.01,
+          "armSwing": 1.076,
+          "bob": 1.03,
+          "sway": 0.862,
+          "idleTempo": 0.886,
+          "lean": 1.314,
+          "speed": 1.175,
+          "phase": 0.453,
+          "armLag": 3.587,
+          "armLR": 1.069
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {},
+      "companionId": "ch_7",
+      "companionSide": 1
+    },
+    {
+      "id": "ch_senior1",
+      "name": "Pan Bohumil",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "c9",
+      "baseScale": 0.97,
+      "walkSpeed": 40.9,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 1962216577,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_puffer_cg",
+          "hat": "hat_beanie_cg",
+          "scarf": "scarf_long_cg",
+          "trousers": "trousers_slim_cg",
+          "boots": "boots_cg",
+          "gloves": "gloves_cg",
+          "head": "head_11_cg"
+        },
+        "colors": {
+          "jacket": "hneda",
+          "hat": "olivova",
+          "scarf": "okrova",
+          "gloves": "olivova",
+          "trousers": "hneda",
+          "boots": "tmave-seda"
+        },
+        "proportions": {
+          "height": 1.011,
+          "build": 1.013
+        },
+        "motion": {
+          "strideScale": 1.094,
+          "armSwing": 0.694,
+          "bob": 0.958,
+          "sway": 1.121,
+          "idleTempo": 1.069,
+          "lean": 2.372,
+          "speed": 0.982,
+          "phase": 0.083,
+          "armLag": -0.672,
+          "armLR": 1.091
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {},
+      "gaitProfile": "elderB"
+    },
+    {
+      "id": "ch_senior2",
+      "name": "Paní Věra",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "s2",
+      "baseScale": 0.97,
+      "walkSpeed": 40.9,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": true,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 1871231368,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_puffer_cg",
+          "hat": "hat_rib_cg",
+          "scarf": "scarf_long_cg",
+          "trousers": "trousers_cg",
+          "boots": "boots_cg",
+          "gloves": "gloves_puffer_cg",
+          "head": "head_11_cg"
+        },
+        "colors": {
+          "jacket": "kremova",
+          "hat": "olivova",
+          "scarf": "hneda",
+          "gloves": "olivova",
+          "trousers": "hneda",
+          "boots": "tmave-seda"
+        },
+        "proportions": {
+          "height": 1.009,
+          "build": 1.021
+        },
+        "motion": {
+          "strideScale": 0.986,
+          "armSwing": 1.299,
+          "bob": 1.083,
+          "sway": 1.146,
+          "idleTempo": 0.932,
+          "lean": 2.983,
+          "speed": 0.855,
+          "phase": 0.761,
+          "armLag": 3.239,
+          "armLR": 1.081
+        },
+        "locks": []
+      },
+      "routine": "visitor",
+      "activities": {},
+      "gaitProfile": "elderA"
+    },
+    {
+      "id": "ch_pekar",
+      "name": "Pekař",
+      "assetId": "builtin_postava_cg",
+      "startNodeId": "c3",
+      "baseScale": 1,
+      "walkSpeed": 55,
+      "palette": {
+        "coat": "#c8553d",
+        "hat": "#f2c14e",
+        "scarf": "#f7f3e3",
+        "skin": "#f1c9a5",
+        "trousers": "#3b4a6b"
+      },
+      "wander": false,
+      "appearance": {
+        "generator": "parts",
+        "libraryId": "malovane-cg-v1",
+        "seed": 1952293681,
+        "bodyTemplate": "adult-cg",
+        "variants": {
+          "jacket": "jacket_coat_cg",
+          "hat": "hat_beanie_cg",
+          "scarf": "scarf_long_cg",
+          "trousers": "trousers_slim_cg",
+          "boots": "boots_cg",
+          "gloves": "gloves_puffer_cg",
+          "head": "head_08_cg"
+        },
+        "colors": {
+          "jacket": "tmave-seda",
+          "hat": "hneda",
+          "scarf": "olivova",
+          "gloves": "hneda",
+          "trousers": "tmave-seda",
+          "boots": "hneda"
+        },
+        "proportions": {
+          "height": 1.02,
+          "build": 0.967
+        },
+        "motion": {
+          "strideScale": 0.935,
+          "armSwing": 0.658,
+          "bob": 0.921,
+          "sway": 1.016,
+          "idleTempo": 1.09,
+          "lean": 1.367,
+          "speed": 1.081,
+          "phase": 0.65,
+          "armLag": 2.401,
+          "armLR": 1.09
+        },
+        "locks": []
+      },
+      "routine": "baker",
+      "activities": {}
+    }
+  ],
+  "schedule": [],
+  "export": {
+    "resolution": "1920x1080",
+    "fps": 30,
+    "durationMode": "manual",
+    "durationSec": 3600,
+    "audioAssetId": null,
+    "audioWhenShorter": "silence",
+    "crf": 20,
+    "preset": "medium",
+    "chunkSec": 30,
+    "outputPath": null,
+    "diagnosticPngSequence": false
+  },
+  "tram3d": {
+    "lines": [
+      {
+        "id": "linka3",
+        "name": "Linka 3 – do centra (zastavuje)",
+        "track": [
+          {
+            "X": -137.377,
+            "Z": 100.065
+          },
+          {
+            "X": -123.991,
+            "Z": 106.833
+          },
+          {
+            "X": -110.604,
+            "Z": 113.601
+          },
+          {
+            "X": -97.218,
+            "Z": 120.369
+          },
+          {
+            "X": -83.831,
+            "Z": 127.136
+          },
+          {
+            "X": -70.445,
+            "Z": 133.904
+          },
+          {
+            "X": -68.696,
+            "Z": 134.788
+          },
+          {
+            "X": -66.89,
+            "Z": 135.548
+          },
+          {
+            "X": -65.035,
+            "Z": 136.179
+          },
+          {
+            "X": -63.14,
+            "Z": 136.68
+          },
+          {
+            "X": -61.215,
+            "Z": 137.046
+          },
+          {
+            "X": -59.269,
+            "Z": 137.277
+          },
+          {
+            "X": -57.312,
+            "Z": 137.371
+          },
+          {
+            "X": -55.353,
+            "Z": 137.328
+          },
+          {
+            "X": -53.401,
+            "Z": 137.148
+          },
+          {
+            "X": -51.467,
+            "Z": 136.832
+          },
+          {
+            "X": -49.56,
+            "Z": 136.382
+          },
+          {
+            "X": -47.689,
+            "Z": 135.799
+          },
+          {
+            "X": -45.863,
+            "Z": 135.087
+          },
+          {
+            "X": -44.092,
+            "Z": 134.249
+          },
+          {
+            "X": -42.384,
+            "Z": 133.289
+          },
+          {
+            "X": -40.747,
+            "Z": 132.212
+          },
+          {
+            "X": -39.189,
+            "Z": 131.023
+          },
+          {
+            "X": -37.718,
+            "Z": 129.728
+          },
+          {
+            "X": -36.342,
+            "Z": 128.334
+          },
+          {
+            "X": -35.066,
+            "Z": 126.846
+          },
+          {
+            "X": -33.897,
+            "Z": 125.273
+          },
+          {
+            "X": -32.842,
+            "Z": 123.622
+          },
+          {
+            "X": -31.904,
+            "Z": 121.901
+          },
+          {
+            "X": -31.089,
+            "Z": 120.119
+          },
+          {
+            "X": -30.401,
+            "Z": 118.285
+          },
+          {
+            "X": -29.766,
+            "Z": 116.285
+          },
+          {
+            "X": -29.058,
+            "Z": 114.285
+          },
+          {
+            "X": -28.285,
+            "Z": 112.285
+          },
+          {
+            "X": -27.644,
+            "Z": 110.285
+          },
+          {
+            "X": -26.951,
+            "Z": 108.285
+          },
+          {
+            "X": -26.296,
+            "Z": 106.285
+          },
+          {
+            "X": -25.662,
+            "Z": 104.285
+          },
+          {
+            "X": -24.915,
+            "Z": 102.285
+          },
+          {
+            "X": -24.268,
+            "Z": 100.285
+          },
+          {
+            "X": -23.585,
+            "Z": 98.285
+          },
+          {
+            "X": -22.937,
+            "Z": 96.285
+          },
+          {
+            "X": -22.265,
+            "Z": 94.285
+          },
+          {
+            "X": -21.683,
+            "Z": 92.285
+          },
+          {
+            "X": -21.018,
+            "Z": 90.285
+          },
+          {
+            "X": -20.378,
+            "Z": 88.285
+          },
+          {
+            "X": -19.712,
+            "Z": 86.285
+          },
+          {
+            "X": -19.084,
+            "Z": 84.285
+          },
+          {
+            "X": -18.491,
+            "Z": 82.285
+          },
+          {
+            "X": -17.835,
+            "Z": 80.285
+          },
+          {
+            "X": -17.171,
+            "Z": 78.285
+          },
+          {
+            "X": -16.585,
+            "Z": 76.285
+          },
+          {
+            "X": -15.956,
+            "Z": 74.285
+          },
+          {
+            "X": -15.326,
+            "Z": 72.285
+          },
+          {
+            "X": -14.696,
+            "Z": 70.285
+          },
+          {
+            "X": -14.072,
+            "Z": 68.285
+          },
+          {
+            "X": -13.426,
+            "Z": 66.285
+          },
+          {
+            "X": -12.822,
+            "Z": 64.285
+          },
+          {
+            "X": -12.205,
+            "Z": 62.285
+          },
+          {
+            "X": -11.577,
+            "Z": 60.285
+          },
+          {
+            "X": -10.969,
+            "Z": 58.285
+          },
+          {
+            "X": -10.389,
+            "Z": 56.285
+          },
+          {
+            "X": -9.77,
+            "Z": 54.285
+          },
+          {
+            "X": -9.156,
+            "Z": 52.285
+          },
+          {
+            "X": -8.55,
+            "Z": 50.285
+          },
+          {
+            "X": -7.922,
+            "Z": 48.285
+          },
+          {
+            "X": -7.305,
+            "Z": 46.285
+          },
+          {
+            "X": -6.659,
+            "Z": 44.285
+          },
+          {
+            "X": -5.976,
+            "Z": 42.285
+          },
+          {
+            "X": -5.298,
+            "Z": 40.285
+          },
+          {
+            "X": -4.611,
+            "Z": 38.285
+          },
+          {
+            "X": -3.884,
+            "Z": 36.285
+          },
+          {
+            "X": -3.352,
+            "Z": 34.285
+          },
+          {
+            "X": -2.936,
+            "Z": 33
+          },
+          {
+            "X": -1.963,
+            "Z": 30
+          },
+          {
+            "X": -0.99,
+            "Z": 27
+          },
+          {
+            "X": -0.017,
+            "Z": 24
+          },
+          {
+            "X": 0.956,
+            "Z": 21
+          },
+          {
+            "X": 1.929,
+            "Z": 18
+          },
+          {
+            "X": 2.902,
+            "Z": 15
+          },
+          {
+            "X": 3.875,
+            "Z": 12
+          }
+        ],
+        "stopS": 193.22,
+        "doorSide": "left",
+        "interval": [
+          180,
+          300
+        ],
+        "firstAt": 75,
+        "dwell": [
+          15,
+          25
+        ],
+        "cruise": [
+          3.2,
+          4.4
+        ],
+        "alight": [
+          1,
+          3
+        ],
+        "board": [
+          0,
+          3
+        ],
+        "crossings": [
+          {
+            "id": "F",
+            "s0": 199.81040102818002,
+            "s1": 202.65291373372662
+          }
+        ]
+      },
+      {
+        "id": "linka3z",
+        "name": "Linka 3 – opačný směr (průjezd)",
+        "track": [
+          {
+            "X": 1.842,
+            "Z": 12
+          },
+          {
+            "X": 0.838,
+            "Z": 15
+          },
+          {
+            "X": -0.166,
+            "Z": 18
+          },
+          {
+            "X": -1.17,
+            "Z": 21
+          },
+          {
+            "X": -2.174,
+            "Z": 24
+          },
+          {
+            "X": -3.178,
+            "Z": 27
+          },
+          {
+            "X": -4.182,
+            "Z": 30
+          },
+          {
+            "X": -5.186,
+            "Z": 33
+          },
+          {
+            "X": -5.616,
+            "Z": 34.285
+          },
+          {
+            "X": -6.156,
+            "Z": 36.285
+          },
+          {
+            "X": -6.898,
+            "Z": 38.285
+          },
+          {
+            "X": -7.624,
+            "Z": 40.285
+          },
+          {
+            "X": -8.36,
+            "Z": 42.285
+          },
+          {
+            "X": -9.105,
+            "Z": 44.285
+          },
+          {
+            "X": -9.816,
+            "Z": 46.285
+          },
+          {
+            "X": -10.503,
+            "Z": 48.285
+          },
+          {
+            "X": -11.178,
+            "Z": 50.285
+          },
+          {
+            "X": -11.819,
+            "Z": 52.285
+          },
+          {
+            "X": -12.459,
+            "Z": 54.285
+          },
+          {
+            "X": -13.094,
+            "Z": 56.285
+          },
+          {
+            "X": -13.685,
+            "Z": 58.285
+          },
+          {
+            "X": -14.292,
+            "Z": 60.285
+          },
+          {
+            "X": -14.915,
+            "Z": 62.285
+          },
+          {
+            "X": -15.529,
+            "Z": 64.285
+          },
+          {
+            "X": -16.128,
+            "Z": 66.285
+          },
+          {
+            "X": -16.768,
+            "Z": 68.285
+          },
+          {
+            "X": -17.377,
+            "Z": 70.285
+          },
+          {
+            "X": -17.987,
+            "Z": 72.285
+          },
+          {
+            "X": -18.601,
+            "Z": 74.285
+          },
+          {
+            "X": -19.215,
+            "Z": 76.285
+          },
+          {
+            "X": -19.788,
+            "Z": 78.285
+          },
+          {
+            "X": -20.427,
+            "Z": 80.285
+          },
+          {
+            "X": -21.061,
+            "Z": 82.285
+          },
+          {
+            "X": -21.646,
+            "Z": 84.285
+          },
+          {
+            "X": -22.256,
+            "Z": 86.285
+          },
+          {
+            "X": -22.9,
+            "Z": 88.285
+          },
+          {
+            "X": -23.527,
+            "Z": 90.285
+          },
+          {
+            "X": -24.195,
+            "Z": 92.285
+          },
+          {
+            "X": -24.777,
+            "Z": 94.285
+          },
+          {
+            "X": -25.44,
+            "Z": 96.285
+          },
+          {
+            "X": -26.065,
+            "Z": 98.285
+          },
+          {
+            "X": -26.725,
+            "Z": 100.285
+          },
+          {
+            "X": -27.346,
+            "Z": 102.285
+          },
+          {
+            "X": -28.072,
+            "Z": 104.285
+          },
+          {
+            "X": -28.684,
+            "Z": 106.285
+          },
+          {
+            "X": -29.314,
+            "Z": 108.285
+          },
+          {
+            "X": -29.961,
+            "Z": 110.285
+          },
+          {
+            "X": -30.551,
+            "Z": 112.285
+          },
+          {
+            "X": -31.293,
+            "Z": 114.285
+          },
+          {
+            "X": -31.964,
+            "Z": 116.285
+          },
+          {
+            "X": -32.548,
+            "Z": 118.285
+          },
+          {
+            "X": -33.2,
+            "Z": 120.133
+          },
+          {
+            "X": -33.98,
+            "Z": 121.93
+          },
+          {
+            "X": -34.883,
+            "Z": 123.669
+          },
+          {
+            "X": -35.906,
+            "Z": 125.341
+          },
+          {
+            "X": -37.044,
+            "Z": 126.936
+          },
+          {
+            "X": -38.29,
+            "Z": 128.449
+          },
+          {
+            "X": -39.639,
+            "Z": 129.87
+          },
+          {
+            "X": -41.084,
+            "Z": 131.194
+          },
+          {
+            "X": -42.618,
+            "Z": 132.413
+          },
+          {
+            "X": -44.233,
+            "Z": 133.522
+          },
+          {
+            "X": -45.922,
+            "Z": 134.516
+          },
+          {
+            "X": -47.677,
+            "Z": 135.388
+          },
+          {
+            "X": -49.488,
+            "Z": 136.136
+          },
+          {
+            "X": -51.347,
+            "Z": 136.756
+          },
+          {
+            "X": -53.245,
+            "Z": 137.244
+          },
+          {
+            "X": -55.173,
+            "Z": 137.597
+          },
+          {
+            "X": -57.12,
+            "Z": 137.816
+          },
+          {
+            "X": -59.078,
+            "Z": 137.897
+          },
+          {
+            "X": -61.037,
+            "Z": 137.842
+          },
+          {
+            "X": -62.987,
+            "Z": 137.649
+          },
+          {
+            "X": -64.919,
+            "Z": 137.321
+          },
+          {
+            "X": -66.823,
+            "Z": 136.858
+          },
+          {
+            "X": -68.69,
+            "Z": 136.263
+          },
+          {
+            "X": -70.511,
+            "Z": 135.539
+          },
+          {
+            "X": -72.277,
+            "Z": 134.69
+          },
+          {
+            "X": -85.794,
+            "Z": 128.187
+          },
+          {
+            "X": -99.311,
+            "Z": 121.684
+          },
+          {
+            "X": -112.828,
+            "Z": 115.181
+          },
+          {
+            "X": -126.345,
+            "Z": 108.678
+          },
+          {
+            "X": -139.863,
+            "Z": 102.175
+          }
+        ],
+        "interval": [
+          240,
+          420
+        ],
+        "firstAt": 320,
+        "cruise": [
+          3,
+          4.2
+        ],
+        "crossings": [
+          {
+            "id": "F",
+            "s0": 33.15333645491532,
+            "s1": 36.02402107135359
+          }
+        ]
+      }
+    ],
+    "maxActive": 2,
+    "wireH": 5.2,
+    "poles": [
+      {
+        "X": -1.76,
+        "Z": 15
+      },
+      {
+        "X": -10.22,
+        "Z": 40.28
+      },
+      {
+        "X": -18.73,
+        "Z": 66.28
+      },
+      {
+        "X": -26.8,
+        "Z": 92.28
+      },
+      {
+        "X": -35.15,
+        "Z": 118.28
+      }
+    ],
+    "waitSpots": [
+      {
+        "x": 721.1,
+        "y": 767.1
+      },
+      {
+        "x": 746.4,
+        "y": 792.3
+      },
+      {
+        "x": 695.9,
+        "y": 741.8
+      },
+      {
+        "x": 774,
+        "y": 813
+      }
+    ],
+    "occluders": [
+      {
+        "poly": [
+          {
+            "x": -45.9,
+            "y": -45.9
+          },
+          {
+            "x": 380.1,
+            "y": -45.9
+          },
+          {
+            "x": 380.1,
+            "y": 434.1
+          },
+          {
+            "x": 375.5,
+            "y": 457
+          },
+          {
+            "x": 370.9,
+            "y": 482.3
+          },
+          {
+            "x": 377.8,
+            "y": 512.2
+          },
+          {
+            "x": 385.8,
+            "y": 542
+          },
+          {
+            "x": -45.9,
+            "y": 542
+          }
+        ],
+        "zMin": 112
+      }
+    ]
+  },
+  "bakery": {
+    "bakerId": "ch_pekar",
+    "door": {
+      "x0": 1205.7,
+      "y0": 762.5,
+      "x1": 1272.3,
+      "y1": 842.9,
+      "hinge": "left"
+    },
+    "inside": {
+      "x": 1239,
+      "y": 839.4
+    },
+    "outside": {
+      "x": 1239,
+      "y": 865.8
+    },
+    "sweep": [
+      {
+        "x": 1159.8,
+        "y": 868.1
+      },
+      {
+        "x": 1320.6,
+        "y": 872.7
+      }
+    ],
+    "interval": [
+      480,
+      900
+    ],
+    "firstAt": 660,
+    "sign": true,
+    "tasks": {
+      "sweep": 0.7,
+      "salt": 0.3,
+      "crate": 0
+    }
+  },
+  "crowd": {
+    "walkers": 1,
+    "walkersN": 15,
+    "dogs": 1
+  },
+  "director": {
+    "gap": [
+      240,
+      480
+    ],
+    "maxSessions": 1
+  }
+}

@@ -34,6 +34,7 @@ import { stepCoopSnowman, startCoopSnowman } from '../activities/coopSnowman';
 import { startSnowAngel, stepSnowAngel, abortSnowAngel, angelZoneFree, ANGEL_LIFE } from '../activities/snowAngel';
 const TRAM_OUT_DY = 60;
 import { tramGeo, stepTram, newTramState, tramMatrix, doorQuad, applyM, tramVisible, type TramGeo } from './tram';
+import { stepTram3d, newTram3dState, carPose, tram3dActive, TRAM3D_DEF, TRAM3D_LABEL, lineGeo, type Tram3dCar } from './tram3d';
 import { stepBakery, newBakeryState, bakeryStartNow, TASK_LABEL, type BakeryHost, type BakeryTask } from './bakery';
 import { createSkater, stepSkater, stepRinkEvents, separate, addTrails, skatePose, SKATE_PROFILES, TRAIL_LIFE, FALL_TOTAL, type IceGeo, type RinkState, type RinkCtx , forceRinkEvent, makeIceGeo, RINK_FALL_T0, rinkFallLen, LIFE_LABEL, insideW, clampToIce, type TrickKind } from './rink';
 import { stepFalls, startFall, newFallsState, DEFAULT_FALLS, type FallHost, type FallsState } from './falls';
@@ -567,6 +568,7 @@ export class Simulation {
     }
     if (this.project.horseSleigh) this.stepHorse(t);
     if (this.project.tram) this.stepTramAll(t);
+    if (this.project.tram3d) this.stepTram3dAll(t);
     if (this.project.bakery) this.stepBakeryAll(t);
     if (this.project.pram) this.stepPramAll();
     if (this.project.episodes?.length) this.stepEpisodes();
@@ -644,9 +646,93 @@ export class Simulation {
       if (t - a.tram.since > 300) { if (a.tram.spot !== undefined) this.res.release(`tram:spot:${a.tram.spot}`, a.id); a.tram = null; a.look = null; this.leaveScene(a, t); }
     }
   }
+  // ---------------------------------------------------------------- 3D tramvaje (Vánoční město)
+  /** dveře vozu na straně chodníku: otvor (obraz), podlaha, schůdek, země před dveřmi; klíč řazení */
+  tram3dDoor(car: Tram3dCar): { quad: Vec2[]; floor: Vec2; step: Vec2; ground: Vec2; out: Vec2; gy: number } | null {
+    const c = this.project.tram3d, l = c?.lines.find((x) => x.id === car.line); if (!c || !l) return null;
+    const P = carPose(l, car.s), cs = Math.cos(P.hd), sn = Math.sin(P.hd), sd = (l.doorSide ?? 'left') === 'left' ? 1 : -1, cam = this.cam(), hw = 1.125;
+    const W = (x: number, z: number) => ({ X: P.X + x * cs - z * sn, Z: P.Z + x * sn + z * cs });
+    const S = (x: number, z: number, H: number) => toScreen(cam, W(x, z), H);
+    const quad = [S(2.97, sd * hw, 0.4), S(3.73, sd * hw, 0.4), S(3.73, sd * hw, 2.22), S(2.97, sd * hw, 2.22)];
+    return { quad, floor: S(3.35, sd * (hw - 0.4), 0.82), step: S(3.35, sd * (hw + 0.1), 0.44), ground: S(3.35, sd * (hw + 0.7), 0), out: S(2.6, sd * (hw + 2.0), 0), gy: S(3.35, sd * hw, 0).y + 0.5 };
+  }
+  /** Ladění: tramvaj linky přijede hned. */
+  tram3dNow(lineId?: string): { ok: boolean; msg: string } {
+    const c = this.project.tram3d, st = this.state.tram3d; if (!c || !st) return { ok: false, msg: 'Scéna nemá 3D tramvaj.' };
+    const l = c.lines.find((x) => x.id === lineId) ?? c.lines[0]; st.next[l.id] = this.time(); return { ok: true, msg: `${l.name}: vypravena.` };
+  }
+  /** Přechod je volný pro chodce: žádný vůz ho nedrží ani se neblíží tak, že by nestihl zastavit. */
+  crossingOpen(id: string): boolean {
+    const c = this.project.tram3d, st = this.state.tram3d; if (!c || !st) return true;
+    for (const car of tram3dActive(st)) {
+      if (car.holds.includes(id)) return false;
+      const l = c.lines.find((x) => x.id === car.line), x = l?.crossings?.find((q) => q.id === id); if (!l || !x) continue;
+      const front = car.s + TRAM3D_DEF.length / 2, d = x.s0 - front;
+      if (car.s - TRAM3D_DEF.length / 2 > x.s1) continue;
+      if (d < -0.1) return false; // vůz stojí / jede přes přechod
+      if (car.v > 0.2 && d < (car.v * car.v) / (2 * (c.decel ?? TRAM3D_DEF.decel)) + 12) return false;
+    }
+    return true;
+  }
+  /** Je na přechodu (nebo do něj vstupuje) chodec? */
+  crossingBusy(id: string): boolean {
+    return this.state.agents.some((a) => !a.hidden && !!a.route?.heldEdges.some((e) => this.graph.edges.get(e)?.crossing === id));
+  }
+  private stepTram3dAll(t: number) {
+    const c = this.project.tram3d!;
+    const st = (this.state.tram3d ??= newTram3dState(c, seedRng(this.project.seed, 'tram3d'), t));
+    const ag = this.state.agents, h = this.sessionHost();
+    const inRole = (r: string, car: Tram3dCar) => ag.filter((a) => a.tram?.role === r && a.tram.car === car.id && !a.hidden);
+    const waiting = ag.filter((a) => a.tram?.role === 'wait' && !a.hidden && !a.route);
+    for (const car of tram3dActive(st)) {
+      const line = c.lines.find((l) => l.id === car.line); if (!line || line.stopS === undefined) continue;
+      const door = (car.phase === 'alighting' || car.phase === 'boarding' || car.phase === 'doors_closing' || car.phase === 'doors_opening') ? this.tram3dDoor(car) : null;
+      // výstup: po jednom, ve dveřích nikdo; postava je zpočátku ořezaná otvorem dveří (podlaha → schůdek → země)
+      if (car.phase === 'alighting' && door && car.alighted < car.nAlight && !inRole('alight', car).some((a) => a.clip) && !inRole('board', car).length) {
+        const cand = ag.filter((a) => a.hidden && a.visit?.mode === 'offstage' && !this.chars.get(a.id)?.companionId && !ag.some((x) => x.follow?.leaderId === a.id) && this.chars.get(a.id)?.routine === 'visitor' && !this.chars.get(a.id)?.pet && this.crowdAllows(a, 'walkers'));
+        const a = cand.length ? cand[Math.floor(rand(st.rng) * cand.length)] : null;
+        if (a) {
+          a.hidden = false; a.pos = { ...door.floor }; a.visPrev = undefined; a.off = { x: 0, y: 0 }; a.look = null; a.route = null;
+          a.anim.walkBlend = 0; a.anim.settle = null; a.anim.anchors = undefined; a.anim.anchorsXY = undefined;
+          a.clip = door.quad; a.tram = { role: 'alight', since: t, car: car.id, gy: door.gy }; a.visit = { mode: 'choose', until: 1e12, since: t };
+          h.walkPath(a, [door.step, door.ground, door.out], 'výstup z tramvaje'); a.speedFactor = 0.7; car.alighted++;
+          this.log('info', `${a.name} vystupuje z tramvaje.`, a.id);
+        } else car.alighted = car.nAlight;
+      }
+      for (const a of inRole('alight', car)) {
+        if (a.clip && door && a.pos.y >= door.ground.y - 1) { a.clip = null; if (a.tram) a.tram.gy = undefined; }
+        if (!a.route) { a.clip = null; a.tram = null; if (a.visit) { a.visit.until = t + 0.2; a.visit.leaveNext = rand(st.rng) < 0.5; } }
+      }
+      // nástup: čekající po jednom, až všichni vystoupí; zem → schůdek → plošina → zmizí v interiéru
+      const myWait = waiting;
+      if (car.phase === 'boarding' && door && car.boarded < car.nBoard && !inRole('alight', car).length && !inRole('board', car).length && myWait.length) {
+        const a = myWait.sort((p, q) => p.tram!.since - q.tram!.since)[0];
+        if (a.tram!.spot !== undefined) this.res.release(`tram:spot:${a.tram!.spot}`, a.id);
+        a.tram = { role: 'board', step: 0, since: t, car: car.id }; h.walkPath(a, [door.out, door.ground], 'nástup do tramvaje'); a.speedFactor = 0.85; car.boarded++;
+      }
+      for (const a of inRole('board', car)) {
+        if (a.route || !door) continue;
+        if (a.tram!.step === 0) { a.tram!.step = 1; a.clip = door.quad; a.tram!.gy = door.gy; h.walkPath(a, [door.step, door.floor], 'nástup do tramvaje'); a.speedFactor = 0.5; }
+        else { a.clip = null; a.tram = null; this.goOffstage(a, t); this.log('info', `${a.name} nastoupil(a) do tramvaje.`, a.id); }
+      }
+    }
+    stepTram3d(c, st, t, SIM_DT, {
+      alightDone: (car) => car.alighted >= car.nAlight && !inRole('alight', car).some((a) => a.clip),
+      boardDone: (car) => (car.boarded >= car.nBoard || !waiting.length) && !inRole('board', car).length,
+      doorClear: (car) => !inRole('alight', car).some((a) => a.clip) && !inRole('board', car).length,
+      crossingBusy: (id) => this.crossingBusy(id),
+    });
+    // čekající se dívají proti příjezdu; po 5 min to vzdají
+    const stopped = tram3dActive(st).some((k) => k.phase !== 'approach' && k.phase !== 'cruise' && k.line === c.lines[0].id && k.phase !== 'depart');
+    for (const a of ag) if (a.tram?.role === 'wait' && !a.route && !a.hidden) {
+      a.look = { angle: -2.2 }; a.status = stopped ? 'Na zastávce' : 'Čeká na tramvaj';
+      if (t - a.tram.since > 300) { if (a.tram.spot !== undefined) this.res.release(`tram:spot:${a.tram.spot}`, a.id); a.tram = null; a.look = null; this.leaveScene(a, t); }
+    }
+    void TRAM3D_LABEL; void lineGeo;
+  }
   /** návštěvník zamíří na zastávku (volné čekací místo) */
   private goToTram(a: AgentState, t: number): boolean {
-    const c = this.project.tram; if (!c) return false;
+    const c = this.project.tram ?? this.project.tram3d; if (!c) return false;
     const i = c.waitSpots.findIndex((_, k) => this.res.isFree(`tram:spot:${k}`));
     if (i < 0 || !this.res.tryReserve(`tram:spot:${i}`, a.id)) return false;
     const p = c.waitSpots[i];
@@ -2007,8 +2093,15 @@ export class Simulation {
     // úzké průchody: rezervace před vstupem
     let effEnd = wps.length - 1;
     for (let k = r.idx - 1; k < wps.length - 1; k++) {
-      const e = wps[k + 1].edgeId;
-      if (!e || !this.graph.edges.get(e)?.narrow || r.heldEdges.includes(e)) continue;
+      const e = wps[k + 1].edgeId, ed = e ? this.graph.edges.get(e) : undefined;
+      if (e && ed?.crossing && !r.heldEdges.includes(e)) {
+        // přechod přes koleje: vstoupit jen, když se neblíží tramvaj; pak drží celý přechod až na druhou stranu
+        const kk = Math.max(k, r.idx - 1), dToK = k < r.idx ? 0 : remaining(r.idx, k);
+        if (dToK > (sp * sp) / (2 * 1.4) + 0.8) break;
+        if (this.crossingOpen(ed.crossing)) { for (let q = k + 1; q < wps.length && wps[q].edgeId && this.graph.edges.get(wps[q].edgeId!)?.crossing; q++) if (!r.heldEdges.includes(wps[q].edgeId!)) r.heldEdges.push(wps[q].edgeId!); continue; }
+        effEnd = kk; a.status = 'Čeká u přechodu'; break;
+      }
+      if (!e || !ed?.narrow || r.heldEdges.includes(e)) continue;
       const kk = Math.max(k, r.idx - 1);
       const dToK = k < r.idx ? 0 : remaining(r.idx, k);
       if (dToK <= (sp * sp) / (2 * 1.4) + 0.6 && this.res.tryReserve(edgeKey(e), a.id)) { r.heldEdges.push(e); continue; }
@@ -2347,7 +2440,7 @@ export class Simulation {
         if (t < v.until) { a.status = 'Stojí'; return; }
         if (v.leaveNext) { v.leaveNext = false; this.leaveScene(a, t); return; }
         // zastávka tramvaje: část návštěvníků (bez dětí a psa) jde čekat na tramvaj
-        if (this.project.tram && !this.chars.get(a.id)?.pet && !this.state.agents.some((x) => x.follow?.leaderId === a.id) && !this.isChild(a) && rand(a.rng) < 0.3 && this.goToTram(a, t)) return;
+        if ((this.project.tram || this.project.tram3d) && !this.chars.get(a.id)?.pet && !this.state.agents.some((x) => x.follow?.leaderId === a.id) && !this.isChild(a) && rand(a.rng) < 0.3 && this.goToTram(a, t)) return;
         const r = rand(a.rng);
         const zone = this.coffeeZone(a, c);
         // rodina s dítětem: občas si jdou na dětský sníh postavit sněhuláka nebo se koulovat

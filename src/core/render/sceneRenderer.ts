@@ -36,6 +36,7 @@ import { drawRoadSnow } from './roadSnowRender';
 import { carScale } from '../sim/street';
 import { tractorPose, towHook, towPath, towAt } from '../sim/towEvent';
 import { tramGeo, tramMatrix, trackYAt, doorQuad, tramVisible, type TramGeo } from '../sim/tram';
+import { tram3dItems, tram3dWireItems } from './tram3dRender';
 import { BAKERY_REFILL, GRIT_LIFE } from '../sim/bakery';
 import { drawSnowSurface, snowItems } from './snowRender';
 import type { SimState } from '../sim/types';
@@ -1050,11 +1051,17 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
     const tr = project.tram && sim.state.tram && tramVisible(sim.state.tram) ? project.tram : null, trG = tr ? tramGeoOf(project) : null, K_TRAM = 600;
     const keyOf = (a: AgentState) => {
       if (!trG) return a.pos.y;
-      if (a.clip && a.tram) return K_TRAM + 0.5; // ve dveřích: hned po voze (ořez rámem)
+      if (a.clip && a.tram) return a.tram.gy ?? K_TRAM + 0.5; // ve dveřích: hned po voze (ořez rámem)
       const ty = trackYAt(trG, a.pos.x); if (ty === null) return a.pos.y;
       return a.pos.y < ty ? a.pos.y - 5000 : Math.max(a.pos.y, K_TRAM + 1);
     };
-    for (const a of sim.state.agents) if (!a.hidden && !a.vehicle && a.boarding == null) items.push({ key: keyOf(a), tie: 10000 + sim.state.agents.indexOf(a), draw: () => drawAgent(ctx, project, sim, a, 1, images) });
+    // kulisa Vánočního města (stromy nad hřbetem ulice): vzdálené postavy za ní zmizí
+    const occ = project.tram3d?.occluders, camO = occ ? cameraFor(sc) : null;
+    const drawA = (a: AgentState) => {
+      if (occ && camO) { const Z = toWorld(camO, a.pos).Z, polys = occ.filter((o) => Z > o.zMin).map((o) => o.poly); if (polys.length) { const prev = a.clipOut; a.clipOut = [...(prev ?? []), ...polys]; try { drawAgent(ctx, project, sim, a, 1, images); } finally { a.clipOut = prev; } return; } }
+      drawAgent(ctx, project, sim, a, 1, images);
+    };
+    for (const a of sim.state.agents) if (!a.hidden && !a.vehicle && a.boarding == null) items.push({ key: a.clip && a.tram?.gy !== undefined ? a.tram.gy : keyOf(a), tie: 10000 + sim.state.agents.indexOf(a), draw: () => drawA(a) });
     // ptáci (birds.ts): podle hloubky země pod nimi; rorýsi na obloze; krmítka po vrstvách (zadní, pták, přední)
     if (project.birds && project.birds.enabled !== false && sim.state.birds) {
       const camB = cameraFor(project.scene), bst = sim.state.birds, tB = sim.time(), winter = (project.birds.month ?? 12) <= 2 || (project.birds.month ?? 12) === 12;
@@ -1330,6 +1337,11 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
     sessionBalls(sim.state).forEach((b, i) => { const g = toScreen(cam, { X: b.X, Z: b.Z }); items.push({ key: g.y, tie: 15100 + i, draw: () => drawSnowBall(ctx, cam, b.X, b.Z, b.H, b.r, b.rot, 7 + i, true) }); });
   }
   if (project.cozy?.air?.fog) items.push(...fogItems(ctx, project, opts.time, lightPoints(project, worldObjs, assets, opts.time))); // prostorová mlha mezi objekty a postavami
+  if (project.tram3d) {
+    const camT = cameraFor(sc);
+    items.push(...tram3dWireItems(ctx, project, camT));
+    if (sim) { const keys = items.map((i) => i.key); items.push(...tram3dItems(ctx, project, sim, camT, keys)); }
+  }
   items.sort((a, b) => a.key - b.key || a.tie - b.tie);
   const nAg = sim?.state.agents.length ?? 0;
   for (const it of items) { pmark(ctx, it.cat ?? itemCat(it.tie, nAg)); it.draw(); }

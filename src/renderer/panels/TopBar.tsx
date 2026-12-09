@@ -11,12 +11,12 @@ async function guardDirty(): Promise<boolean> {
 }
 
 /** Ukázková scéna podle názvu projektu (galerie aktivit ví, že ji nemusí znovu načítat). */
-export function sceneKeyOf(name: string): string | null { const n = name.toLowerCase(); return n.includes('liberec') ? 'liberec' : n.includes('tramvaj') ? 'tram' : n.includes('horsk') ? 'hory' : n.includes('zasněžená ulice') || n.includes('zasnezena') ? 'ulice' : n.includes('kluzi') ? (/3\b/.test(n) ? 'pastel3' : /2\b/.test(n) ? 'pastel2' : 'pastel') : null; }
+export function sceneKeyOf(name: string): string | null { const n = name.toLowerCase(); return n.includes('liberec') ? 'liberec' : n.includes('vánoční město') ? 'mesto' : n.includes('tramvaj') ? 'tram' : n.includes('horsk') ? 'hory' : n.includes('zasněžená ulice') || n.includes('zasnezena') ? 'ulice' : n.includes('kluzi') ? (/3\b/.test(n) ? 'pastel3' : /2\b/.test(n) ? 'pastel2' : 'pastel') : null; }
 
-export async function doOpen(kind: 'new' | 'open' | 'demo' | 'demo2' | 'liberec' | 'pastel' | 'pastel2' | 'pastel3' | 'hory' | 'ulice' | 'tram', dir?: string): Promise<boolean> {
+export async function doOpen(kind: 'new' | 'open' | 'demo' | 'demo2' | 'liberec' | 'pastel' | 'pastel2' | 'pastel3' | 'hory' | 'ulice' | 'tram' | 'mesto', dir?: string): Promise<boolean> {
   if (!(await guardDirty())) return false;
   try {
-    const r = kind === 'new' ? await zs().newProject() : kind === 'demo' ? await zs().openDemo() : kind === 'demo2' ? await zs().openDemo('radnice') : kind === 'liberec' ? await zs().openDemo('liberec') : kind === 'pastel' ? await zs().openDemo('pastel') : kind === 'pastel2' ? await zs().openDemo('pastel2') : kind === 'pastel3' ? await zs().openDemo('pastel3') : kind === 'hory' ? await zs().openDemo('hory') : kind === 'ulice' ? await zs().openDemo('ulice') : kind === 'tram' ? await zs().openDemo('tram') : await zs().openProject(dir);
+    const r = kind === 'new' ? await zs().newProject() : kind === 'demo' ? await zs().openDemo() : kind === 'demo2' ? await zs().openDemo('radnice') : kind === 'liberec' ? await zs().openDemo('liberec') : kind === 'pastel' ? await zs().openDemo('pastel') : kind === 'pastel2' ? await zs().openDemo('pastel2') : kind === 'pastel3' ? await zs().openDemo('pastel3') : kind === 'hory' ? await zs().openDemo('hory') : kind === 'ulice' ? await zs().openDemo('ulice') : kind === 'tram' ? await zs().openDemo('tram') : kind === 'mesto' ? await zs().openDemo('mesto') : await zs().openProject(dir);
     if (r) { await store.load(r); store.set({ sceneKey: kind === 'new' || kind === 'open' ? sceneKeyOf(r.project.meta.name) : kind }); store.toast('info', `Otevřen projekt „${r.project.meta.name}“.`, 2500); }
     return !!r;
   } catch (e) { store.toast('error', (e as Error).message, 12000); return false; }
