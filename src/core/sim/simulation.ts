@@ -737,6 +737,14 @@ export class Simulation {
   /** návštěvník zamíří na zastávku (volné čekací místo) */
   private goToTram(a: AgentState, t: number): boolean {
     const c = this.project.tram ?? this.project.tram3d; if (!c) return false;
+    // 3D tramvaj: na zastávku až krátce před příjezdem zastavujícího vozu (jinak by minuty jen stáli)
+    if (this.project.tram3d) {
+      const st3 = this.state.tram3d, l0 = this.project.tram3d.lines.find((l) => l.stopS !== undefined && l.enabled !== false);
+      if (!st3 || !l0) return false;
+      // vůz do 40 s na zastávce (cesta pěšky na zastávku trvá 10–20 s → čekání nejvýš ~½ min)
+      const eta = Math.min(...st3.cars.filter((k) => k.line === l0.id && (k.phase === 'approach' || k.phase === 'cruise' || k.phase === 'brake') && k.s < (l0.stopS ?? 0)).map((k) => ((l0.stopS ?? 0) - k.s) / Math.max(2.5, k.v)));
+      if (!(eta < 40)) return false;
+    }
     const i = c.waitSpots.findIndex((_, k) => this.res.isFree(`tram:spot:${k}`));
     if (i < 0 || !this.res.tryReserve(`tram:spot:${i}`, a.id)) return false;
     const p = c.waitSpots[i];
@@ -1890,6 +1898,32 @@ export class Simulation {
 
   private cam() { return cameraFor(this.project.scene); }
   private obstaclesW: ObstacleW[] | null = null;
+  /** objížďka pevné překážky, která leží mezi P a cílem T: roh překážky odsunutý ven (0,6 m), nejkratší cesta P → roh → T */
+  private obstacleDetour(P: World, T: World): World | null {
+    const cross = (a: World, b: World, c: World, d: World) => {
+      const o = (p: World, q: World, r: World) => (q.X - p.X) * (r.Z - p.Z) - (q.Z - p.Z) * (r.X - p.X);
+      return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+    };
+    let best: World | null = null, bestL = Infinity;
+    for (const ob of this.worldObstacles()) {
+      if (ob.soft) continue;
+      const poly = ob.poly, n = poly.length; if (n < 3) continue;
+      // úsečka P→T protíná obrys, nebo postava stojí těsně u něj a míří dovnitř
+      let hit = false; for (let i = 0; i < n && !hit; i++) hit = cross(P, T, poly[i], poly[(i + 1) % n]);
+      if (!hit) { const M = { X: P.X + (T.X - P.X) * Math.min(1, 0.6 / Math.max(1e-6, Math.hypot(T.X - P.X, T.Z - P.Z))), Z: P.Z + (T.Z - P.Z) * Math.min(1, 0.6 / Math.max(1e-6, Math.hypot(T.X - P.X, T.Z - P.Z))) }; hit = insidePoly(M, poly); }
+      if (!hit) continue;
+      const C = { X: poly.reduce((s, q) => s + q.X, 0) / n, Z: poly.reduce((s, q) => s + q.Z, 0) / n };
+      for (const v of poly) {
+        const dx = v.X - C.X, dz = v.Z - C.Z, l = Math.hypot(dx, dz) || 1, V = { X: v.X + (dx / l) * 0.6, Z: v.Z + (dz / l) * 0.6 };
+        if (this.worldObstacles().some((o) => !o.soft && insidePoly(V, o.poly))) continue;
+        // k rohu musí vést volná přímka (neprotne žádnou pevnou překážku)
+        if (this.worldObstacles().some((o) => !o.soft && o.poly.some((q, i) => cross(P, V, q, o.poly[(i + 1) % o.poly.length])))) continue;
+        const L = Math.hypot(V.X - P.X, V.Z - P.Z) + Math.hypot(T.X - V.X, T.Z - V.Z);
+        if (Math.hypot(V.X - P.X, V.Z - P.Z) > 0.3 && L < bestL) { bestL = L; best = V; }
+      }
+    }
+    return best;
+  }
   private worldObstacles(): ObstacleW[] {
     if (!this.obstaclesW) { const c = this.cam(); this.obstaclesW = [...this.graph.obstacles.map((o) => ({ poly: o.polygon.map((p) => toWorld(c, p)) })), ...(this.project.noWalk ?? []).map((poly) => ({ poly: poly.map((p) => toWorld(c, p)), soft: true }))]; }
     const ro = this.state.runtimeObjects;
@@ -1939,6 +1973,10 @@ export class Simulation {
         const leader = this.state.agents.find((x) => x.id === a.follow!.leaderId);
         if (!leader) { a.follow = null; }
         // vůdce už odešel za okraj: druhý z dvojice dojde za ním a zmizí až mimo obraz (ne uprostřed záběru)
+        else if (leader.hidden && !a.hidden && leader.visit?.mode === 'offstage' && leader.visit.returnVia && (() => { const P = toWorld(cam, a.pos), Q = toWorld(cam, leader.pos); return Math.hypot(P.X - Q.X, P.Z - Q.Z) < 1.6; })()) {
+          // vůdce vešel do obchodu: druhý z dvojice vejde hned za ním (nečeká venku u dveří)
+          this.passDoor(this.time()); this.dropCarry(a); a.hidden = true; a.pos = { ...leader.pos }; a.speed = 0; a.vel = { X: 0, Z: 0 }; a.visPrev = undefined; a.status = 'V obchodě'; continue;
+        }
         else if (leader.hidden && (a.hidden || this.isOffscreen(a.pos, this.chars.get(a.id)?.baseScale ?? 1))) { a.hidden = true; a.pos = { ...leader.pos }; a.speed = 0; a.vel = { X: 0, Z: 0 }; a.visPrev = undefined; continue; }
         else if (a.hidden) {
           // vstup do scény se stálým vůdcem: vedle něj (ne do stejného bodu)
@@ -2159,6 +2197,11 @@ export class Simulation {
           const qx = Wk.X + ab.X * Math.max(0, Math.min(1, t)), qz = Wk.Z + ab.Z * Math.max(0, Math.min(1, t));
           passed = t > 0 && Math.hypot(P.X - qx, P.Z - qz) < 1.2;
         }
+      }
+      // zaseknutí o pevnou překážku (stánek, lavička) mezi postavou a bodem: obejít ji přes nejbližší roh
+      if (!passed && !wp.strict && (a.blockedT ?? 0) > 2 && (r.detours ?? 0) < 4) {
+        const det = this.obstacleDetour(P, Wk);
+        if (det) { const q = toScreen(cam, det); wps.splice(r.idx, 0, { x: q.x, y: q.y, nodeId: null, edgeId: null }); r.detours = (r.detours ?? 0) + 1; a.blockedT = 0; return false; }
       }
       // mezilehlý bod, ke kterému se postava přes dav nedostane (zablokovaná > 3 s): přeskočit ho –
       // jinak trasa „o kus zpět a pak dopředu“ přes stojící frontu postavu zasekla natrvalo
@@ -2417,6 +2460,11 @@ export class Simulation {
       const fc = this.chars.get(f.id)!;
       if (fc.companionId === a.id) continue; // stálá dvojice zůstává spolu (skryje se s vůdcem)
       f.follow = null;
+      if (viaShop && !f.hidden) {
+        // přítel jde s ním do obchodu: dojde ke dveřím a vejde (vrátí se týmiž dveřmi)
+        f.visit = { mode: 'exit', until: 0, since: t, returnVia: sv!.portal }; this.sessionHost().walkPath(f, [{ ...a.pos }], 'do obchodu'); f.speedFactor = 1; f.status = 'Jde do obchodu';
+        continue;
+      }
       if (!f.hidden && !this.isOffscreen(f.pos, this.chars.get(f.id)?.baseScale ?? 1)) {
         // přítel jde za ním ven a zmizí až za okrajem
         f.visit = { mode: 'exit', until: 0, since: t }; this.sessionHost().walkPath(f, [{ ...a.pos }], 'odchod ze scény'); f.speedFactor = 1;
@@ -2531,7 +2579,7 @@ export class Simulation {
           const seats = this.pointsOf(bench).filter((q) => q.point.kind === 'seat' && this.res.isFree(q.key));
           if (seats.length >= (bench === rinkB ? 2 : 1)) {
             const q = seats[seats.length - 1];
-            if (this.res.tryReserve(q.key, a.id) && (this.sessionHost().goTo(a, q.pos, 'k lavičce') || (this.sessionHost().walkPath(a, [q.pos], 'k lavičce'), true))) {
+            if (this.res.tryReserve(q.key, a.id) && (this.sessionHost().goTo(a, q.pos, 'k lavičce') || (this.sessionHost().walkPath(a, [q.pos], 'k lavičce'), a.speedFactor = 0.8, true))) {
               a.speedFactor = 1; a.visit = { mode: 'rest', until: 0, since: t, seat: q.key }; a.status = 'Jde si sednout na lavičku'; return;
             }
             this.res.release(q.key, a.id);
@@ -2581,7 +2629,14 @@ export class Simulation {
         return;
       }
       case 'exit': {
-        if (a.route) { a.status = 'Odchází ze scény'; return; }
+        if (a.route) { a.status = v.returnVia ? 'Jde do obchodu' : 'Odchází ze scény'; return; }
+        if (v.returnVia) { // vstup do obchodu za přítelem
+          const sv = this.project.shopVisit!; this.passDoor(t);
+          if (a.holding) { const id = a.holding; this.state.props = this.state.props.filter((p) => p.id !== id); a.holding = null; a.holdingKind = null; }
+          this.dropCarry(a); a.hidden = true; a.speed = 0; a.look = null; stopAction(a.anim);
+          a.visit = { mode: 'offstage', until: t + randRange(a.rng, sv.stay[0], sv.stay[1]), since: t, returnVia: v.returnVia }; a.status = 'V obchodě';
+          this.log('info', `${a.name} vešel(a) do obchodu.`, a.id); return;
+        }
         // zastavil se dřív (někdo v cestě): ještě kus dál, dokud není celý mimo obraz (i se psem)
         const dog = this.state.animals?.find((x) => x.ownerId === a.id && !x.hidden);
         if (!this.isOffscreen(a.pos, this.chars.get(a.id)?.baseScale ?? 1) || (dog && !this.isOffscreen(dog.pos, 0.5))) {

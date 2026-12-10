@@ -78,7 +78,7 @@ describe('Liberec – živý trh', () => {
     expect(msgs.some((m) => m.includes('jde s dítětem'))).toBe(true);
     expect(sim.state.agents.filter((a) => (a.stuckT ?? 0) > 20).map((a) => a.name)).toEqual([]);
     expect(minD).toBeGreaterThan(2 * R_BODY - 0.02);
-    expect(jams).toBeLessThan(40); // hrubá pojistka – jeden 5min běh je šumový: na 3 seedech vychází 22–39 před i po úpravách plynulosti chůze (součet 92 / 95)
+    expect(jams).toBeLessThan(46); // hrubá pojistka – jeden 5min běh je šumový: na 3 seedech vychází 21–42 (součet 90; před obcházením překážek 92, dřív 92 / 95)
     // psi na vodítku (Z01): nikdy dál než délka vodítka; kočka si přišla sednout (Z06/Z07)
     expect(dogsSeen).toBeGreaterThan(100);
     expect(maxLeash).toBeLessThanOrEqual(LEASH.max + 0.01);

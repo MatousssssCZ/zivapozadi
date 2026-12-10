@@ -54,6 +54,15 @@ npm run export:cli -- demo/Vanocni-mesto.zscena --out video.mp4 --duration 900  
   postava na plošině u předních dveří (`PaxL/R_1..4` v modelu, viditelné podle `boardedIn`); vystupující naopak
   na plošině stojí, dokud nevystoupí.
 
+## Méně stání, plynulejší sněhulák
+- Na zastávku jdou lidé až když zastavující vůz přijede do 40 s (dřív i minuty předem → dlouhé stání).
+- Druhý z dvojice vejde do pekárny hned za vůdcem (dřív stál venku u dveří 25–70 s).
+- Sněhulák: krátké přesuny u stavby (koš s ozdobami, koule, spoj) vedou přímo, ne objížďkou přes uzly trasy
+  (dřív 9–12 m a 15 s na jednu ozdobu); nošení koule rychleji (rodič 0,65×, dítě 0,85× chůze). Stavba je
+  hotová asi o 1,5 min dřív.
+- Postava zaseknutá o roh pevné překážky ji obejde přes volný roh (v Liberci dřív stál chodec u levého
+  okraje i 7 min). Chůze k lavičce bez trasy už není 0,3× rychlosti.
+
 ## Uložená kopie ve webové verzi
 - Webová verze si scénu při prvním otevření uloží do prohlížeče a dál otevírá tuto kopii. Scéna má `demoRev`;
   když je přibalená revize novější, kopie při otevření převezme trasy, tramvaje, neprůchozí vozovku, úklid,

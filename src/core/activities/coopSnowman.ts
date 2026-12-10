@@ -61,6 +61,12 @@ const D = (s: ActivitySession) => s.data as unknown as CoopData;
 const cam = (h: SessionHost) => cameraFor(h.project.scene);
 const W2S = (h: SessionHost, w: World, H = 0) => toScreen(cam(h), w, H);
 const S2W = (h: SessionHost, p: Vec2) => toWorld(cam(h), p);
+/** krátký přesun v rámci stavby (koš, koule, spoj): přímo a běžnou chůzí – ne objížďkou přes uzly trasy */
+function near(h: SessionHost, a: AgentState, p: Vec2, purpose: string): boolean {
+  const A = S2W(h, a.pos), B = S2W(h, p);
+  if (Math.hypot(A.X - B.X, A.Z - B.Z) > 6) return h.goTo(a, p, purpose);
+  h.walkPath(a, [p], purpose); a.speedFactor = 1; return true;
+}
 const norm = (w: World): World => { const n = Math.hypot(w.X, w.Z) || 1; return { X: w.X / n, Z: w.Z / n }; };
 
 // ---------------------------------------------------------------- sněhové pole zóny (přetrvá)
@@ -305,7 +311,7 @@ function stepParent(h: SessionHost, s: ActivitySession, P: AgentState, C: AgentS
       b.state = 'placed'; b.owner = null; release(d, 'ball:0', P.id); d.done.basePlaced = now;
       say(h, d, `${P.name}: spodní koule ${(2 * b.r * 100).toFixed(0)} cm, ${b.m.toFixed(1)} kg`);
       d.task[P.id] = { name: 'rollMiddle', step: 'go' };
-      h.goTo(P, lanePath(h, d, 1, zone)[0], 'k prostřední kouli');
+      near(h, P, lanePath(h, d, 1, zone)[0], 'k prostřední kouli');
       return;
     }
     case 'rollMiddle': {
@@ -321,7 +327,7 @@ function stepParent(h: SessionHost, s: ActivitySession, P: AgentState, C: AgentS
         // prostor zvedání: rezervuje rodič; dítě se drží stranou
         if (!reserve(d, 'zone:lift', P.id)) return;
         const B = { X: b.X, Z: b.Z }, f = norm({ X: site.X - B.X, Z: site.Z - B.Z });
-        h.goTo(P, W2S(h, { X: B.X - f.X * (0.28 + b.r) + 0.12, Z: B.Z - f.Z * (0.28 + b.r) - 0.25 }), 'ke kouli');
+        near(h, P, W2S(h, { X: B.X - f.X * (0.28 + b.r) + 0.12, Z: B.Z - f.Z * (0.28 + b.r) - 0.25 }), 'ke kouli');
         t.step = 'walkTo'; return;
       }
       if (t.step === 'walkTo') { if (h.moving(P)) return; h.gesture(P, 'scoop', { dur: 1.4 }); t.step = 'grip'; t.until = now + 0.8; say(h, d, `${P.name}: přidřep, úchop koule (${b.m.toFixed(1)} kg)`); return; }
@@ -333,7 +339,7 @@ function stepParent(h: SessionHost, s: ActivitySession, P: AgentState, C: AgentS
         h.gesture(P, 'push', { dur: 600 });
         // k místu položení: stát před stavbou (koule nad středem)
         const f = norm({ X: site.X - S2W(h, P.pos).X, Z: site.Z - S2W(h, P.pos).Z });
-        h.walkPath(P, [W2S(h, { X: site.X - f.X * (0.3 + b.r), Z: site.Z - f.Z * (0.3 + b.r) })], 'nese kouli'); P.speedFactor = 0.45;
+        h.walkPath(P, [W2S(h, { X: site.X - f.X * (0.3 + b.r), Z: site.Z - f.Z * (0.3 + b.r) })], 'nese kouli'); P.speedFactor = 0.65;
         t.step = 'carry'; return;
       }
       if (t.step === 'carry') {
@@ -354,7 +360,7 @@ function stepParent(h: SessionHost, s: ActivitySession, P: AgentState, C: AgentS
         release(d, 'zone:lift', P.id); release(d, `ball:${k}`, P.id);
         d.done[k === 1 ? 'middlePlaced' : 'headPlaced'] = now;
         say(h, d, `${P.name}: ${k === 1 ? 'prostřední koule' : 'hlava'} položena`);
-        h.goTo(P, W2S(h, { X: site.X + 0.75, Z: site.Z - 0.55 }), 'odstoupí');
+        near(h, P, W2S(h, { X: site.X + 0.75, Z: site.Z - 0.55 }), 'odstoupí');
         d.task[P.id] = k === 1 ? { name: 'waitHead', step: 'step' } : { name: 'decorate', step: 'pick' };
         return;
       }
@@ -380,7 +386,7 @@ function stepChild(h: SessionHost, s: ActivitySession, C: AgentState, P: AgentSt
   // odstup od prostoru zvedání (rezervuje rodič): dítě nesmí stát mezi koulí a stavbou
   if (d.res['zone:lift'] === P.id && so && !['handover', 'putDown'].includes(t.name)) {
     const site = S2W(h, { x: so.x, y: so.y }), Cw = S2W(h, C.pos);
-    if (Math.hypot(Cw.X - site.X, Cw.Z - site.Z) < 1.05 && t.name !== 'keepClear') { d.task[C.id] = { name: 'keepClear', step: 'go', item: undefined }; h.goTo(C, W2S(h, { X: site.X - 1.35, Z: site.Z - 0.9 }), 'drží odstup'); say(h, d, `${C.name}: ustoupí z cesty`); return; }
+    if (Math.hypot(Cw.X - site.X, Cw.Z - site.Z) < 1.05 && t.name !== 'keepClear') { d.task[C.id] = { name: 'keepClear', step: 'go', item: undefined }; near(h, C, W2S(h, { X: site.X - 1.35, Z: site.Z - 0.9 }), 'drží odstup'); say(h, d, `${C.name}: ustoupí z cesty`); return; }
   }
   switch (t.name) {
     case 'makeHead': {
@@ -416,9 +422,9 @@ function stepChild(h: SessionHost, s: ActivitySession, C: AgentState, P: AgentSt
           if (!F) { t.step = 'watch'; t.until = now + 2; d.carrySnow = Math.max(d.carrySnow, 0.3); return; } // (bez sněhu okolo: spoj jen uplácá)
           // stát tak, aby nabíraný kotouč byl kousek před ním
           (t as CTask & { at?: World }).at = F;
-          h.goTo(C, W2S(h, { X: F.X - 0.3, Z: F.Z - 0.12 }), 'pro sníh'); t.until = 0;
-        } else if (t.step === 'smooth' || t.step === 'joint') h.goTo(C, W2S(h, { X: site.X - 0.5, Z: site.Z - 0.45 }), t.step === 'joint' ? 'k spoji' : 'uhlazuje');
-        else if (t.step === 'basket') h.goTo(C, W2S(h, { X: d.basket.X + 0.35, Z: d.basket.Z - 0.2 }), 'chystá ozdoby');
+          near(h, C, W2S(h, { X: F.X - 0.3, Z: F.Z - 0.12 }), 'pro sníh'); t.until = 0;
+        } else if (t.step === 'smooth' || t.step === 'joint') near(h, C, W2S(h, { X: site.X - 0.5, Z: site.Z - 0.45 }), t.step === 'joint' ? 'k spoji' : 'uhlazuje');
+        else if (t.step === 'basket') near(h, C, W2S(h, { X: d.basket.X + 0.35, Z: d.basket.Z - 0.2 }), 'chystá ozdoby');
         return;
       }
       if (h.moving(C)) return;
@@ -453,10 +459,10 @@ function stepChild(h: SessionHost, s: ActivitySession, C: AgentState, P: AgentSt
       // když rodič není volný (nečeká), položí ji u stavby
       const b = d.balls.find((x) => x.k === 2)!;
       if (t.step === 'pickUp') {
-        h.goTo(C, W2S(h, { X: b.X - heading(h, C).X * (0.25 + b.r), Z: b.Z - heading(h, C).Z * (0.25 + b.r) }), 'pro hlavu'); t.step = 'toBall'; return;
+        near(h, C, W2S(h, { X: b.X - heading(h, C).X * (0.25 + b.r), Z: b.Z - heading(h, C).Z * (0.25 + b.r) }), 'pro hlavu'); t.step = 'toBall'; return;
       }
       if (t.step === 'toBall') { if (h.moving(C)) return; h.gesture(C, 'scoop', { dur: 1.4 }); t.step = 'grip'; t.until = now + 0.8; return; }
-      if (t.step === 'grip') { if (now < t.until!) return; b.state = 'carried'; b.owner = C.id; h.gesture(C, 'push', { dur: 600 }); t.step = 'carry'; const Pw = S2W(h, P.pos), Cw = S2W(h, C.pos); const m = { X: (Pw.X + Cw.X) / 2, Z: (Pw.Z + Cw.Z) / 2 }, dir = norm({ X: Pw.X - Cw.X, Z: Pw.Z - Cw.Z }); h.walkPath(C, [W2S(h, { X: Pw.X - dir.X * 0.75, Z: Pw.Z - dir.Z * 0.75 })], 'nese hlavu'); C.speedFactor = 0.6; void m; d.handover = { stage: 'approach', t0: now }; return; }
+      if (t.step === 'grip') { if (now < t.until!) return; b.state = 'carried'; b.owner = C.id; h.gesture(C, 'push', { dur: 600 }); t.step = 'carry'; const Pw = S2W(h, P.pos), Cw = S2W(h, C.pos); const m = { X: (Pw.X + Cw.X) / 2, Z: (Pw.Z + Cw.Z) / 2 }, dir = norm({ X: Pw.X - Cw.X, Z: Pw.Z - Cw.Z }); h.walkPath(C, [W2S(h, { X: Pw.X - dir.X * 0.75, Z: Pw.Z - dir.Z * 0.75 })], 'nese hlavu'); C.speedFactor = 0.85; void m; d.handover = { stage: 'approach', t0: now }; return; }
       if (t.step === 'carry') {
         const c = carryPos(h, C, b, true); b.X = c.X; b.Z = c.Z; b.H = c.H;
         if (h.moving(C)) return;
@@ -479,7 +485,7 @@ function stepChild(h: SessionHost, s: ActivitySession, C: AgentState, P: AgentSt
         h.releaseWork(C); release(d, 'ball:2', C.id); reserve(d, 'ball:2', P.id);
         const Cw = S2W(h, C.pos);
         d.handover = { stage: 'released', t0: now }; say(h, d, `${C.name}: pustí hlavu, převzal ji ${P.name}`);
-        h.goTo(C, W2S(h, { X: Cw.X - 0.6, Z: Cw.Z - 0.4 }), 'odstoupí');
+        near(h, C, W2S(h, { X: Cw.X - 0.6, Z: Cw.Z - 0.4 }), 'odstoupí');
         d.task[C.id] = { name: 'help', step: 'pick' };
         return;
       }
@@ -519,13 +525,13 @@ function stepDecorate(h: SessionHost, s: ActivitySession, a: AgentState, isParen
         return;
       }
       t.item = i; t.step = 'toBasket'; d.basket.items[i].owner = a.id;
-      h.goTo(a, W2S(h, { X: B.X + (isParent ? 0.4 : 0.3), Z: B.Z + (isParent ? 0.25 : -0.25) }), 'ke košíku');
+      near(h, a, W2S(h, { X: B.X + (isParent ? 0.4 : 0.3), Z: B.Z + (isParent ? 0.25 : -0.25) }), 'ke košíku');
       return;
     }
     const it = d.basket.items[t.item!];
     if (t.step === 'toBasket') { if (h.moving(a)) return; h.gesture(a, 'scoop', { dur: 1.2 }); t.step = 'grab'; t.until = now + 0.7; return; }
     if (t.step === 'grab') { if (now < t.until!) return; it.state = 'carried'; say(h, d, `${a.name}: bere ${LABEL[it.kind]}`); t.step = 'carry';
-      const side = isParent ? 1 : -1; h.goTo(a, W2S(h, { X: site.X + side * 0.32, Z: site.Z - 0.48 }), 'nese ozdobu'); return; }
+      const side = isParent ? 1 : -1; near(h, a, W2S(h, { X: site.X + side * 0.32, Z: site.Z - 0.48 }), 'nese ozdobu'); return; }
     if (t.step === 'carry') { if (h.moving(a)) return; a.look = { x: so.x, y: so.y - 50 }; h.gesture(a, 'decorate', { dur: 2.2, hand: 0, dirY: -18 - it.h * 22 }); t.step = 'attach'; t.until = now + 1.1; return; }
     if (t.step === 'attach') {
       if (now < t.until!) return;
@@ -538,7 +544,7 @@ function stepDecorate(h: SessionHost, s: ActivitySession, a: AgentState, isParen
     return;
   }
   if (t.name === 'admire') {
-    if (t.step === 'back') { const side = isParent ? 1 : -1; h.goTo(a, W2S(h, { X: site.X + side * 0.7, Z: site.Z - 1.6 }), 'odstoupí a prohlíží'); t.step = 'walk'; return; }
+    if (t.step === 'back') { const side = isParent ? 1 : -1; near(h, a, W2S(h, { X: site.X + side * 0.7, Z: site.Z - 1.6 }), 'odstoupí a prohlíží'); t.step = 'walk'; return; }
     if (t.step === 'walk') { if (h.moving(a)) return; a.look = { x: so.x, y: so.y - 50 }; h.gesture(a, isParent ? 'open' : 'catch', { dur: 2.6 }); t.step = 'react'; t.until = now + 4; return; }
     if (t.step === 'react') { if (now < t.until!) return; t.step = 'ready'; d.done[`ready_${a.id}`] = now; return; }
     if (t.step === 'ready') { if (Object.keys(d.done).filter((k) => k.startsWith('ready_')).length >= 2) { d.done.left = now; } return; }

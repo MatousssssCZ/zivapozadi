@@ -23,6 +23,8 @@ export interface RouteState {
   purpose: string;
   /** Poloha po dosažení cíle (bod mimo síť), nebo null = poslední uzel. */
   dest: AgentLocation | null;
+  /** kolikrát už trasa obcházela překážku, na které se postava zasekla */
+  detours?: number;
 }
 
 export interface ActivityRun {
