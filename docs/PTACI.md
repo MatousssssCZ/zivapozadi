@@ -67,3 +67,13 @@ Modul `src/core/birds/birdLife.ts`, kreslení v `birdRender.ts`.
 - **Pastelová kluziště** (1, 2, 3 – stejné pozadí) mají také značky: komíny, štíty, balkon, truhlíky nad dveřmi, lampy, holé stromy, vánoční strom, keříky (smrček s bobulemi), stánek, lavička, koš; ušlapaný sníh mezi domy a ledem a sněhový val vpředu (led je jen pro bruslaře), obloha nad střechami, hnízda (vrabec, rorýs, koňadra, kos) a domek-krmítko u lavičky. Determinismus a obsazenost ověřeny (400 s).
 - Všechna malovaná pozadí jsou zimní – jarní, letní a podzimní situace se ověřují přepnutím měsíce na zimních scénách; plochu listí v říjnovém testu je potřeba doplnit ručně (žádná scéna listí nemá). Tramvajová ulice zatím značky pro ptáky nemá.
 - Pták v otvoru hnízda se zprůhlední (otvor není ořezový tvar); keř zakrývá ptáka jen několika plochami v barvě keře.
+
+## Čitelnost na videu (zvětšení, blízko kamery)
+
+- `birds.size` – zvětšení při kreslení (výchozí **1,6**); drobní ptáci se zvětšují víc (×(25/délka)^0,3),
+  takže vrabec ~28 cm, holub ~49 cm. `size: 1` = skutečná velikost.
+- `birds.near` – přednost blízkým místům (výchozí 1): posedy nízko v obraze mají vyšší váhu,
+  body na zemi se losují víc v bližší části plochy. `0` = rovnoměrně jako dřív.
+- `birds.nearPass` – nízké průlety hejnka popředím (výchozí 1 = každých ~25–60 s, `0` = vypnuto):
+  holubi / vrabci / kosi přeletí zleva doprava (nebo naopak) v pásu 86–98 % výšky obrazu,
+  0,8–1,8 m nad zemí, a zmizí za okrajem. V noci se nekonají, v dešti a větru jsou vzácnější.

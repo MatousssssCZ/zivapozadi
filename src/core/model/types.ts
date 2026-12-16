@@ -396,8 +396,12 @@ export interface ProjectFile {
   clearing?: import('../sim/clearing').ClearingConfig;
   /** Další úseky odklízení (každý s vlastním pracovníkem) – např. chodníky před domy. */
   clearings?: import('../sim/clearing').ClearingConfig[];
-  /** Režisér výrazných událostí: pauza mezi nimi (s) a kolik jich smí běžet souběžně (výchozí 90–180 s, 1). */
-  director?: { gap?: [number, number]; maxSessions?: number };
+  /**
+   * Režisér výrazných událostí: pauza mezi sněhuláky / koulovačkami (s) a kolik jich smí běžet souběžně
+   * (výchozí 35–80 s, 1). `live` = hlídač živosti: když se `idle` s nic výrazného neděje nebo `fresh` s
+   * nic nového nezačne, spustí další dostupnou událost scény (výchozí zapnuto, 6 s a 30 s).
+   */
+  director?: { gap?: [number, number]; maxSessions?: number; live?: import('../sim/liveliness').LiveConfig };
   /** Podíl rozhodnutí návštěvníka, kdy jde ke stánku s nápoji (výchozí 0,42). */
   visitorMix?: { coffee?: number };
   /** Pády chodců (vzácná událost) – chybí-li, náhodné pády se nespouštějí (ruční spuštění z ladění ano). */

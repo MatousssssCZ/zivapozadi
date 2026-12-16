@@ -68,6 +68,7 @@ import { maybeCarryMitten, mittenBusy, stepMitten, type MittenHost } from './mit
 import { stepSnowman, startSnowman, abortSnowman, finishSession, snowmanZoneFree, type SessionHost } from '../activities/snowman';
 import { releaseArm as socialRelease, tryGesture } from '../social/social';
 import { stepFight, startFight, stepBalls, fightZoneProblem } from '../activities/snowballFight';
+import { LIVE_DEFAULT, newLiveState, notableNow, stepLiveliness, type LiveKick } from './liveliness';
 import { canSip, clearGesturesFor, emptySocialWorld, endConversationOf, ensureSocial, greetPair, releaseArm, startConversation, stepAgentSocial, stepConversations, thanks, waveTo, type SocialEnv, type SocialWorld } from '../social/social';
 
 export interface Diagnostic { level: 'warning' | 'error'; message: string; ref?: string }
@@ -574,6 +575,7 @@ export class Simulation {
     if (this.project.episodes?.length) this.stepEpisodes();
     if (this.project.birds && (this.project.birds.enabled !== false || this.state.birds)) stepBirds(this.birdHost(), (this.state.birds ??= initBirds(this.project)), t); // vypnutá vrstva nemá stav ani vliv
     if (this.holdPairs.length) this.stepHandHold();
+    if (this.state.step % 30 === 0) this.stepLive(t);
     if (this.state.angels?.length && t - this.state.angels[0].t0 > ANGEL_LIFE) this.state.angels.shift();
     this.stepProps(t);
     const camV = this.cam();
@@ -1742,7 +1744,7 @@ export class Simulation {
         if (ch?.companionId && x && !x.follow) x.rejoin = { leaderId: ch.companionId, side: ch.companionSide === -1 ? -1 : 1, permanent: true };
       }
       const d = (this.state.director ??= { nextSignificant: 0 });
-      const gp = this.project.director?.gap ?? [90, 180];
+      const gp = this.project.director?.gap ?? [35, 80];
       d.nextSignificant = t + randRange(this.state.rng, gp[0], gp[1]);
     }
   }
@@ -1762,6 +1764,72 @@ export class Simulation {
     if (!cands.length) return null;
     const z = cands[Math.floor(rnd * cands.length) % cands.length];
     return { id: z.id, goal: z.activityType === 'snowman' ? 'snowman' : 'snowball' };
+  }
+
+  // ---------------------------------------------------------------- živost scény (liveliness.ts)
+  private liveKicksC: LiveKick[] | null = null;
+  private stepLive(t: number) {
+    const cfg = this.project.director?.live; if (cfg?.enabled === false) return;
+    const st = (this.state.live ??= newLiveState(t));
+    const k = stepLiveliness(st, t, notableNow(this.state, t), (this.liveKicksC ??= this.liveKicks()), { idle: cfg?.idle ?? LIVE_DEFAULT.idle, fresh: cfg?.fresh ?? LIVE_DEFAULT.fresh }, this.project.seed);
+    if (k) this.log('info', `Živost scény: ${k}.`);
+  }
+  /** Události, které hlídač živosti smí spustit (podle toho, co scéna má). */
+  private liveKicks(): LiveKick[] {
+    const p = this.project, K: LiveKick[] = [], ok = (r: { ok: boolean }) => r.ok;
+    const hasKids = () => this.state.agents.some((k) => !k.hidden && k.follow && this.isChild(k) && !k.activity);
+    if (p.falls?.enabled !== false) K.push({ id: 'pád', cooldown: 90, run: () => this.liveFall() });
+    if (p.rink) {
+      K.push({ id: 'trik na bruslích', cooldown: 25, run: () => this.liveRink('trick') });
+      if ((p.rink.events?.fallRate ?? 1) > 0) K.push({ id: 'pád na ledě', cooldown: 60, run: () => this.liveRink('fall') });
+    }
+    if (p.clearing || p.clearings?.length) K.push({ id: 'úklid sněhu', cooldown: 90, run: () => this.liveClearing() });
+    if (p.plow && p.plow.enabled !== false) K.push({ id: 'traktor', cooldown: 120, run: () => ok(this.plowNow()) });
+    if (p.street?.plowTruck) K.push({ id: 'shrnovák', cooldown: 150, run: () => ok(this.streetPlowNow()) });
+    if (p.street?.owners?.length) K.push({ id: 'odjezd auta', cooldown: 60, run: () => ok(this.departNow()) });
+    if (p.street?.tow) K.push({ id: 'vyproštění auta', cooldown: 420, run: () => ok(this.towNow()) });
+    if (p.sled) K.push({ id: 'sáňky', cooldown: 100, run: () => ok(this.sledNow()) });
+    if (p.horseSleigh && p.horseSleigh.enabled !== false) K.push({ id: 'kůň se saněmi', cooldown: 120, run: () => ok(this.sleighNow()) });
+    if (p.hill) K.push({ id: 'jízda z kopce', cooldown: 20, run: () => ok(this.hillNow()) });
+    if (p.tram) K.push({ id: 'tramvaj', cooldown: 90, run: () => ok(this.tramNow()) });
+    if (p.bakery) K.push({ id: 'pekař', cooldown: 120, run: () => ok(this.bakerNow()) });
+    if (p.pram) K.push({ id: 'kočárek', cooldown: 120, run: () => ok(this.pramNow()) });
+    for (const e of p.episodes ?? []) K.push({ id: `epizoda ${e.id}`, cooldown: 120, run: () => ok(this.episodeNow(e.id)) });
+    K.push({ id: 'rukavice', cooldown: 150, run: () => ok(this.mittenNow()) });
+    if (p.scene.snowfall.enabled) K.push({ id: 'vločky', cooldown: 140, run: () => hasKids() && ok(this.flakesNow()) && !!this.state.flakes?.kidId });
+    const zone = (k: string) => p.zones.some((z) => z.activityType === k && z.enabled !== false);
+    if (zone('snowman')) K.push({ id: 'sněhulák', cooldown: 60, run: () => this.sessionsFree() && hasKids() && ok(this.startCoopSnowmanNow()) });
+    if (zone('snowballFight')) K.push({ id: 'koulovačka', cooldown: 60, run: () => this.sessionsFree() && hasKids() && ok(this.startFightNow()) });
+    if (zone('snowAngel')) K.push({ id: 'sněhový anděl', cooldown: 150, run: () => this.sessionsFree() && hasKids() && ok(this.startSnowAngelNow()) });
+    return K;
+  }
+  /** pád chodce v přirozené chvíli (sám, volné ruce, odchází po trase), varianta podle vah scény */
+  private liveFall(): boolean {
+    const h = this.fallHost(), st = this.fallsState(), t = this.time();
+    if (st.active.length) return false;
+    const cands = this.state.agents.filter((a) => h.eligible(a) && !(a.cooldowns.fall > t));
+    if (!cands.length) return false;
+    const a = cands[Math.floor(rand(st.rng) * cands.length)], W = h.cfg.weights, tot = W.saved + W.back + W.forward + W.side;
+    let r = rand(st.rng) * tot, v: FallVariant = 'saved';
+    for (const k of ['saved', 'back', 'forward', 'side'] as FallVariant[]) { if (r < W[k]) { v = k; break; } r -= W[k]; }
+    startFall(h, st, a, v, rand(st.rng) < 0.5 ? 1 : -1);
+    return true;
+  }
+  /** prvek nebo zaváhání na ledě co nejdřív (plánovač kluziště si vybere vhodného bruslaře a místo) */
+  private liveRink(kind: 'trick' | 'fall'): boolean {
+    const st = this.state.rink, t = this.time(); if (!st || st.event) return false;
+    if (kind === 'trick') { if (st.nextTrick <= t) return false; st.nextTrick = t; st.trickWindow = null; }
+    else { if (st.nextFall <= t) return false; st.nextFall = t; }
+    return true;
+  }
+  /** úklid sněhu: první úsek, kde zrovna nikdo neuklízí */
+  private liveClearing(): boolean {
+    const st = this.state.clearing, t = this.time();
+    if (this.project.clearing && st && st.phase === 'offstage' && st.until > t + 5) { st.until = t; return true; }
+    const arr = this.state.clearings ?? [], cs = this.project.clearings ?? [];
+    const i = cs.findIndex((_, k) => arr[k]?.phase === 'offstage' && arr[k].until > t + 5);
+    if (i < 0) return false;
+    arr[i].until = t; return true;
   }
 
   // ---------------------------------------------------------------- sociální vrstva

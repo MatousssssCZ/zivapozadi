@@ -11,6 +11,7 @@ let lp: LoadedProject;
 const log = { phases: [] as string[], boardWhileClosed: 0, alightWhileClosed: 0, maxVisible: 0, bakerRuns: 0, tramRuns: 0, minGap: 1e9, trackOffMax: 0, doorsBakery: 0, nan: 0 };
 beforeAll(async () => {
   const dir = path.join(await tmpDir(), 'tram.zscena'); await generateTram(dir); lp = await loadProject(dir);
+  lp.project.director = { ...(lp.project.director ?? {}), live: { enabled: false } }; // měří se vlastní plánovač tramvaje (bez hlídače živosti)
   const sim = Simulation.create(lp.project, lp.manifests);
   let last = '', lastArrive = -1;
   for (let t = 0.5; t <= 900; t += 0.5) {

@@ -74,8 +74,8 @@ describe('pastelové kluziště', () => {
     for (const k of Object.keys(L)) if (k.endsWith('>ice') && !k.startsWith('-')) expect(k).toBe('toGate>ice');
   });
 
-  it('prvky: globální prodleva (~2 min), nikdy dva zároveň; pády a prvky se nepřekrývají', () => {
-    for (let i = 1; i < log.tricksAt.length; i++) expect(log.tricksAt[i] - log.tricksAt[i - 1]).toBeGreaterThanOrEqual(95);
+  it('prvky: globální prodleva (50–80 s, hlídač živosti nejdřív po 25 s), nikdy dva zároveň; pády a prvky se nepřekrývají', () => {
+    for (let i = 1; i < log.tricksAt.length; i++) expect(log.tricksAt[i] - log.tricksAt[i - 1]).toBeGreaterThanOrEqual(25);
     expect(log.tricksAt.length).toBeGreaterThanOrEqual(1);
     expect(log.maxEvents).toBeLessThanOrEqual(1);
   });

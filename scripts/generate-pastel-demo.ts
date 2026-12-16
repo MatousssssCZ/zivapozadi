@@ -49,7 +49,7 @@ export const PASTEL = {
   /** jak dlouho bruslí (s), jak dlouho jsou mimo led, kolik jich je na začátku na ledě, kolik jde po bruslení na nápoj */
   session: [420, 900] as [number, number], offIce: [40, 150] as [number, number], startOnIce: 0.85, drinkChance: 0.5,
   /** prvky: globální prodleva ~120 s s mírnou náhodností; váhy (skok s otočkou, holubička, jízda vzad = půlotočka, jedna noha; pirueta na místě vypnutá) */
-  tricks: { every: [100, 140] as [number, number], weights: { jump: 35, arabesque: 30, backward: 20, oneFoot: 15, spin: 0, hop: 0 } },
+  tricks: { every: [50, 80] as [number, number], weights: { jump: 35, arabesque: 30, backward: 20, oneFoot: 15, spin: 0, hop: 0 } },
   falls: { every: [60, 120] as [number, number], personal: 160, chance: 0.85 },
   reflections: { alpha: 0.2, len: 0.42 },
 };

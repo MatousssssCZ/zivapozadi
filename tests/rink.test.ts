@@ -15,6 +15,7 @@ beforeAll(async () => {
   await generateRink(dir);
   lp = await loadProject(dir);
   lp.project.scene.snowfall.enabled = false;
+  lp.project.director = { live: { enabled: false } }; // měří se vlastní plánovač kluziště (bez hlídače živosti)
 }, 60000);
 const sk = (sim: Simulation) => Object.values(sim.state.rink!.sk);
 

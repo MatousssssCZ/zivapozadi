@@ -40,6 +40,8 @@ export interface BirdsConfig {
   enabled?: boolean; /** celková hustota (0–2) */ density?: number; /** nejvíc jedinců naráz */ max?: number;
   /** relativní zastoupení druhů 0–100 (0 = vyřazen) */ species?: Partial<Record<SpeciesId, number>>;
   /** násobek velikosti skupin */ groupSize?: number; /** násobek četnosti průletů / příletů */ flyby?: number;
+  /** zvětšení ptáků při kreslení (čitelnost na videu; výchozí 1,6 – 1 = skutečná velikost) */ size?: number;
+  /** přednost místům blízko kamery (0 = rovnoměrně, výchozí 1) a nízké průlety popředím (násobek četnosti, výchozí 1, 0 = vypnuto) */ near?: number; nearPass?: number;
   month?: number; daytime?: 'dawn' | 'day' | 'dusk' | 'night';
   perches: BirdPerch[]; grounds: BirdGround[]; sky?: Vec2[]; feeders?: BirdFeeder[];
   /** mělká voda (louže, okraj kašny): bod na zemi; zamrzlá = bez pití (chybí = zamrzlá v zimních měsících) */ waters?: BirdWater[];
@@ -94,7 +96,7 @@ export type BirdTask =
   | { k: 'chirp'; nest: string }
   | { k: 'hole'; nest: string };
 export interface FeederState { fill: number; swing: number; swingV: number }
-export interface BirdsState { birds: Bird[]; nextId: number; nextGroup: number; spawnT: number; skyT: number; resv: Record<string, number>; feeders: Record<string, FeederState>; seeds: Record<string, number>; log: string[];
+export interface BirdsState { birds: Bird[]; nextId: number; nextGroup: number; spawnT: number; skyT: number; /** další nízký průlet popředím */ passT?: number; resv: Record<string, number>; feeders: Record<string, FeederState>; seeds: Record<string, number>; log: string[];
   /** zbylé bobule na posedech s plody */ fruit?: Record<string, number>;
   /** listy na zemi (svět; t0/od/do = právě odhozený list) */ leaves?: { id: number; X: number; Z: number; rot: number; t0?: number; fX?: number; fZ?: number }[];
   /** hnízdění v relaci: fáze a čas další cesty */ nest?: { phase: 'off' | 'material' | 'feeding' | 'fledged'; next: number; juvDone?: boolean } }
@@ -186,7 +188,12 @@ export function groundPoint(h: BirdHost, cam: Camera, g: BirdGround, b: Bird, ne
   for (let k = 0; k < 8; k++) {
     let x: number, y: number;
     if (near) { const s = toScreen(cam, near); x = s.x + (rnd(p, b) - 0.5) * 160; y = s.y + (rnd(p, b) - 0.5) * 14; }
-    else { const xs = g.poly.map((q) => q.x), ys = g.poly.map((q) => q.y); x = Math.min(...xs) + rnd(p, b) * (Math.max(...xs) - Math.min(...xs)); y = Math.min(...ys) + rnd(p, b) * (Math.max(...ys) - Math.min(...ys)); }
+    else {
+      const xs = g.poly.map((q) => q.x), ys = g.poly.map((q) => q.y), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      x = Math.min(...xs) + rnd(p, b) * (Math.max(...xs) - Math.min(...xs));
+      // přednost bližší části plochy (níž v obraze): u = r^(1/(1+near)) táhne k dolnímu okraji
+      y = y0 + Math.pow(rnd(p, b), 1 / (1 + Math.max(0, p.birds?.near ?? 1))) * (y1 - y0);
+    }
     if (x < 30 || x > p.scene.width - 30) continue;
     if (pointInPolygon({ x, y }, g.poly)) { const G = toWorld(cam, { x, y }); return { X: G.X, Z: G.Z, H: 0 }; }
   }
@@ -205,7 +212,9 @@ export function pickPerch(h: BirdHost, st: BirdsState, b: Bird, prefer?: (q: Bir
   if (!cands.length) return null;
   const cam = cameraFor(h.project.scene), here = b.mode === 'off' || b.X === 0 ? null : { X: b.X, Z: b.Z };
   // blízké posedy mají přednost (krátké přelety), vzdálené jen občas
-  const w = cands.map((q) => { const P = here ? perchW(cam, h.project, q) : null, d = P ? Math.hypot(P.X - here!.X, P.Z - here!.Z) : 0; return (prefer ? prefer(q) : 1) * (0.5 + rnd(h.project, b)) / (1 + d / 5); });
+  const H = h.project.scene.height, nr = Math.max(0, cfg.near ?? 1);
+  // posedy blízko kamery (nízko v obraze) mají přednost – vzdálené římsy jsou na videu jen tečky
+  const w = cands.map((q) => { const P = here ? perchW(cam, h.project, q) : null, d = P ? Math.hypot(P.X - here!.X, P.Z - here!.Z) : 0; return (prefer ? prefer(q) : 1) * (0.5 + rnd(h.project, b)) / (1 + d / 5) * Math.pow(0.35 + q.gy / H, 2 * nr); });
   const q = cands[w.indexOf(Math.max(...w))];
   return { q, key: freePerchSlot(st, q)! };
 }
@@ -257,6 +266,29 @@ function spawnGroup(h: BirdHost, st: BirdsState, cam: Camera, t: number) {
   }
   h.log(`Přilétá ${n}× ${SPECIES_LABEL[sp].toLowerCase()}.`);
 }
+/** nízký průlet hejnka popředím (blízko kamery, ~1–2 m nad zemí) z jedné strany na druhou */
+function spawnNearPass(h: BirdHost, st: BirdsState, cam: Camera, t: number) {
+  const p = h.project, cfg = p.birds!, tmp = { id: 55555 + st.nextGroup, n: st.nextId };
+  const opts = (['pigeon', 'sparrow', 'blackbird'] as SpeciesId[]).filter((s) => W_SP(cfg, s) > 0); if (!opts.length) return;
+  const ws = opts.map((s) => W_SP(cfg, s)), sum = ws.reduce((a, c) => a + c, 0); let r = rnd(p, tmp) * sum, sp = opts[0];
+  for (let i = 0; i < opts.length; i++) { r -= ws[i]; if (r < 0) { sp = opts[i]; break; } }
+  const S = SPEC[sp], n = Math.max(1, Math.round((S.group[0] + rnd(p, tmp) * (S.group[1] - S.group[0])) * (cfg.groupSize ?? 1)));
+  const g = st.nextGroup++, fromLeft = rnd(p, tmp) < 0.5, W = p.scene.width, Hs = p.scene.height;
+  // pás popředí: 86–98 % výšky obrazu (co nejblíž kameře), mírně šikmo, 0,8–1,8 m nad zemí (v úrovni postav)
+  const y0 = Hs * (0.86 + 0.12 * rnd(p, tmp)), y1 = Math.min(Hs * 0.99, Math.max(Hs * 0.8, y0 + (rnd(p, tmp) - 0.5) * Hs * 0.14)), hh = 0.8 + 1.0 * rnd(p, tmp);
+  for (let i = 0; i < n; i++) {
+    const b: Bird = { id: st.nextId++, sp, m: S.models[Math.floor(hashNoise(p.seed, 13800 + st.nextId) * S.models.length)], g, mode: 'fly', act: 'fly', t0: t, until: 0, X: 0, Z: 0, H: 0, dir: fromLeft ? 1 : -1, turn: fromLeft ? 1 : -1, alert: 0, scared: -99, calm: 0, n: 0, ph: hashNoise(p.seed, 13900 + st.nextId), flapPh: hashNoise(p.seed, 14000 + st.nextId), stay: 0, dist: 0, headT: 0, head: 0 };
+    const jy = (rnd(p, b) - 0.5) * 40, jh = (rnd(p, b) - 0.5) * 0.5;
+    const A = toWorld(cam, { x: fromLeft ? -90 - i * 30 : W + 90 + i * 30, y: y0 + jy }), B = toWorld(cam, { x: fromLeft ? W + 120 : -120, y: y1 + jy });
+    b.X = A.X; b.Z = A.Z; b.H = hh + jh;
+    b.tgt = { k: 'off', X: B.X, Z: B.Z, H: hh + jh + 0.6 };
+    startFlight(h, b, { X: B.X, Z: B.Z, H: hh + jh + 0.6 }, t);
+    b.fl!.c.H = hh + jh + 0.5 + 0.6 * rnd(p, b); // nízko nad zemí po celé dráze (ne oblouk nad střechy)
+    b.fl!.t0 = t + i * (0.12 + 0.2 * rnd(p, b));
+    st.birds.push(b);
+  }
+  h.log(`Popředím přelétá ${n}× ${SPECIES_LABEL[sp].toLowerCase()}.`);
+}
 function spawnSwifts(h: BirdHost, st: BirdsState, t: number) {
   const p = h.project, cfg = p.birds!, sky = cfg.sky!; if (W_SP(cfg, 'swift') <= 0) return;
   const tmp = { id: 77777 + st.nextGroup, n: st.nextId }, S = SPEC.swift, room = targetCount(p, cfg) - st.birds.filter((x) => x.mode !== 'off').length;
@@ -298,6 +330,11 @@ export function stepBirds(h: BirdHost, st: BirdsState, t: number) {
     st.spawnT = t + (8 + 22 * hashNoise(p.seed, 13400 + Math.floor(t))) / Math.max(0.2, (cfg.flyby ?? 1) * (cfg.weather === 'rain' || cfg.weather === 'wind' ? 0.4 : 1)); // silný déšť a vítr: méně exponovaných přeletů
   }
   stepNesting(h, st, cam, t);
+  const np = cfg.nearPass ?? 1;
+  if (np > 0 && cfg.daytime !== 'night') {
+    st.passT ??= 10 + 15 * hashNoise(p.seed, 13600);
+    if (t >= st.passT) { spawnNearPass(h, st, cam, t); st.passT = t + (25 + 35 * hashNoise(p.seed, 13700 + Math.floor(t))) / Math.max(0.2, np * (cfg.weather === 'rain' || cfg.weather === 'wind' ? 0.5 : 1)); }
+  }
   if (cfg.sky && cfg.sky.length >= 3 && t >= st.skyT) { spawnSwifts(h, st, t); st.skyT = t + (25 + 45 * hashNoise(p.seed, 13500 + Math.floor(t))) / Math.max(0.2, cfg.flyby ?? 1); }
   const actors = h.actors();
   const tick4 = Math.floor(t * 4) !== Math.floor((t - dt) * 4);

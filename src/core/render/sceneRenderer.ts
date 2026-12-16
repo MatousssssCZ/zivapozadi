@@ -1078,13 +1078,13 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
       for (const n of project.birds.nests ?? []) items.push({ key: n.kind === 'box' ? n.gy - 0.1 : -1e5 + 2, tie: 9968, draw: () => drawNestSite(ctx, n, depthScaleAt(project.scene.depth, n.gy) / Q) });
       for (const b of bst.birds) {
         if (b.mode === 'off') continue;
-        const S = SPEC[b.sp];
-        if (b.mode === 'sky') { const ppmS = depthScaleAt(project.scene.depth, project.scene.depth.yFar) / Q * 1.4; items.push({ key: -9e4, tie: b.id, draw: () => drawBird(ctx, b.m, b.sx!, b.sy!, ppmS, S.len, birdPose(b, tB)) }); continue; }
+        const S = SPEC[b.sp], len = S.len * (project.birds.size ?? 1.6) * Math.pow(25 / S.len, 0.3); // drobní ptáci zvětšení víc (čitelnost)
+        if (b.mode === 'sky') { const ppmS = depthScaleAt(project.scene.depth, project.scene.depth.yFar) / Q * 1.4; items.push({ key: -9e4, tie: b.id, draw: () => drawBird(ctx, b.m, b.sx!, b.sy!, ppmS, len, birdPose(b, tB)) }); continue; }
         const nestAt = b.at?.startsWith('nest:') ? project.birds.nests?.find((x) => 'nest:' + x.id === b.at) : undefined;
         const sp = birdScreen(camB, project, b), onFeeder = b.at?.startsWith('feeder:'), ft = onFeeder ? project.birds.feeders?.find((x) => 'feeder:' + x.id === b.at)?.type : undefined;
         const hedge = b.mode === 'perch' && b.at ? project.birds.perches.find((q) => q.id === b.at)?.kind === 'hedge' : false;
         items.push({ key: sp.gy + (ft && ft !== 'domek' ? 0.1 : 0), tie: 9971 + (b.id % 7) * 0.001, draw: () => {
-          drawBird(ctx, b.m, sp.x, sp.y, sp.ppm, S.len, birdPose(b, tB), birdAlpha(b));
+          drawBird(ctx, b.m, sp.x, sp.y, sp.ppm, len, birdPose(b, tB), birdAlpha(b));
           if (nestAt?.kind === 'box' && (b.inside ?? 0) > 0.05) drawNestSite(ctx, nestAt, sp.ppm); // přední stěna budky přes zalézajícího ptáka
           if (hedge) {
             // uvnitř keře: přední větvičky a listí v barvě keře částečně zakryjí tělo

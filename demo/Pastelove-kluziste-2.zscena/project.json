@@ -8358,8 +8358,8 @@
     },
     "events": {
       "trickEvery": [
-        100,
-        140
+        50,
+        80
       ],
       "tricks": {
         "jump": 35,

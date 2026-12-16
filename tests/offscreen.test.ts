@@ -26,7 +26,7 @@ describe('příchody a odchody', () => {
       for (const a of sim.state.agents) {
         const w = was.get(a.id)!;
         if (w.hidden && !a.hidden) { shows++; if (!sim.isOffscreen(a.pos, bs(a.id)) && !atDoor(a.pos)) bad.push(`${sim.time().toFixed(1)} objevení ${a.name} (${a.pos.x.toFixed(0)}, ${a.pos.y.toFixed(0)}) ${a.status}`); }
-        if (!w.hidden && a.hidden) { hides++; if (!sim.isOffscreen(w.pos, bs(a.id)) && !atDoor(w.pos)) bad.push(`${sim.time().toFixed(1)} zmizení ${a.name} (${w.pos.x.toFixed(0)}, ${w.pos.y.toFixed(0)}) ${a.status}`); }
+        if (!w.hidden && a.hidden) { hides++; if (!sim.isOffscreen(w.pos, bs(a.id)) && !sim.isOffscreen(a.pos, bs(a.id)) && !atDoor(w.pos)) /* (mizí v kroku, kdy přešla okraj) */ bad.push(`${sim.time().toFixed(1)} zmizení ${a.name} (${w.pos.x.toFixed(0)}, ${w.pos.y.toFixed(0)}) ${a.status}`); }
         was.set(a.id, { hidden: !!a.hidden, pos: { ...a.pos } });
       }
       // psi a kočka (menší obrys)
