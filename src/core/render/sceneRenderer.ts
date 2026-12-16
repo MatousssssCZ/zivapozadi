@@ -1180,7 +1180,9 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
       // vektorové saně / boby (3D model) + provaz s prověšením; jezdce kreslí běžná vrstva postav
       const par = sim.state.agents.find((x) => x.id === project.sled?.parentId), kind = project.sled.kind ?? 'sane';
       const S = sl.S, hd = sl.wang ?? 0, c = toScreen(cam, S), ppm = depthScaleAt(sc.depth, c.y) / Q;
-      items.push({ key: c.y, tie: 12500, draw: () => drawVectorSled(ctx, cam, S, hd, kind, sl.dist ?? 0, ppm, kind === 'boby' ? '#c8302c' : undefined) });
+      // jezdec sedí v saních / bobech: saně se kreslí těsně před ním (pod ním), ne přes něj
+      const rider = sim.state.agents.find((x) => x.id === project.sled?.riderId && !x.hidden);
+      items.push({ key: rider ? Math.min(c.y, rider.pos.y - 0.01) : c.y, tie: rider ? 9999 : 12500, draw: () => drawVectorSled(ctx, cam, S, hd, kind, sl.dist ?? 0, ppm, kind === 'boby' ? '#c8302c' : undefined) });
       if (par && !par.hidden) {
         const oc = sim.characterOf(par.id), om = oc ? sim.manifests[oc.assetId] : undefined;
         if (oc && om) {
@@ -1304,8 +1306,10 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
     if (sim.state.hill && project.hill) for (const k of sim.state.hill.kids) {
       if (k.ph === 'off') continue; // dítě je doma (mimo scénu)
       const S = { X: k.sled.P.X, Z: k.sled.P.Z }, H0 = k.sled.P.H, c = toScreen(cam, S, H0), gy = toScreen(cam, S).y, ppm = depthScaleAt(sc.depth, gy) / Q;
-      items.push({ key: c.y, tie: 12500, draw: () => drawVectorSled(ctx, cam, S, k.sled.hd, 'boby', k.sled.dist, ppm, k.color, H0, k.sled.pitch) });
       const kid = sim.state.agents.find((x) => x.id === k.id);
+      // dítě sedí v bobech (usedání, jízda, vstávání): boby se kreslí těsně před ním, ne přes něj
+      const seated = !!kid && !kid.hidden && (k.ph === 'sit' || k.ph === 'ride' || k.ph === 'getup');
+      items.push({ key: seated ? Math.min(c.y, kid!.pos.y - 0.01) : c.y, tie: seated ? 9999 : 12500, draw: () => drawVectorSled(ctx, cam, S, k.sled.hd, 'boby', k.sled.dist, ppm, k.color, H0, k.sled.pitch) });
       if (kid && towing(k)) {
         const oc = sim.characterOf(kid.id), om = oc ? sim.manifests[oc.assetId] : undefined;
         if (oc && om) {
