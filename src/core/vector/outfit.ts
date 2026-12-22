@@ -43,7 +43,7 @@ export interface Outfit {
   id: string; label: string; age: 'adult' | 'child' | 'senior';
   /** střih pro ženy / muže (chybí = unisex) – vybírá se podle pohlaví postavy */ sex?: 'm' | 'f';
   top: Top; bottom: Bottom; boots: Boots; hair: Hair; colors: OutfitColors;
-  hat: 'pompom' | 'beanie' | 'earflap' | 'fitted' | 'tophat' | 'bonnet' | 'none'; scarf: 'long' | 'wrap' | 'tube' | 'none';
+  hat: 'pompom' | 'beanie' | 'earflap' | 'fitted' | 'tophat' | 'bonnet' | 'kerchief' | 'cap' | 'none'; scarf: 'long' | 'wrap' | 'tube' | 'none';
   /** pelerína přes ramena (barva; lem kožešinou v barvě support) – dobové oblečení zpěváků koled */ cape?: string;
   hands: 'mittens' | 'gloves' | 'none'; bag?: 'shoulder' | 'backpack' | 'tote' | 'none';
   /** zvláštní oděv (pracovní) – nepřiděluje se náhodně chodcům */ special?: boolean;
@@ -176,4 +176,40 @@ export function outfitFor(seed: number, age: Outfit['age'], sex?: 'm' | 'f'): Ou
     hair: { style: keepHair ? base.hair.style : hairStyles[Math.floor(h(5) * hairStyles.length) % hairStyles.length], color: hc[Math.floor(h(6) * hc.length) % hc.length], beard: age !== 'child' && !female && (male || !sex) && h(7) < 0.18 },
     hat: h(8) < 0.5 ? base.hat : hats[Math.floor(h(10) * hats.length) % hats.length],
   });
+}
+
+/**
+ * Venkov 1920–1940 (scéna `period: 'village1930'`): vlněné kabáty a kazajky, dlouhé sukně se zástěrou
+ * barvy, šátky uvázané pod bradou, brigadýrky / placaté čepice, kožené boty. Bez péřovek, parek a
+ * sportovních bund. Barvy tlumené (lidová malba: cihlová, okrová, modrá, hnědá, zelená).
+ */
+const VP: Record<string, OutfitColors> = {
+  brick: { main: '#9a4a32', support: '#e8dcc4', accent: '#2f4a6a', bottom: '#3a3330' },
+  ochre: { main: '#a8823e', support: '#efe4cc', accent: '#8a2e2a', bottom: '#4a3a2e' },
+  indigo: { main: '#33476e', support: '#e6dcc8', accent: '#b0452e', bottom: '#2e2c30' },
+  loden: { main: '#4f5e3c', support: '#ddd2b8', accent: '#8a3a2a', bottom: '#3a3528' },
+  brown: { main: '#6a4a32', support: '#e2d6be', accent: '#3d5a7a', bottom: '#2f2824' },
+  wine: { main: '#7a2e34', support: '#eee2c8', accent: '#3d6639', bottom: '#3a2a2c' },
+};
+export const VILLAGE_OUTFITS: Outfit[] = [
+  { id: 'v_m_coat', sex: 'm', label: 'Sedlák – vlněný kabát a placatá čepice', age: 'adult', top: { ...coatLong('straight', 'buttons'), length: 0.55, collar: 'stand' }, bottom: T('straight'), boots: B('tall', BOOTS.black, '#1d1d20'), hair: { style: 'short', color: '#3b2a22' }, colors: VP.brown, hat: 'cap', scarf: 'none', hands: 'none' },
+  { id: 'v_m_jacket', sex: 'm', label: 'Chalupník – kazajka a beranice', age: 'adult', top: { ...coatLong('straight', 'buttons'), length: 0.25, collar: 'stand', pockets: 'patch' }, bottom: T('loose'), boots: B('tall', BOOTS.brown, '#2b211c'), hair: { style: 'short', color: '#4a3424', beard: true }, colors: VP.loden, hat: 'fitted', scarf: 'wrap', hands: 'gloves' },
+  { id: 'v_m_long', sex: 'm', label: 'Hospodář – dlouhý kabát', age: 'adult', top: { ...coatLong('straight', 'double'), length: 0.72 }, bottom: T('straight'), boots: B('tall', BOOTS.black, '#1d1d20'), hair: { style: 'crop', color: '#2b2220' }, colors: VP.indigo, hat: 'cap', scarf: 'long', hands: 'gloves' },
+  { id: 'v_f_kerchief', sex: 'f', label: 'Hospodyně – kabátek, sukně, šátek', age: 'adult', top: { ...coatLong('fitted', 'buttons'), length: 0.3, collar: 'none' }, bottom: SK(0.95, '#2e2a2c'), boots: B('ankle', BOOTS.black, '#1d1d20'), hair: { style: 'bun', color: '#4a3424' }, colors: VP.brick, hat: 'kerchief', scarf: 'none', hands: 'none' },
+  { id: 'v_f_shawl', sex: 'f', label: 'Selka – dlouhá sukně a vlněná šála', age: 'adult', top: { ...coatLong('fitted', 'buttons'), length: 0.28, collar: 'stand' }, bottom: SK(1.0, '#2e2a2c'), boots: B('ankle', BOOTS.brown, '#2b211c'), hair: { style: 'bun', color: '#6b4a2e' }, colors: VP.indigo, hat: 'kerchief', scarf: 'wrap', hands: 'mittens' },
+  { id: 'v_f_coat', sex: 'f', label: 'Učitelka – vlněný kabát a klobouček', age: 'adult', top: { ...coatLong('fitted', 'buttons'), length: 0.62 }, bottom: SK(0.85, '#2e2a2c'), boots: B('ankle', BOOTS.black, '#1d1d20'), hair: { style: 'bun', color: '#2f2420' }, colors: VP.wine, hat: 'fitted', scarf: 'long', hands: 'gloves' },
+  { id: 'v_s_m', sex: 'm', label: 'Děda – kožich a čepice', age: 'senior', top: { ...coatLong('straight', 'toggle'), length: 0.6, collar: 'stand' }, bottom: T('straight'), boots: B('tall', BOOTS.brown, '#2b211c'), hair: { style: 'short', color: '#cfcac4', beard: true }, colors: VP.ochre, hat: 'cap', scarf: 'wrap', hands: 'gloves' },
+  { id: 'v_s_f', sex: 'f', label: 'Babička – sukně, zástěra, šátek', age: 'senior', top: { ...coatLong('fitted', 'buttons'), length: 0.3, collar: 'none' }, bottom: SK(1.0, '#2e2a2c'), boots: B('ankle', BOOTS.black, '#1d1d20'), hair: { style: 'bun', color: '#dcd6d0' }, colors: VP.loden, hat: 'kerchief', scarf: 'none', hands: 'none' },
+  { id: 'v_k_coat', label: 'Dítě – vlněný kabátek a čepice', age: 'child', top: { ...coatLong('aline', 'buttons'), length: 0.35, collar: 'stand' }, bottom: { kind: 'trousers', width: 'slim', tights: '#3a2a30' }, boots: B('tall', BOOTS.brown, '#2b211c'), hair: { style: 'short', color: '#8a5a2e' }, colors: VP.brick, hat: 'pompom', scarf: 'long', hands: 'mittens' },
+  { id: 'v_k_girl', sex: 'f', label: 'Děvče – kabátek, sukně, šátek', age: 'child', top: { ...coatLong('aline', 'buttons'), length: 0.3, collar: 'none' }, bottom: SK(0.8, '#3a2a30'), boots: B('tall', BOOTS.black, '#1d1d20'), hair: { style: 'pony', color: '#c08a4a' }, colors: VP.indigo, hat: 'kerchief', scarf: 'none', hands: 'mittens' },
+  { id: 'v_k_knit', label: 'Dítě – pletený svetr a kulich', age: 'child', top: { ...coatLong('straight', 'toggle'), length: 0.2, collar: 'stand', material: 'knit' }, bottom: { kind: 'trousers', width: 'straight', tights: '#3a2a30' }, boots: B('tall', BOOTS.black, '#1d1d20'), hair: { style: 'curly', color: '#6b4426' }, colors: VP.loden, hat: 'beanie', scarf: 'long', hands: 'mittens' },
+];
+/** dobový outfit (vesnice) podle seedu, věku a pohlaví; barvy z dobových palet */
+export function villageOutfit(seed: number, age: Outfit['age'], sex?: 'm' | 'f'): Outfit {
+  const pool = VILLAGE_OUTFITS.filter((o) => o.age === age && (!sex || !o.sex || o.sex === sex));
+  const list = pool.length ? pool : VILLAGE_OUTFITS.filter((o) => o.age === age);
+  const h = (k: number) => { const x = Math.sin((seed + 1) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+  const base = list[Math.floor(h(1) * list.length) % list.length];
+  const pals = Object.keys(VP), pk = pals[Math.floor(h(3) * pals.length) % pals.length];
+  return { ...base, id: `${base.id}~${Math.floor(h(9) * 1000)}`, colors: h(2) < 0.35 ? base.colors : VP[pk], hair: { ...base.hair, color: age === 'senior' ? base.hair.color : HAIR_COLORS[age][Math.floor(h(6) * HAIR_COLORS[age].length) % HAIR_COLORS[age].length] } };
 }

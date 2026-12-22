@@ -1,0 +1,264 @@
+{
+  "schemaStatus": "illustrative_not_verified_against_engine",
+  "sceneId": "bohemian_winter_village",
+  "canvas": {
+    "width": 1448,
+    "height": 1086,
+    "aspect": "4:3",
+    "background": "assets/village_background.png"
+  },
+  "seed": 22122026,
+  "simulation": {
+    "fixedHz": 60,
+    "decisionHz": 6,
+    "targetVisiblePeople": [
+      6,
+      10
+    ],
+    "maxVisiblePeople": 14,
+    "spawnIntervalSec": [
+      8,
+      25
+    ],
+    "gestureCooldownSec": [
+      25,
+      90
+    ],
+    "rareEventCooldownSec": [
+      60,
+      180
+    ],
+    "maxConcurrentRareEvents": 1
+  },
+  "perspective": {
+    "coordinateSystem": "normalized image xy; ground anchor at feet; sample adult height in pixels; validate visually",
+    "adultHeightAnchors": [
+      {
+        "xy": [
+          0.63,
+          0.4
+        ],
+        "heightPx": 35
+      },
+      {
+        "xy": [
+          0.56,
+          0.5
+        ],
+        "heightPx": 65
+      },
+      {
+        "xy": [
+          0.68,
+          0.59
+        ],
+        "heightPx": 95
+      },
+      {
+        "xy": [
+          0.88,
+          0.7
+        ],
+        "heightPx": 145
+      },
+      {
+        "xy": [
+          0.95,
+          0.86
+        ],
+        "heightPx": 200
+      }
+    ]
+  },
+  "routes": [
+    {
+      "id": "main_road",
+      "points": [
+        [
+          1.04,
+          0.83
+        ],
+        [
+          0.94,
+          0.76
+        ],
+        [
+          0.88,
+          0.67
+        ],
+        [
+          0.73,
+          0.6
+        ],
+        [
+          0.57,
+          0.53
+        ],
+        [
+          0.6,
+          0.47
+        ],
+        [
+          0.65,
+          0.43
+        ],
+        [
+          0.58,
+          0.39
+        ]
+      ],
+      "bidirectional": true,
+      "endRule": "far endpoint requires validated occlusion or extension; no visible despawn"
+    },
+    {
+      "id": "foreground_crossing",
+      "points": [
+        [
+          -0.05,
+          0.78
+        ],
+        [
+          0.26,
+          0.76
+        ],
+        [
+          0.5,
+          0.75
+        ],
+        [
+          0.76,
+          0.77
+        ],
+        [
+          1.05,
+          0.8
+        ]
+      ],
+      "bidirectional": true
+    }
+  ],
+  "zones": [
+    {
+      "id": "snow_play",
+      "polygon": [
+        [
+          0.15,
+          0.63
+        ],
+        [
+          0.43,
+          0.62
+        ],
+        [
+          0.47,
+          0.72
+        ],
+        [
+          0.17,
+          0.73
+        ]
+      ],
+      "activities": [
+        "snowman",
+        "child_play"
+      ]
+    },
+    {
+      "id": "cottage_shoveling",
+      "polygon": [
+        [
+          0.27,
+          0.56
+        ],
+        [
+          0.39,
+          0.55
+        ],
+        [
+          0.45,
+          0.59
+        ],
+        [
+          0.29,
+          0.62
+        ]
+      ],
+      "activities": [
+        "shovel_snow"
+      ]
+    }
+  ],
+  "props": [
+    {
+      "id": "deciduous_tree",
+      "asset": "assets/deciduous_tree.png",
+      "groundAnchor": [
+        0.12,
+        0.83
+      ],
+      "heightPx": 390
+    },
+    {
+      "id": "lamp",
+      "asset": "assets/lamp.png",
+      "groundAnchor": [
+        0.74,
+        0.66
+      ],
+      "heightPx": 225
+    },
+    {
+      "id": "spruce",
+      "asset": "assets/spruce.png",
+      "groundAnchor": [
+        0.91,
+        0.9
+      ],
+      "heightPx": 340
+    },
+    {
+      "id": "bench",
+      "asset": "assets/bench.png",
+      "groundAnchor": [
+        0.37,
+        0.72
+      ],
+      "heightPx": 88
+    },
+    {
+      "id": "fence",
+      "asset": "assets/fence.png",
+      "groundAnchor": [
+        0.2,
+        0.94
+      ],
+      "heightPx": 105
+    }
+  ],
+  "demographicWeights": {
+    "adult": 60,
+    "senior": 20,
+    "child": 20
+  },
+  "spawnVariantWeights": {
+    "solo_walk": 36,
+    "pair": 14,
+    "family": 12,
+    "shopping_bag": 12,
+    "sled": 8,
+    "firewood": 6,
+    "cane": 5,
+    "dog_walk": 7
+  },
+  "activityWeights": {
+    "ordinary_walk": 75,
+    "minor_gesture": 20,
+    "rare_event": 5
+  },
+  "notes": [
+    "All weights relative, not guaranteed percentages of visible people or time.",
+    "All anchors/routes/props are draft; inspect against art and footprints.",
+    "Remove painted figures before adding live population.",
+    "Reuse available activity modules; disable unavailable ones and normalize remaining weights."
+  ]
+}

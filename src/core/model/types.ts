@@ -157,6 +157,8 @@ export interface NavNode {
   portal?: boolean;
   /** Portál jsou dveře budovy (otevřou se, když jimi někdo prochází). */
   door?: boolean;
+  /** Skrytý vstup v obraze (za maskou hloubky – štít domu, plot): postava se objeví / zmizí přímo v uzlu. */
+  hidden?: boolean;
 }
 
 export interface NavEdge {
@@ -256,7 +258,7 @@ export interface ScheduledEvent {
   waitLimit: number;
 }
 
-export type ExportResolution = '1920x1080' | '3840x2160';
+export type ExportResolution = '1920x1080' | '3840x2160' | '1440x1080' | '2880x2160';
 export interface ExportSettings {
   resolution: ExportResolution;
   fps: 30;
@@ -314,6 +316,8 @@ export interface SceneSettings {
   vectorFigures?: boolean;
   /** U vektorových postav malovaná hlava a obličej z textury (ne vektorová hlava). */
   paintedHeads?: boolean;
+  /** Dobové oblečení kolemjdoucích (venkov 1920–1940: vlněné kabáty, sukně, šátky); chybí = současné. */
+  period?: 'village1930';
   width: number;
   height: number;
   backgroundAssetId: string | null;

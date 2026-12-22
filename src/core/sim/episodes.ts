@@ -15,7 +15,7 @@ import type { World } from '../scene/camera';
 import { cameraFor, toScreen, toWorld } from '../scene/camera';
 import { hashNoise } from '../math/rng';
 
-export type EpisodeType = 'treeLot' | 'decorate' | 'lights' | 'fort' | 'ski';
+export type EpisodeType = 'treeLot' | 'decorate' | 'lights' | 'fort' | 'ski' | 'wood';
 export interface EpisodeConfig {
   id: string; type: EpisodeType; actors: string[]; interval: [number, number]; firstAt?: number;
   /** body scény (px) podle typu: vstup/výstup mimo obraz, pracovní místa… */ pts: Record<string, Vec2>;
@@ -34,6 +34,7 @@ export interface ActorHost {
   hands(a: AgentState, t: [HandTarget | null, HandTarget | null] | null, w?: number): void;
   /** póza celého těla z klíče (kind) s váhou w; null = běžná */ pose(a: AgentState, kind: 'lift' | 'tuck' | 'kneel' | 'squat' | 'bend' | 'reach' | 'ski' | null, w?: number, t?: number, r?: number): void;
   gesture(a: AgentState, fam: string, dur?: number): boolean;
+  /** průchod dveřmi budovy (otevře malované dveře scény), volitelné */ door?(): void;
   log(msg: string, id?: string): void;
 }
 

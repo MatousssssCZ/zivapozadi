@@ -23,7 +23,7 @@ import { ELDER_PROFILES } from '../anim/elderGait';
 import { BLADE_H } from '../sim/rink';
 import type { MotionParams, SkeletonTemplate } from '../anim/skeleton';
 import { bodyOf, templateFor, type BodyProfile } from '../vector/body';
-import { outfitById, outfitFor, carolOutfit, type Outfit } from '../vector/outfit';
+import { outfitById, outfitFor, carolOutfit, villageOutfit, type Outfit } from '../vector/outfit';
 import { figureGeo } from '../vector/figure';
 import type { FootGeom } from '../anim/gaitKinematics';
 
@@ -37,6 +37,9 @@ export function vectorFiguresOn() { return vectorFigures; }
 let paintedHeads = false;
 export function setPaintedHeads(on: boolean) { paintedHeads = on; }
 export function paintedHeadsOn() { return paintedHeads; }
+/** Dobové oblečení scény (`scene.period`) – nastaví simulace při vzniku, stejně jako malované hlavy. */
+let outfitPeriod: string | undefined;
+export function setOutfitPeriod(p: string | undefined) { outfitPeriod = p; }
 
 /**
  * Pohlaví a věk podle malované hlavy (štítky knihovny): muži 01, 02, 05, 06, 09, 10; ženy 03, 04, 07,
@@ -64,7 +67,7 @@ export function vectorPlan(tpl: SkeletonTemplate & { id: string }, app: Characte
   if (routine === 'coachman' && !child) { const b = bodyOf(app.seed, age === 'senior' ? 'senior' : 'adult', 'm'); return { body: b, outfit: carolOutfit(app.seed >> 3, 'adult', 'm'), tpl: templateFor(tpl, b) }; }
   // oblečení podle pohlaví: z malované hlavy (malované hlavy), jinak ze stavby těla (vektorová hlava)
   const sex = child ? undefined : paintedHeads && hid?.sex ? hid.sex : body.sex;
-  return { body, outfit: outfitFor(app.seed >> 3, age, sex), tpl: templateFor(tpl, body) };
+  return { body, outfit: outfitPeriod === 'village1930' ? villageOutfit(app.seed >> 3, age, sex) : outfitFor(app.seed >> 3, age, sex), tpl: templateFor(tpl, body) };
 }
 
 export interface CharacterVisual {
@@ -233,10 +236,11 @@ export function localToScene(cv: CharacterVisual, p: Vec2): Vec2 {
   return { x: cv.x + (cv.mirror ? -p.x : p.x) * cv.scale, y: cv.y + p.y * cv.scale };
 }
 
+const shadeHexC = (hex: string, k: number) => { const n = parseInt(hex.slice(1), 16), f = (v: number) => Math.max(0, Math.min(255, Math.round(v * k))).toString(16).padStart(2, '0'); return `#${f((n >> 16) & 255)}${f((n >> 8) & 255)}${f(n & 255)}`; };
 /** Doplňky (čepice, šála) z outfitu vektorové postavy – sladěné barvy, stabilní ze seedu. */
 function specOfOutfit(of: Outfit, seed: number): AccessorySpec {
   const c = of.colors;
-  return { cape: of.cape, hat: of.hat === 'fitted' ? 'beanie' : of.hat, hatColor: of.hat === 'tophat' ? '#211e24' : of.hat === 'bonnet' ? c.support : of.hat === 'fitted' ? c.support : c.accent, hatColor2: of.hat === 'tophat' || of.hat === 'bonnet' ? c.accent : c.support, hatStripes: (seed & 3) === 1, slouch: of.hat === 'fitted' ? 0 : ((seed >> 4) % 5) * 0.05,
+  return { cape: of.cape, hat: of.hat === 'fitted' ? 'beanie' : of.hat, hatColor: of.hat === 'tophat' ? '#211e24' : of.hat === 'kerchief' ? c.accent : of.hat === 'cap' ? shadeHexC(c.main, 0.6) : of.hat === 'bonnet' ? c.support : of.hat === 'fitted' ? c.support : c.accent, hatColor2: of.hat === 'tophat' || of.hat === 'bonnet' ? c.accent : of.hat === 'kerchief' ? c.support : c.support, hatStripes: (seed & 3) === 1, slouch: of.hat === 'fitted' ? 0 : ((seed >> 4) % 5) * 0.05,
     scarf: of.scarf, scarfColor: of.scarf === 'tube' ? c.support : c.accent, scarfColor2: c.support, scarfStripes: (seed & 4) === 4, tailLen: 0.9 + ((seed >> 6) % 4) * 0.1, mittens: false, mittenColor: c.accent, mittenCuff: c.support };
 }
 

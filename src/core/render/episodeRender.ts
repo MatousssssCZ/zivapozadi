@@ -11,6 +11,7 @@ import { DECO_TREE_H, hookWorld, ornsOf, ornSwing, decoData, boxLeft, ORN_COLORS
 import { characterVisual, localToScene } from './characterPose';
 import { skiPath, skiAt, skiData, skiTracks, SKI } from '../sim/ep/ski';
 import { fortWorld, fortData, slotWorld, FORT } from '../sim/ep/fort';
+import { woodWorld, WOOD } from '../sim/ep/wood';
 import { lightHooks, lightsWorld, lightsData, ladderBase, facadeZ, STEP_H, LADDER_STEPS, HOOK_N } from '../sim/ep/lights';
 import type { AgentState } from '../sim/types';
 import { depthScaleAt } from '../scene/geometry';
@@ -161,6 +162,12 @@ export function episodeItems(ctx: Ctx, project: ProjectFile, sim: Simulation, ca
   const items: Item[] = [], h = sim.actorHostPublic();
   for (const c of project.episodes ?? []) {
     const st = sim.state.episodes?.[c.id];
+    if (c.type === 'wood') {
+      // hranice polen: řady čel polen (letokruhy) podél zdi, sněhová čepice na vrchu; ubývá po polenech
+      const P = toWorldOf(project, c.pts.pile), n = st ? woodWorld(st, sim.time()).logs : WOOD.start;
+      const g = toScreen(cam, P), ppm = depthScaleAt(project.scene.depth, g.y) / Q;
+      items.push({ key: g.y - 2, tie: 40, draw: () => drawWoodpile(ctx, cam, P, n, ppm) });
+    }
     if (c.type === 'decorate') {
       const Tw = toWorldOf(project, c.pts.tree), g = toScreen(cam, Tw), ppm = depthScaleAt(project.scene.depth, g.y) / Q, t = sim.time();
       const orn = st ? ornsOf(st) : [];
@@ -273,4 +280,34 @@ export function episodeItems(ctx: Ctx, project: ProjectFile, sim: Simulation, ca
     }
   }
   return items;
+}
+
+/** hranice polen (svět): WOOD.rows řad po 7 polenech, plní se odspodu zleva; čela k divákovi */
+function drawWoodpile(ctx: Ctx, cam: Camera, P: World, n: number, ppm: number) {
+  const per = Math.ceil(WOOD.max / WOOD.rows), r = 0.085, w = per * r * 2.05;
+  ctx.save();
+  // podložka (dvě latě) a stín
+  const a = toScreen(cam, { X: P.X - w / 2 - 0.05, Z: P.Z }), b = toScreen(cam, { X: P.X + w / 2 + 0.05, Z: P.Z });
+  ctx.fillStyle = 'rgba(90,100,140,0.25)'; ctx.beginPath(); ctx.ellipse((a.x + b.x) / 2, a.y + 0.02 * ppm, (b.x - a.x) / 2 + 0.1 * ppm, 0.1 * ppm, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#5a3d28'; ctx.fillRect(a.x, a.y - 0.05 * ppm, b.x - a.x, 0.05 * ppm);
+  let top = 0;
+  for (let i = 0; i < n; i++) {
+    const row = Math.floor(i / per), k = i % per, X = P.X - w / 2 + r + k * r * 2.05 + (row % 2) * r * 0.5, H = 0.05 + r + row * r * 1.8;
+    const p = toScreen(cam, { X, Z: P.Z }, H), R = r * ppm * (0.9 + 0.15 * ((i * 7) % 3) / 2);
+    ctx.fillStyle = ['#6b4a32', '#5e412c', '#7a5536'][i % 3]; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, 7); ctx.fill();
+    ctx.fillStyle = '#d6ad78'; ctx.beginPath(); ctx.arc(p.x, p.y, R * 0.78, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(130,85,45,0.55)'; ctx.lineWidth = Math.max(0.4, R * 0.12); ctx.beginPath(); ctx.arc(p.x, p.y, R * 0.42, 0, 7); ctx.stroke();
+    ctx.strokeStyle = 'rgba(40,28,20,0.6)'; ctx.lineWidth = Math.max(0.4, R * 0.1); ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, 7); ctx.stroke();
+    top = Math.max(top, H + r);
+  }
+  // sněhová čepice nad hranicí (jen když je co pokrýt)
+  if (n > 0) {
+    const rows = Math.ceil(n / per), cnt = rows > 1 ? per : n, x0 = P.X - w / 2, x1 = x0 + cnt * r * 2.05 + r * 0.5;
+    const l = toScreen(cam, { X: x0, Z: P.Z }, top), rr = toScreen(cam, { X: x1, Z: P.Z }, top);
+    ctx.fillStyle = '#f4f7ff'; ctx.strokeStyle = 'rgba(120,135,185,0.6)'; ctx.lineWidth = Math.max(0.5, 0.012 * ppm);
+    ctx.beginPath(); ctx.moveTo(l.x - 0.03 * ppm, l.y + 0.02 * ppm);
+    for (let j = 0; j <= 6; j++) { const u = j / 6; ctx.lineTo(l.x + (rr.x - l.x) * u, l.y - (0.05 + 0.025 * Math.sin(j * 2.3)) * ppm); }
+    ctx.lineTo(rr.x + 0.03 * ppm, rr.y + 0.02 * ppm); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
 }

@@ -71,7 +71,7 @@ export function ExportDialog() {
         <div className="modal-title">Export videa ({isWeb ? 'MP4' : `${(ex.container ?? 'mp4').toUpperCase()}, ${(ex.bitDepth ?? 8) === 10 ? 'HEVC 10 bit' : 'H.264'}`})</div>
         <div className="modal-body">
           <Section title="Obraz">
-            <Row label="Rozlišení"><Select<ExportResolution> value={ex.resolution} options={[{ value: '1920x1080', label: '1920 × 1080 (Full HD)' }, { value: '3840x2160', label: '3840 × 2160 (4K UHD)' }]} onChange={(v) => set('Rozlišení exportu', (e) => { e.resolution = v; })} /></Row>
+            <Row label="Rozlišení"><Select<ExportResolution> value={ex.resolution} options={Math.abs(p.scene.width / p.scene.height - 4 / 3) < 0.01 ? [{ value: '1440x1080', label: '1440 × 1080 (4:3)' }, { value: '2880x2160', label: '2880 × 2160 (4:3, 4K)' }] : [{ value: '1920x1080', label: '1920 × 1080 (Full HD)' }, { value: '3840x2160', label: '3840 × 2160 (4K UHD)' }]} onChange={(v) => set('Rozlišení exportu', (e) => { e.resolution = v; })} /></Row>
             <Row label="Snímková frekvence"><span>30 fps</span></Row>
             <Row label="Kvalita (CRF, nižší = lepší)"><NumField value={ex.crf} min={12} max={32} onCommit={(v) => set('Kvalita', (e) => { e.crf = Math.round(v); })} /></Row>
             {isWeb && <Row label="Souběžně kreslit snímků" hint={`Počet kreslících vláken (každé kreslí na grafické kartě každý N-tý snímek). 0 = podle jader (teď ${Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1))}); 1 = postupně. Výsledek je vizuálně stejný (rozdíl jen v dobíhání bambulí a ocasů, okem nerozeznatelný).`}><NumField value={ex.workers ?? 0} min={0} max={16} step={1} onCommit={(v) => set('Souběžné kreslení', (e) => { e.workers = Math.round(v); })} /></Row>}

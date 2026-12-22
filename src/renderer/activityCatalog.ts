@@ -7,7 +7,7 @@ import type { Simulation } from '../core/sim/simulation';
 import type { TrickKind } from '../core/sim/rink';
 import type { FallVariant } from '../core/anim/fallPoses';
 
-export type SceneKey = 'liberec' | 'tram' | 'pastel' | 'hory' | 'ulice';
+export type SceneKey = 'liberec' | 'tram' | 'pastel' | 'hory' | 'ulice' | 'vesnicka';
 export type Status = 'done' | 'partial' | 'blocked' | 'todo';
 export interface R { ok: boolean; msg: string }
 export interface FollowUp { label: string; run: (sim: Simulation) => R | string; hint?: string }
@@ -76,9 +76,10 @@ export const CATALOG: CatalogEntry[] = [
   { id: 'A08', code: 'A08', name: 'Stavba sněhové pevnosti', group: 'Sníh', scene: 'tram', status: 'done', desc: 'Dvě děti: jedno nabírá sníh v dřepu (hrouda roste v dlaních) a nosí ji oběma rukama, druhé pokládá a uhlazuje; v polovině si role vymění. Zeď roste po jednotlivých hroudách, v místě odběru vzniká prohlubeň. Hotová vrstva zůstane, další epizoda přidá další.', start: (s) => s.episodeNow('ep_pevnost'), focus: { x: 1250, y: 760, w: 640, h: 330 }, actions: [{ label: 'Přistavět další vrstvu', run: (s) => s.episodeNow('ep_pevnost') }] },
   { id: 'A11', code: 'A11', name: 'Zdobení venkovního stromku', group: 'Rodina', scene: 'tram', status: 'done', desc: 'Rodič přinese krabici s ozdobami, dítě vybírá ozdoby; nízké větve zdobí samo, vysoké podá rodiči (předání rukama), zavěšené ozdoby se kývají a zůstanou. Krabice ubývá, obsazené háčky se znovu nepoužijí.', start: (s) => s.episodeNow('ep_zdobeni'), follow: () => 'ch_herec_dite', actions: [{ label: 'Další zdobení', run: (s) => s.episodeNow('ep_zdobeni') }] },
   { id: 'A12', code: 'A12', name: 'Světýlka ve výloze', group: 'Péče o obchod', scene: 'tram', status: 'done', desc: 'Květinářka přinese štafle, vystoupá po stupních, upevňuje úseky řetězu na háčky (průvěs z konečné délky), sestoupí a přenese štafle, nakonec stiskne vypínač – světla se rozsvítí až tímto gestem.', start: (s) => s.episodeNow('ep_svetylka'), focus: { x: 560, y: 360, w: 520, h: 420 }, follow: () => 'ch_kvetinarka' },
+  { id: 'V02', code: 'V02', name: 'Nošení dříví', group: 'Vesnice', scene: 'vesnicka', status: 'done', desc: 'Obyvatelka žlutého domu vyjde dveřmi (dveře se otevřou), dojde k hranici polen za plotem, třikrát se předkloní a nabere polena do náruče (hranice ubývá po polenech), s náručí jde pomaleji zpět a zajde dovnitř. Hranice je trvalý stav – pomalu přibývá (štípání za domem). Druhá domácnost nosí dříví od podezdívky levé chalupy.', start: (s) => s.episodeNow('ep_drivi_d'), focus: { x: 1150, y: 430, w: 290, h: 210 }, follow: () => 'd_anna', actions: [{ label: 'Další náruč (žlutý dům)', run: (s) => s.episodeNow('ep_drivi_d') }, { label: 'Levá chalupa', run: (s) => s.episodeNow('ep_drivi_a') }] },
   { id: 'A13', code: 'A13', name: 'Vybírání a odnášení stromku', group: 'Rodina', scene: 'tram', status: 'done', desc: 'Dva dospělí prohlížejí stromky (pohled od paty ke špičce), jeden ukáže, druhý obejde stromek. Vytáhnou ho ze stojanu, sklopí, převezmou úchopy a nesou ho téměř vodorovně; zadní jde po stopě předního. Stromek zmizí z nabídky až při zvednutí.', start: (s) => s.episodeNow('ep_stromky'), follow: () => 'ch_herec2', actions: [{ label: 'Další pár pro stromek', run: (s) => s.episodeNow('ep_stromky') }] },
   { id: 'A16', code: 'A16', name: 'Fotografování', group: 'Drobné situace', scene: 'liberec', status: 'partial', desc: 'Focení u stromu telefonem (skutečná rekvizita v obou rukou). Chybí fotograf a seskupená rodina.' },
 ];
 
 export const STATUS_LABEL: Record<Status, string> = { done: 'hotovo', partial: 'částečně', blocked: 'chybí podklad', todo: 'zatím chybí' };
-export const SCENE_LABEL: Record<SceneKey, string> = { liberec: 'Liberec – živý trh', tram: 'Vánoční tramvajová ulice', pastel: 'Pastelové kluziště', hory: 'Horské městečko', ulice: 'Zasněžená ulice' };
+export const SCENE_LABEL: Record<SceneKey, string> = { liberec: 'Liberec – živý trh', tram: 'Vánoční tramvajová ulice', pastel: 'Pastelové kluziště', hory: 'Horské městečko', ulice: 'Zasněžená ulice', vesnicka: 'Živá zimní vesnička' };

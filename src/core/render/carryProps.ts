@@ -62,6 +62,20 @@ function shadeHex(hex: string, k: number) {
   const n = parseInt(hex.slice(1), 16), f = (v: number) => Math.max(0, Math.min(255, Math.round(v * k)));
   return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
 }
+/** náruč polen: 5–6 štípaných polen napříč před hrudí (čela polen s letokruhy k divákovi při pohledu zboku) */
+export function drawLogs(ctx: Ctx, c: V, fx: number, v: number) {
+  const n = v ? 6 : 5, L = 0.42 * M, r = 0.055 * M;
+  ctx.save(); ctx.translate(c.x, c.y);
+  for (let i = 0; i < n; i++) {
+    const row = i < 3 ? 0 : i < 5 ? 1 : 2, k = i < 3 ? i : i < 5 ? i - 3 : 0, cnt = row === 0 ? 3 : row === 1 ? 2 : 1;
+    const x = (k - (cnt - 1) / 2) * r * 1.9 * (0.35 + 0.65 * Math.abs(fx)), y = -row * r * 1.6;
+    const len = L * (1 - Math.abs(fx)) * 0.9 + r * 2;
+    // tělo polena (kůra) – při bočním pohledu vidět čelo, zepředu délka
+    ctx.beginPath(); ctx.ellipse(x, y, Math.max(r, len / 2), r, 0, 0, Math.PI * 2); fillOut(ctx, ['#6b4a32', '#7a5536', '#5e412c'][i % 3], 0.01 * M);
+    if (Math.abs(fx) > 0.4) { ctx.beginPath(); ctx.arc(x + Math.sign(fx) * Math.max(0, len / 2 - r) , y, r * 0.82, 0, Math.PI * 2); fillOut(ctx, '#d9b07a', 0.008 * M); ctx.strokeStyle = 'rgba(120,80,40,0.5)'; ctx.beginPath(); ctx.arc(x + Math.sign(fx) * Math.max(0, len / 2 - r), y, r * 0.4, 0, Math.PI * 2); ctx.stroke(); }
+  }
+  ctx.restore();
+}
 const mid = (a: V, b: V, k = 0.5): V => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
 
 /** batoh / brašna: tělo trupu (pánev → krk) a strana zad podle pohledu */
@@ -135,6 +149,7 @@ export function drawCarry(ctx: Ctx, P: SkeletonPose, c: CarryState, pass: 'back'
       if (c.v === 0 && pass === 'front') box(ctx, mid(near.joint, near.end, 0.35), 0.22 * M, 0.16 * M, '#b3262f', '#e8c45a', false, -0.1);
       if (c.v === 1 && pass === 'front') box(ctx, chest(0.3, 0.17 + 0.05 * fk), (0.3 + 0.12 * (1 - fk)) * M, 0.3 * M, '#2f6b48', '#c8343b');
       break;
+    case 'wood': if (pass === ((P.view === 'back' || P.view === 'back3q') ? 'back' : 'front')) drawLogs(ctx, chest(0.22, 0.2 + 0.05 * fk), fx, c.v); break; // zezadu je náruč za tělem
     case 'parcel': if (pass === 'front') box(ctx, chest(0.25, 0.18 + 0.05 * fk), (0.32 + 0.14 * (1 - fk)) * M, 0.3 * M, '#b88d5a', null, true); break;
     case 'flowers':
       if (c.v === 0 && pass === 'front') {

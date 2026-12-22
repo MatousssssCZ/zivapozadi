@@ -11,7 +11,7 @@ import { ALL_DIRECTIONS, resolveDirection, resolveClip, type CharacterManifest }
 import { trackViewChange, trackHeading, initialAnimState, playAction, stepAnimator, stopAction } from '../anim/animator';
 import { getActivity } from '../activities/registry';
 import { coffeeFreeSlots } from '../activities/coffee';
-import { characterVisual, localToScene, gaitContextFor, setVectorFigures, setPaintedHeads, VECTOR_ENV, headIdentity } from '../render/characterPose';
+import { characterVisual, localToScene, gaitContextFor, setVectorFigures, setPaintedHeads, setOutfitPeriod, VECTOR_ENV, headIdentity } from '../render/characterPose';
 import { depthScaleAt } from '../scene/geometry';
 import { Reservations } from './reservations';
 import { directionFromAngle, edgeKey } from './movement';
@@ -63,6 +63,7 @@ import './ep/decorate';
 import './ep/lights';
 import './ep/fort';
 import './ep/ski';
+import './ep/wood';
 import { stepPram, newPramState, pramObstacle, type PramHost } from './pram';
 import { maybeCarryMitten, mittenBusy, stepMitten, type MittenHost } from './mitten';
 import { stepSnowman, startSnowman, abortSnowman, finishSession, snowmanZoneFree, type SessionHost } from '../activities/snowman';
@@ -101,6 +102,7 @@ export class Simulation {
     // vektorové postavy jsou nastavení scény (mění i kotvy chodidel → platí od vzniku simulace)
     setVectorFigures(VECTOR_ENV || project.scene.vectorFigures === true);
     setPaintedHeads(project.scene.paintedHeads === true);
+    setOutfitPeriod(project.scene.period);
     this.graph = buildNavGraph(project);
     this.objects = new Map(project.objects.map((o) => [o.id, o]));
     this.zones = new Map(project.zones.map((z) => [z.id, z]));
@@ -1018,6 +1020,7 @@ export class Simulation {
       pose: (x, kind, w = 1, t = 0, r) => { x.anim.sit = kind && w > 0.001 ? { kind: kind as never, t, dur: 1e9, w, r } : null; },
       gesture: (x, fam, dur) => self.sessionHost().gesture(x, fam as never, dur ? { dur } : {}),
       log: (m, id) => self.log('info', m, id),
+      door: () => self.passDoor(self.time() + 0.8),
     });
   }
   private stepEpisodes() {
@@ -2430,7 +2433,7 @@ export class Simulation {
    * při odchodu tam dojde a teprve pak zmizí. Dveře budovy: null (objeví se / zmizí ve dveřích).
    */
   private offscreenBeyond(pid: string, a: AgentState): World | null {
-    const n = this.graph.nodes.get(pid); if (!n || n.door) return null;
+    const n = this.graph.nodes.get(pid); if (!n || n.door || this.navHidden(pid)) return null;
     const cam = this.cam();
     // směr ven v obraze (od sousedního uzlu ke vstupu), nejvýš 40° od vodorovné: malované pohledy jsou
     // šikmé – kolmý příchod zespodu / odchod nahoru by byl „strmá“ chůze
@@ -2450,6 +2453,8 @@ export class Simulation {
     return toWorld(cam, { x: n.x + dx * 3000, y: n.y + dy * 3000 });
   }
 
+  /** skrytý vstup za maskou (NavNode.hidden) */
+  private navHidden(id: string): boolean { return !!this.project.nav.nodes.find((x) => x.id === id)?.hidden; }
   private portals(): string[] { return this.project.nav.nodes.filter((n) => n.portal && this.graph.nodes.has(n.id)).map((n) => n.id); }
 
   /** Návštěvník vstoupí do scény vstupem (z místa mimo obraz). */
@@ -2465,7 +2470,7 @@ export class Simulation {
     // příchod vždy z místa mimo obraz (za vstupem); jen dveřmi budovy přímo ve dveřích
     const P0 = this.offscreenBeyond(pid, a) ?? Pn;
     const out = { X: P0.X - Pn.X, Z: P0.Z - Pn.Z }, oL = Math.hypot(out.X, out.Z) || 1, ou = { X: out.X / oL, Z: out.Z / oL };
-    const spot = this.freeSpot(a, n.door
+    const spot = this.freeSpot(a, n.door || this.navHidden(pid)
       ? [P0, ...[0.7, 1.4, 2.1].flatMap((r) => [{ X: P0.X, Z: P0.Z + r }, { X: P0.X, Z: P0.Z - r }, { X: P0.X - Math.sign(P0.X || 1) * r, Z: P0.Z }])]
       : [0, 0.7, 1.4, 2.1].flatMap((r) => [{ X: P0.X + ou.X * r, Z: P0.Z + ou.Z * r }, { X: P0.X + ou.X * r - ou.Z * 0.7, Z: P0.Z + ou.Z * r + ou.X * 0.7 }, { X: P0.X + ou.X * r + ou.Z * 0.7, Z: P0.Z + ou.Z * r - ou.X * 0.7 }]));
     if (!spot) { a.hidden = true; a.visit = { mode: 'offstage', until: t + 1.5, since: t }; return; }
@@ -2475,7 +2480,7 @@ export class Simulation {
     a.anim.walkBlend = 0; a.anim.settle = null; a.anim.anchors = undefined; a.anim.anchorsXY = undefined;
     a.visit = { mode: 'choose', until: t, since: t };
     // z místa mimo obraz nejdřív dojít ke vstupu (pak se rozhodne, kam dál – trasa naváže)
-    if (!n.door) { this.sessionHost().walkPath(a, [{ x: n.x, y: n.y }], 'příchod'); a.speedFactor = 1; a.visit = { mode: 'choose', until: t + 0.05, since: t }; }
+    if (!n.door && !this.navHidden(pid)) { this.sessionHost().walkPath(a, [{ x: n.x, y: n.y }], 'příchod'); a.speedFactor = 1; a.visit = { mode: 'choose', until: t + 0.05, since: t }; }
     this.assignCarry(a);
     // stálý druhý z dvojice přichází s ním
     const f = this.state.agents.find((x) => x.follow?.leaderId === a.id);

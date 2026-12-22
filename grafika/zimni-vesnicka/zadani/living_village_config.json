@@ -1,0 +1,839 @@
+{
+  "schemaStatus": "design_example_not_engine_verified",
+  "sceneId": "bohemian_winter_village",
+  "seed": 22122026,
+  "geometryReference": "scene_config.json; SCENAR_A_PERSPEKTIVA.md overrides proposed route; validate all anchors",
+  "simulation": {
+    "residentPopulation": 28,
+    "targetOutdoorPeople": [
+      6,
+      10
+    ],
+    "maxOutdoorPeopleIncludingGuests": 14,
+    "targetConcurrentPurposefulActivities": [
+      2,
+      4
+    ],
+    "maxConcurrentRareEvents": 1,
+    "globalRareCooldownSec": [
+      120,
+      240
+    ],
+    "fixedHz": 60,
+    "decisionHz": 6,
+    "persistWorld": true,
+    "indoorSimulation": "logical",
+    "hostVisitorEnabled": true
+  },
+  "presets": {
+    "calm": [
+      4,
+      7
+    ],
+    "normal": [
+      6,
+      10
+    ],
+    "lively": [
+      9,
+      14
+    ]
+  },
+  "clock": {
+    "lightingMode": "fixed_day",
+    "routineMode": "fixed_afternoon",
+    "fixedRoutineHour": 14,
+    "fullCycleVideoMinutes": 120,
+    "animationSpeedMultiplier": 1.0
+  },
+  "weather": {
+    "snowfall": "light",
+    "wind": "light",
+    "temperatureMode": "winter",
+    "trackDecayEnabled": true
+  },
+  "households": [
+    {
+      "id": "A",
+      "locationId": "home_left",
+      "residents": [
+        {
+          "id": "A_adult_1",
+          "ageGroup": "adult",
+          "appearanceSeed": 1
+        },
+        {
+          "id": "A_adult_2",
+          "ageGroup": "adult",
+          "appearanceSeed": 2
+        },
+        {
+          "id": "A_senior_1",
+          "ageGroup": "senior",
+          "appearanceSeed": 3
+        },
+        {
+          "id": "A_child_1",
+          "ageGroup": "child",
+          "appearanceSeed": 4
+        },
+        {
+          "id": "A_child_2",
+          "ageGroup": "child",
+          "appearanceSeed": 5
+        }
+      ],
+      "initialWoodStock": 8,
+      "initialWaterStock": 6,
+      "initialFoodStock": 8
+    },
+    {
+      "id": "B",
+      "locationId": "home_left_back",
+      "residents": [
+        {
+          "id": "B_adult_1",
+          "ageGroup": "adult",
+          "appearanceSeed": 101
+        },
+        {
+          "id": "B_senior_1",
+          "ageGroup": "senior",
+          "appearanceSeed": 102
+        },
+        {
+          "id": "B_senior_2",
+          "ageGroup": "senior",
+          "appearanceSeed": 103
+        }
+      ],
+      "initialWoodStock": 8,
+      "initialWaterStock": 6,
+      "initialFoodStock": 8
+    },
+    {
+      "id": "C",
+      "locationId": "home_right_small",
+      "residents": [
+        {
+          "id": "C_adult_1",
+          "ageGroup": "adult",
+          "appearanceSeed": 201
+        },
+        {
+          "id": "C_adult_2",
+          "ageGroup": "adult",
+          "appearanceSeed": 202
+        },
+        {
+          "id": "C_child_1",
+          "ageGroup": "child",
+          "appearanceSeed": 203
+        },
+        {
+          "id": "C_child_2",
+          "ageGroup": "child",
+          "appearanceSeed": 204
+        }
+      ],
+      "initialWoodStock": 8,
+      "initialWaterStock": 6,
+      "initialFoodStock": 8
+    },
+    {
+      "id": "D",
+      "locationId": "home_right_large",
+      "residents": [
+        {
+          "id": "D_adult_1",
+          "ageGroup": "adult",
+          "appearanceSeed": 301
+        },
+        {
+          "id": "D_adult_2",
+          "ageGroup": "adult",
+          "appearanceSeed": 302
+        },
+        {
+          "id": "D_senior_1",
+          "ageGroup": "senior",
+          "appearanceSeed": 303
+        },
+        {
+          "id": "D_child_1",
+          "ageGroup": "child",
+          "appearanceSeed": 304
+        }
+      ],
+      "initialWoodStock": 8,
+      "initialWaterStock": 6,
+      "initialFoodStock": 8
+    },
+    {
+      "id": "E",
+      "locationId": "farm_offscreen",
+      "residents": [
+        {
+          "id": "E_adult_1",
+          "ageGroup": "adult",
+          "appearanceSeed": 401
+        },
+        {
+          "id": "E_adult_2",
+          "ageGroup": "adult",
+          "appearanceSeed": 402
+        },
+        {
+          "id": "E_senior_1",
+          "ageGroup": "senior",
+          "appearanceSeed": 403
+        },
+        {
+          "id": "E_child_1",
+          "ageGroup": "child",
+          "appearanceSeed": 404
+        },
+        {
+          "id": "E_child_2",
+          "ageGroup": "child",
+          "appearanceSeed": 405
+        }
+      ],
+      "initialWoodStock": 8,
+      "initialWaterStock": 6,
+      "initialFoodStock": 8
+    },
+    {
+      "id": "F",
+      "locationId": "home_church",
+      "residents": [
+        {
+          "id": "F_adult_1",
+          "ageGroup": "adult",
+          "appearanceSeed": 501
+        },
+        {
+          "id": "F_adult_2",
+          "ageGroup": "adult",
+          "appearanceSeed": 502
+        },
+        {
+          "id": "F_senior_1",
+          "ageGroup": "senior",
+          "appearanceSeed": 503
+        }
+      ],
+      "initialWoodStock": 8,
+      "initialWaterStock": 6,
+      "initialFoodStock": 8
+    },
+    {
+      "id": "G",
+      "locationId": "home_distant",
+      "residents": [
+        {
+          "id": "G_adult_1",
+          "ageGroup": "adult",
+          "appearanceSeed": 601
+        },
+        {
+          "id": "G_adult_2",
+          "ageGroup": "adult",
+          "appearanceSeed": 602
+        },
+        {
+          "id": "G_child_1",
+          "ageGroup": "child",
+          "appearanceSeed": 603
+        },
+        {
+          "id": "G_child_2",
+          "ageGroup": "child",
+          "appearanceSeed": 604
+        }
+      ],
+      "initialWoodStock": 8,
+      "initialWaterStock": 6,
+      "initialFoodStock": 8
+    }
+  ],
+  "animals": [
+    {
+      "id": "dog_A",
+      "householdId": "A",
+      "kind": "dog"
+    },
+    {
+      "id": "cat_B",
+      "householdId": "B",
+      "kind": "cat"
+    },
+    {
+      "id": "horse_E",
+      "householdId": "E",
+      "kind": "horse"
+    },
+    {
+      "id": "hens_E",
+      "householdId": "E",
+      "kind": "flock",
+      "count": 4
+    }
+  ],
+  "guests": [
+    {
+      "id": "postman",
+      "entry": "offscreen_validated"
+    }
+  ],
+  "zoneCapacities": {
+    "Z01": 2,
+    "Z02": 2,
+    "Z03": 3,
+    "Z04": 6,
+    "Z05": 4,
+    "Z06": 2,
+    "Z07": 3,
+    "Z08": 1,
+    "Z09": 3,
+    "Z10": 0
+  },
+  "activities": [
+    {
+      "id": "A01",
+      "priority": "P0",
+      "label": "Odhrnování sněhu",
+      "desiredEnabled": true,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 8
+    },
+    {
+      "id": "A02",
+      "priority": "P0",
+      "label": "Nošení dříví",
+      "desiredEnabled": true,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 8
+    },
+    {
+      "id": "A03",
+      "priority": "P1",
+      "label": "Štípání",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A04",
+      "priority": "P1",
+      "label": "Zametání zápraží",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A05",
+      "priority": "P1",
+      "label": "Nabírání vody",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A06",
+      "priority": "P1",
+      "label": "Nákup/pekařství",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A07",
+      "priority": "P1",
+      "label": "Pošťák",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A08",
+      "priority": "P1",
+      "label": "Rozvoz zásob",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A09",
+      "priority": "P1",
+      "label": "Krmení slepic",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A10",
+      "priority": "P1",
+      "label": "Seno pro koně",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A11",
+      "priority": "P0",
+      "label": "Krmení ptáků",
+      "desiredEnabled": true,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 8
+    },
+    {
+      "id": "A12",
+      "priority": "P0",
+      "label": "Rodič s dítětem",
+      "desiredEnabled": true,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 8
+    },
+    {
+      "id": "A13",
+      "priority": "P1",
+      "label": "Tažení dětských saní",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A14",
+      "priority": "P1",
+      "label": "Sáňkování",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A15",
+      "priority": "P0",
+      "label": "Stavba sněhuláka",
+      "desiredEnabled": true,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 8
+    },
+    {
+      "id": "A16",
+      "priority": "P1",
+      "label": "Koulovačka",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A17",
+      "priority": "P1",
+      "label": "Sněhový anděl",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A18",
+      "priority": "P0",
+      "label": "Pozdrav a rozhovor",
+      "desiredEnabled": true,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 8
+    },
+    {
+      "id": "A19",
+      "priority": "P0",
+      "label": "Procházka seniora",
+      "desiredEnabled": true,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 8
+    },
+    {
+      "id": "A20",
+      "priority": "P1",
+      "label": "Návštěva",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A21",
+      "priority": "P1",
+      "label": "Cesta do kostela",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A22",
+      "priority": "P2",
+      "label": "Věšení prádla",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A23",
+      "priority": "P1",
+      "label": "Odpočinek na lavičce",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A24",
+      "priority": "P2",
+      "label": "Lampář",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A25",
+      "priority": "P2",
+      "label": "Koledníci",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A26",
+      "priority": "P2",
+      "label": "Zdobení venkovního stromku",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A27",
+      "priority": "P0",
+      "label": "Pes s majitelem",
+      "desiredEnabled": true,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 8
+    },
+    {
+      "id": "A28",
+      "priority": "P1",
+      "label": "Samostatná kočka",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A29",
+      "priority": "P2",
+      "label": "Veverka",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A30",
+      "priority": "P0",
+      "label": "Obyčejná cesta",
+      "desiredEnabled": true,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 8
+    },
+    {
+      "id": "A31",
+      "priority": "P1",
+      "label": "Péče o dítě",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A32",
+      "priority": "P2",
+      "label": "Pozornost a pomoc sousedovi",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    },
+    {
+      "id": "A33",
+      "priority": "P2",
+      "label": "Dětský obrázek ve sněhu",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "cooldownSec": [
+        60,
+        240
+      ],
+      "relativeWeight": 4
+    }
+  ],
+  "rareEvents": [
+    {
+      "id": "R01",
+      "label": "Kočka ukradne rybu",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "intervalSec": [
+        1200,
+        2400
+      ]
+    },
+    {
+      "id": "R02",
+      "label": "Pes sebere rukavici",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "intervalSec": [
+        900,
+        1800
+      ]
+    },
+    {
+      "id": "R03",
+      "label": "Dítě se překlopí se saněmi",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "intervalSec": [
+        300,
+        900
+      ]
+    },
+    {
+      "id": "R04",
+      "label": "Sníh sjede ze střechy",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "intervalSec": [
+        600,
+        1500
+      ]
+    },
+    {
+      "id": "R05",
+      "label": "Veverka přeběhne cestu",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "intervalSec": [
+        300,
+        900
+      ]
+    },
+    {
+      "id": "R06",
+      "label": "Druhý malý sněhulák",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "intervalSec": [
+        1200,
+        2400
+      ]
+    },
+    {
+      "id": "R07",
+      "label": "Sněhová koule zasáhne dospělého",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "intervalSec": [
+        900,
+        1800
+      ]
+    },
+    {
+      "id": "R08",
+      "label": "Kůň se na chvíli zastaví",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "intervalSec": [
+        1800,
+        3600
+      ]
+    },
+    {
+      "id": "R09",
+      "label": "Soused pomůže",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "intervalSec": [
+        600,
+        1200
+      ]
+    },
+    {
+      "id": "R10",
+      "label": "Koledníci",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "intervalSec": [
+        1200,
+        2400
+      ]
+    },
+    {
+      "id": "R11",
+      "label": "Srdce ve sněhu",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "intervalSec": [
+        900,
+        1800
+      ]
+    },
+    {
+      "id": "R12",
+      "label": "Kočka pozoruje a zkusí chytit ptáka",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "intervalSec": [
+        600,
+        1500
+      ]
+    },
+    {
+      "id": "R13",
+      "label": "Drobné uklouznutí",
+      "desiredEnabled": false,
+      "activationPolicy": "only_when_dependencies_validated",
+      "intervalSec": [
+        600,
+        1200
+      ]
+    }
+  ],
+  "notes": [
+    "All values are initial design defaults, not measured data or verified engine schema.",
+    "DesiredEnabled is user preference, never activate until assets, zone and existing implementation validated.",
+    "Z10 sled slope disabled until safe continuous route validated.",
+    "Household stocks are abstract units.",
+    "Living configuration overrides independent random resident spawning; guests remain separate.",
+    "Retouch painted people before using affected routes."
+  ]
+}

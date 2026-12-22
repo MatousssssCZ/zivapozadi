@@ -14,15 +14,15 @@ import type { AgentState } from './types';
 import type { HandTarget } from '../anim/animator';
 import { hashNoise } from '../math/rng';
 
-export type CarryKind = 'none' | 'shopping' | 'coffee' | 'backpack' | 'bakery' | 'gift' | 'parcel' | 'flowers' | 'skates' | 'sled' | 'tree';
-export const CARRY_KINDS: CarryKind[] = ['none', 'shopping', 'coffee', 'backpack', 'bakery', 'gift', 'parcel', 'flowers', 'skates', 'sled', 'tree'];
-export const CARRY_DEFAULT: Record<CarryKind, number> = { none: 40, shopping: 20, coffee: 10, backpack: 12, bakery: 5, gift: 5, parcel: 3, flowers: 2, skates: 1, sled: 1, tree: 1 };
+export type CarryKind = 'none' | 'shopping' | 'coffee' | 'backpack' | 'bakery' | 'gift' | 'parcel' | 'flowers' | 'skates' | 'sled' | 'tree' | 'wood';
+export const CARRY_KINDS: CarryKind[] = ['none', 'shopping', 'coffee', 'backpack', 'bakery', 'gift', 'parcel', 'flowers', 'skates', 'sled', 'tree', 'wood'];
+export const CARRY_DEFAULT: Record<CarryKind, number> = { none: 40, shopping: 20, coffee: 10, backpack: 12, bakery: 5, gift: 5, parcel: 3, flowers: 2, skates: 1, sled: 1, tree: 1, wood: 0 };
 export const CARRY_LABEL: Record<CarryKind, string> = {
   none: 'Bez rekvizity', shopping: 'S nákupem', coffee: 'S kávou', backpack: 'S batohem nebo taškou přes rameno', bakery: 'S pečivem',
-  gift: 'S dárkem', parcel: 'S balíkem', flowers: 'S květinou nebo větvičkami', skates: 'S bruslemi', sled: 'Se sáňkami', tree: 'Se stromkem',
+  gift: 'S dárkem', parcel: 'S balíkem', flowers: 'S květinou nebo větvičkami', skates: 'S bruslemi', sled: 'Se sáňkami', tree: 'Se stromkem', wood: 'S náručí dříví',
 };
 /** počet variant každého typu (taška látková / papírová / dvě tašky, malý / velký dárek …) */
-const VARIANTS: Record<CarryKind, number> = { none: 2, shopping: 3, coffee: 2, backpack: 2, bakery: 2, gift: 2, parcel: 1, flowers: 2, skates: 1, sled: 1, tree: 1 };
+const VARIANTS: Record<CarryKind, number> = { none: 2, shopping: 3, coffee: 2, backpack: 2, bakery: 2, gift: 2, parcel: 1, flowers: 2, skates: 1, sled: 1, tree: 1, wood: 2 };
 
 export interface CarryState {
   k: CarryKind; v: number;
@@ -98,6 +98,7 @@ export function carryPose(c: CarryState, t: number, ph: number, wb: number): { t
     case 'bakery': return { t: [null, W(0.24, 1.2, 0.14)], speed: 1 }; // sáček v ohbí lokte
     case 'gift': return c.v === 0 ? { t: [null, W(0.12, 1.1, 0.2)], speed: 1 } : { t: [W(0.3, 1.18, -0.16), W(0.32, 1.18, 0.16)], speed: 0.9 };
     case 'parcel': return { t: [W(0.3, 1.14, -0.17), W(0.32, 1.14, 0.17)], speed: 0.88 };
+    case 'wood': return { t: [W(0.3, 1.08, -0.18), W(0.32, 1.1, 0.18)], speed: 0.82 };
     case 'flowers': return c.v === 0 ? { t: [W(0.25, 1.36, -0.09), W(0.27, 1.36, 0.09)], speed: 0.95 } : { t: [null, W(0.1, 1.12, 0.2)], speed: 1 };
     case 'skates': return { t: [null, W(0.02 - 0.12 * s, 1.0, 0.2)], speed: 1 };
     case 'sled': return { t: [null, W(-0.1 - 0.04 * s, 0.96, 0.2)], speed: 0.95 };

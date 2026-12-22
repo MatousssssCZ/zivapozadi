@@ -16,7 +16,7 @@ import type { CharacterAppearance } from '../anim/partLibrary';
 import { drawHat3D, hatTop3D, drawNeck3D } from './accessories3d';
 
 export interface AccessorySpec {
-  hat: 'pompom' | 'beanie' | 'earflap' | 'tophat' | 'bonnet' | 'none'; hatColor: string; hatColor2: string; hatStripes: boolean; slouch: number;
+  hat: 'pompom' | 'beanie' | 'earflap' | 'tophat' | 'bonnet' | 'kerchief' | 'cap' | 'none'; hatColor: string; hatColor2: string; hatStripes: boolean; slouch: number;
   /** pelerína přes ramena (barva) – lem v barvě scarfColor2 / support */ cape?: string;
   scarf: 'long' | 'wrap' | 'tube' | 'none'; scarfColor: string; scarfColor2: string; scarfStripes: boolean; tailLen: number;
   mittens: boolean; mittenColor: string; mittenCuff: string;
@@ -164,7 +164,7 @@ type Ctx = CanvasRenderingContext2D;
 /** Pletená čepice – 3D model (accessories3d.ts): kopule, ohrnutý lem, žebra, pruhy, ušanky. */
 export function drawHat(ctx: Ctx, s: AccessorySpec, g: AccessoryGeo, far: number) {
   if (s.hat === 'none') return;
-  if (s.hat === 'tophat' || s.hat === 'bonnet') return drawPeriodHat(ctx, s, g, far);
+  if (s.hat === 'tophat' || s.hat === 'bonnet' || s.hat === 'kerchief' || s.hat === 'cap') return drawPeriodHat(ctx, s, g, far);
   return drawHat3D(ctx, s, g, far);
 }
 
@@ -187,6 +187,25 @@ function drawPeriodHat(ctx: Ctx, s: AccessorySpec, g: AccessoryGeo, far: number)
     ctx.fillStyle = shade(s.hatColor2, 0.95 * far); ctx.beginPath(); ctx.moveTo(-wB / 2, y0 - R * 0.05); ctx.lineTo(-wB / 2 - R * 0.015, y0 - R * 0.32); ctx.lineTo(wB / 2 + R * 0.015, y0 - R * 0.32); ctx.lineTo(wB / 2, y0 - R * 0.05); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = R * 0.12; ctx.beginPath(); ctx.moveTo(-wB * 0.28, y0 - R * 0.4); ctx.lineTo(-wT * 0.3, y0 - hC + R * 0.15); ctx.stroke();
     ctx.fillStyle = shade(s.hatColor, 0.9 * far); ctx.beginPath(); ctx.ellipse(0, y0, R * 1.28, R * 0.24, 0, 0, Math.PI); ctx.fill(); ctx.strokeStyle = out; ctx.lineWidth = lw; ctx.stroke();
+  } else if (s.hat === 'cap') {
+    // placatá (brigadýrka): plochá koruna nakloněná dopředu, krátký štítek
+    const y0 = -R * 0.45, fwd = g.back ? 0 : 1;
+    ctx.fillStyle = shade(s.hatColor, far); ctx.beginPath();
+    ctx.moveTo(-R * 1.02, y0 + R * 0.12); ctx.quadraticCurveTo(-R * 1.05, y0 - R * 0.62, -R * 0.1, y0 - R * 0.7); ctx.quadraticCurveTo(R * 1.15, y0 - R * 0.62, R * 1.12, y0 + R * 0.05); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = out; ctx.lineWidth = lw; ctx.stroke();
+    ctx.fillStyle = shade(s.hatColor, 0.75 * far); ctx.beginPath(); ctx.ellipse(0, y0 + R * 0.08, R * 1.05, R * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+    if (fwd) { ctx.fillStyle = shade(s.hatColor, 0.6 * far); ctx.beginPath(); ctx.ellipse(0, y0 + R * 0.2, R * 0.8, R * 0.18, 0, 0, Math.PI); ctx.fill(); }
+  } else if (s.hat === 'kerchief') {
+    // šátek uvázaný pod bradou: kryje temeno a týl, lem kolem obličeje, uzel a cípy pod bradou, puntíky
+    const back = g.back;
+    ctx.fillStyle = shade(s.hatColor, far); ctx.beginPath();
+    if (back) { ctx.ellipse(0, -R * 0.05, R * 1.12, R * 1.1, 0, Math.PI * 0.85, Math.PI * 2.15); ctx.lineTo(0, R * 1.5); }
+    else { ctx.arc(0, -R * 0.08, R * 1.14, Math.PI * 0.8, Math.PI * 2.2); ctx.lineTo(R * 0.85, R * 0.55); ctx.arc(0, R * 0.05, R * 0.86, Math.PI * 0.12, Math.PI * 0.88, true); ctx.lineTo(-R * 0.85, R * 0.55); ctx.arc(0, R * 0.05, R * 0.88, Math.PI * 0.95, Math.PI * 2.05); ctx.lineTo(R * 1.05, R * 0.4); }
+    ctx.closePath(); ctx.fill(); ctx.strokeStyle = out; ctx.lineWidth = lw; ctx.stroke();
+    ctx.fillStyle = shade(s.hatColor2, far);
+    for (let i = 0; i < 9; i++) { const a = Math.PI * (1.05 + i * 0.1), r = R * (i % 2 ? 0.98 : 1.05); ctx.beginPath(); ctx.arc(Math.cos(a) * r, -R * 0.08 + Math.sin(a) * r, R * 0.07, 0, Math.PI * 2); ctx.fill(); }
+    if (back) { ctx.fillStyle = shade(s.hatColor, 0.85 * far); ctx.beginPath(); ctx.moveTo(-R * 0.55, R * 0.6); ctx.lineTo(0, R * 1.55); ctx.lineTo(R * 0.55, R * 0.6); ctx.closePath(); ctx.fill(); }
+    else { ctx.fillStyle = shade(s.hatColor, 0.9 * far); ctx.beginPath(); ctx.ellipse(0, R * 1.0, R * 0.17, R * 0.13, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(-R * 0.05, R * 1.05); ctx.lineTo(-R * 0.32, R * 1.5); ctx.lineTo(-R * 0.08, R * 1.42); ctx.moveTo(R * 0.05, R * 1.05); ctx.lineTo(R * 0.3, R * 1.48); ctx.lineTo(R * 0.08, R * 1.42); ctx.closePath(); ctx.fill(); }
   } else {
     // čepec: rám kolem obličeje (zezadu celý týl), nařasený okraj, stuha a mašle pod bradou
     const back = g.back;
