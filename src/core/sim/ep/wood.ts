@@ -28,9 +28,21 @@ function plan(c: EpisodeConfig, st: EpisodeState, A: AgentState[], h: ActorHost)
   const near = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y) < 3;
   const fromDoor = !!c.pts.door && near(c.pts.in, c.pts.door);
   const steps: Step[] = [];
-  if (fromDoor) steps.push({ k: 'call', fn: () => h.door?.() });
+  // průchod dveřmi: zárubně zakryjí boky (vidět je sloupec otvoru a vše pod prahem; hlava vyšší postavy
+  // nad nadpražím zůstane) a postava vystoupí ze šera / zajde do něj
+  const D = h.project.scene.environment?.door;
+  const doorClip = D ? [{ x: D.x - 400, y: D.y + D.h }, { x: D.x, y: D.y + D.h }, { x: D.x, y: D.y - D.h }, { x: D.x + D.w, y: D.y - D.h }, { x: D.x + D.w, y: D.y + D.h }, { x: D.x + D.w + 400, y: D.y + D.h }, { x: D.x + D.w + 400, y: D.y + D.h + 600 }, { x: D.x - 400, y: D.y + D.h + 600 }] : null;
+  const sill = D ? D.y + D.h - 1 : 0, door0 = c.pts.door ?? c.pts.in;
+  const threshold = (k: number) => { a.clip = doorClip; a.fade = Math.max(0, Math.min(1, k)); a.pos = { x: door0.x, y: door0.y + (sill - door0.y) * (1 - k) }; };
+  const clear = () => { a.clip = null; a.fade = null; };
+  steps.push(...(fromDoor ? [
+    { k: 'call', fn: () => h.door?.() } as Step,
+    { k: 'do', dur: 0.55, label: 'otevírá dveře zevnitř' } as Step,
+    { k: 'enter', who: [0], at: ['in'] } as Step,
+    { k: 'do', dur: 0.7, label: 'vychází ze dveří', tick: (el) => { if (D) threshold(el / 0.7); } } as Step,
+    { k: 'call', fn: clear } as Step,
+  ] : [{ k: 'enter', who: [0], at: ['in'] } as Step]));
   steps.push(
-    { k: 'enter', who: [0], at: ['in'] },
     { k: 'walk', label: 'jde k hranici dříví', moves: [{ who: 0, to: [...(c.paths?.go ?? []), at(0.15, -0.75)], sp: 0.8 }] },
     { k: 'do', dur: 6.6, label: 'nabírá polena do náruče', tick: (el) => {
       h.face(a, S(h, P, 0.5));
@@ -45,8 +57,12 @@ function plan(c: EpisodeConfig, st: EpisodeState, A: AgentState[], h: ActorHost)
     } },
     { k: 'call', fn: () => { h.pose(a, null); h.face(a, null); d.armed = true; } },
     { k: 'walk', label: 'nese dříví ke dveřím', moves: [{ who: 0, to: [...(c.paths?.back ?? []), c.pts.door ?? c.pts.in], sp: 0.62 }] },
-    { k: 'do', dur: 1.1, label: 'otevírá dveře loktem', tick: (el) => { if (el < h.dt * 1.5) h.door?.(); a.status = 'Odnáší dříví domů'; } },
-    { k: 'call', fn: () => { a.carry = null; h.log(`${a.name} odnesl(a) domů ${d.took ?? 0} polen (na hranici ${ww.logs}).`, a.id); } },
+    { k: 'do', dur: 1.5, label: 'otevírá dveře loktem a vchází', tick: (el) => {
+      if (el < h.dt * 1.5) h.door?.();
+      a.status = 'Odnáší dříví domů';
+      if (D && c.pts.door && el > 0.75) threshold(1 - (el - 0.75) / 0.7); // dveře jsou otevřené → vejde do šera
+    } },
+    { k: 'call', fn: () => { clear(); a.carry = null; h.log(`${a.name} odnesl(a) domů ${d.took ?? 0} polen (na hranici ${ww.logs}).`, a.id); } },
   );
   return steps;
 }

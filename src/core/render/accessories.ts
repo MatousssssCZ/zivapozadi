@@ -200,12 +200,18 @@ function drawPeriodHat(ctx: Ctx, s: AccessorySpec, g: AccessoryGeo, far: number)
     const back = g.back;
     ctx.fillStyle = shade(s.hatColor, far); ctx.beginPath();
     if (back) { ctx.ellipse(0, -R * 0.05, R * 1.12, R * 1.1, 0, Math.PI * 0.85, Math.PI * 2.15); ctx.lineTo(0, R * 1.5); }
-    else { ctx.arc(0, -R * 0.08, R * 1.14, Math.PI * 0.8, Math.PI * 2.2); ctx.lineTo(R * 0.85, R * 0.55); ctx.arc(0, R * 0.05, R * 0.86, Math.PI * 0.12, Math.PI * 0.88, true); ctx.lineTo(-R * 0.85, R * 0.55); ctx.arc(0, R * 0.05, R * 0.88, Math.PI * 0.95, Math.PI * 2.05); ctx.lineTo(R * 1.05, R * 0.4); }
-    ctx.closePath(); ctx.fill(); ctx.strokeStyle = out; ctx.lineWidth = lw; ctx.stroke();
+    else {
+      // vnější obrys přes temeno a podél tváří pod bradu; otvor pro obličej (evenodd) – obličej zůstane vidět
+      ctx.arc(0, -R * 0.08, R * 1.14, Math.PI * 0.78, Math.PI * 2.22);
+      ctx.quadraticCurveTo(R * 0.78, R * 1.08, R * 0.1, R * 1.16); ctx.lineTo(-R * 0.1, R * 1.16); ctx.quadraticCurveTo(-R * 0.78, R * 1.08, -R * 0.88, R * 0.65); ctx.closePath();
+      ctx.moveTo(R * 0.7, R * 0.2); ctx.ellipse(0, R * 0.2, R * 0.7, R * 0.84, 0, 0, Math.PI * 2);
+    }
+    if (!back) { ctx.fill('evenodd'); ctx.strokeStyle = out; ctx.lineWidth = lw; ctx.stroke(); }
+    else { ctx.closePath(); ctx.fill(); ctx.strokeStyle = out; ctx.lineWidth = lw; ctx.stroke(); }
     ctx.fillStyle = shade(s.hatColor2, far);
     for (let i = 0; i < 9; i++) { const a = Math.PI * (1.05 + i * 0.1), r = R * (i % 2 ? 0.98 : 1.05); ctx.beginPath(); ctx.arc(Math.cos(a) * r, -R * 0.08 + Math.sin(a) * r, R * 0.07, 0, Math.PI * 2); ctx.fill(); }
     if (back) { ctx.fillStyle = shade(s.hatColor, 0.85 * far); ctx.beginPath(); ctx.moveTo(-R * 0.55, R * 0.6); ctx.lineTo(0, R * 1.55); ctx.lineTo(R * 0.55, R * 0.6); ctx.closePath(); ctx.fill(); }
-    else { ctx.fillStyle = shade(s.hatColor, 0.9 * far); ctx.beginPath(); ctx.ellipse(0, R * 1.0, R * 0.17, R * 0.13, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(-R * 0.05, R * 1.05); ctx.lineTo(-R * 0.32, R * 1.5); ctx.lineTo(-R * 0.08, R * 1.42); ctx.moveTo(R * 0.05, R * 1.05); ctx.lineTo(R * 0.3, R * 1.48); ctx.lineTo(R * 0.08, R * 1.42); ctx.closePath(); ctx.fill(); }
+    else { ctx.fillStyle = shade(s.hatColor, 0.9 * far); ctx.beginPath(); ctx.ellipse(0, R * 1.16, R * 0.17, R * 0.13, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(-R * 0.05, R * 1.2); ctx.lineTo(-R * 0.32, R * 1.62); ctx.lineTo(-R * 0.08, R * 1.55); ctx.moveTo(R * 0.05, R * 1.2); ctx.lineTo(R * 0.3, R * 1.6); ctx.lineTo(R * 0.08, R * 1.55); ctx.closePath(); ctx.fill(); }
   } else {
     // čepec: rám kolem obličeje (zezadu celý týl), nařasený okraj, stuha a mašle pod bradou
     const back = g.back;

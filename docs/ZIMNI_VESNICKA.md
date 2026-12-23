@@ -16,7 +16,7 @@ Scéna: `demo/Zimni-vesnicka.zscena`, generátor `scripts/generate-vesnicka-demo
 | Trasy | hotovo | cesta esem (podle kolejí v malbě), stezka popředím, dvorek levé chalupy, spojka přes dětskou plochu, dveře a dvorek žlutého domu |
 | Rekvizity | hotovo | strom, lampa, smrk, lavička, plot podle kotev zadání (ořez na neprůhledný obsah, `podklady.json`) |
 | Domácnosti | částečně | stálé pojmenované postavy domácností A (levá chalupa) a D (žlutý dům) s rolemi; plný plánovač domácností (utility AI, zásoby, rozvrh) **není** – viz níže |
-| A01 odhrnování | hotovo (převzato) | `clearings` – pás před levou chalupou, hromada u plotu |
+| A01 odhrnování | hotovo (převzato) | `clearings` – pás před plotem levé chalupy (zóna `cottage_shoveling` ze zadání, vpravo od stromu), hromada na pravém konci; povrch `scene.clearedSurface: 'packed'` (ušlapaný sníh s hlínou místo dlažby) |
 | A02 nošení dříví | **nové** | epizoda `wood` (`src/core/sim/ep/wood.ts`): dveřmi / zpoza domu k hranici, 3 předklony, náruč polen, pomalejší chůze, dveře; hranice je trvalý stav (ubývá po polenech, +1 poleno / 20 s); kolemjdoucí mohou nést dříví (typ složení davu „S náručí dříví“) |
 | Dětská hra | hotovo (převzato) | zóny sněhulák, koulovačka (i s dospělým), sněhový anděl |
 | Pozdravy sousedů | hotovo (převzato) | stávající sociální interakce (pozdrav, „jde naproti“) |
@@ -25,6 +25,8 @@ Scéna: `demo/Zimni-vesnicka.zscena`, generátor `scripts/generate-vesnicka-demo
 | Dobové oblečení | **nové** | `scene.period: 'village1930'` → `VILLAGE_OUTFITS` (vlněné kabáty, kazajky, dlouhé sukně, šátky, placaté čepice); nové pokrývky `kerchief` (šátek pod bradou) a `cap` |
 | Živost | hotovo (převzato) | hlídač živosti spouští činnosti po tichu (docs/ZIVOST_SCENY.md) |
 | Galerie aktivit | hotovo | V02 Nošení dříví (sandbox) |
+| Kouř z komínů | **nové** | `kour.py` vyřízne 3 namalované dýmy jako samostatné vrstvy (`kour-*.png`) a pod nimi doplní pozadí (`pozadi-bez-koure.png`); objekt s `sway` se pomalu vlní – pata u komína stojí, vlna stoupá vzhůru (≈ 1 ms/snímek) |
+| Průchod dveřmi | **nové** | kreslený interiér za otevřenými dveřmi (šerá síň, světlo kamen, prkna, křídlo dveří), tvar otvoru podle malby (`door.r` – zaoblené rohy); Anna vystoupí ze šera / zajde do něj (`AgentState.fade`, zárubně zakryjí boky – `clip`) |
 
 ## Mapa znovupoužití
 
@@ -36,7 +38,8 @@ Nové: epizoda `wood` (nad režisérem epizod), typ rekvizity `wood`, dobové ou
 ## Konfigurace (generátor `VILLAGE`)
 
 - `depth` – měřítko; `road`, `front`, `yard`, `link`, `doorYard` – trasy (px scény).
-- `props` – rekvizity (x, y paty, výška v px). `woodD`, `woodA` – hranice dříví.
+- `props` – rekvizity (x, y paty, výška v px). `woodD`, `woodA` – hranice dříví; `shovel` – pás odhrnování (x0–x1, y blízko/daleko).
+- `KOUR` – vrstvy kouře: amplituda vlnění (px) a fáze; perioda 9 s + fáze.
 - Epizody `ep_drivi_d` (Anna, dveře žlutého domu) a `ep_drivi_a` (Tonda, zpoza levé chalupy): `interval` pauza mezi náručemi.
 - `crowd.mix.wood` – podíl kolemjdoucích s náručí dříví (ostatní scény 0).
 - Vypnutí kterékoli části: smazat / vypnout epizodu, zónu, `clearings`, `horseSleigh.enabled`, `birds.enabled`.
@@ -60,12 +63,21 @@ složení davu (nový typ „S náručí dříví“). Export: Export videa… �
   počtem kreslířů). Srovnání „před“ pro tuto scénu neexistuje (je nová); ostatní scény nové funkce
   nezapínají (dobové oblečení, dříví a skryté vstupy jsou volby scény).
 
+## Doladění vzhledu (2. kolo)
+
+- Šátek (`kerchief`) zepředu zakrýval celý obličej (chybný obrys) – teď rám kolem obličeje s uzlem pod bradou.
+- Lopata chyběla (generátor nenačítal sprity lopaty, hromady a sněhuláka) – doplněno.
+- Odhrnování a hranice dříví levé chalupy byly za korunou stromu v popředí – posunuty vpravo od stromu.
+- Děti: Mařenka dostala chlapecké oblečení (u dětí se pohlaví při výběru nebralo v úvahu) – dobové
+  děti teď mají oblečení podle pohlaví (holky sukni a šátek).
+- Dlouhá sukně se v předklonu kreslila podél stehen (šikmá „roura“) – teď visí ve směru tíže jako
+  sukně kabátu (jen sukně od 0,75 délky nohy; kratší sukně v ostatních scénách beze změny).
+
 ## Chybí (další etapy / podklady)
 
 - **Plánovač domácností** (28 obyvatel, utility AI 4–10 Hz, zásoby dřeva/vody/jídla, rozvrh dne,
   host-pošťák) – P0 zatím pokrývají stálé postavy s rolemi a stávající režisér.
 - P1/P2 činnosti (štípání, zametání zápraží, voda ze studny, slepice, kočka, R01–R13) – nezapnuté.
-- Kouř z komínů je namalovaný (statický); animovaný kouř by vyžadoval retuš namalovaných dýmů.
 - Dveře jsou jen u žlutého domu (jediné dveře v malbě); levá chalupa má vstup mimo obraz.
-- Chybějící podklady: interiér za dveřmi (otvor je teď teplá výplň), varianty dveří, hranice
+- Chybějící podklady: malovaný interiér za dveřmi (teď kreslený), varianty dveří, hranice
   dříví v malbě (teď vektorová), studna, kurník, sáňky pro svah Z10, návrh kompozice 16:9.

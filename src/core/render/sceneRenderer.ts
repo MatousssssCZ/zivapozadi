@@ -106,7 +106,7 @@ function drawLid(ctx: Ctx, o: SceneObject, a: AssetEntry, r: { x: number; y: num
   ctx.restore();
 }
 
-function drawObject(ctx: Ctx, o: SceneObject, a: AssetEntry | undefined, img: ImageLike | null | undefined, lidOpen = 0) {
+function drawObject(ctx: Ctx, o: SceneObject, a: AssetEntry | undefined, img: ImageLike | null | undefined, lidOpen = 0, time = 0) {
   const r = objectImageRect(o, a);
   if (!img) {
     ctx.save();
@@ -116,11 +116,28 @@ function drawObject(ctx: Ctx, o: SceneObject, a: AssetEntry | undefined, img: Im
     ctx.restore();
     return;
   }
+  if (o.sway && o.sway.amp > 0) { drawSwaying(ctx, o, r, img as CanvasImageSource, time); return; }
   if (o.flipX) {
     ctx.save(); ctx.translate(r.x + r.w, r.y); ctx.scale(-1, 1);
     ctx.drawImage(img as CanvasImageSource, 0, 0, r.w, r.h); ctx.restore();
   } else ctx.drawImage(img as CanvasImageSource, r.x, r.y, r.w, r.h);
   if (a?.lid) drawLid(ctx, o, a, r, lidOpen);
+}
+
+/**
+ * Vlnění v pruzích: pata (spodní okraj) stojí, výš se pruhy posouvají do strany po pomalé sinusovce,
+ * jejíž fáze stoupá s výškou (vlna jde vzhůru jako tah komína).
+ */
+function drawSwaying(ctx: Ctx, o: SceneObject, r: { x: number; y: number; w: number; h: number }, img: CanvasImageSource, time: number) {
+  // celistvé pruhy přes ořez (žádné překryvy ani spáry → bez proužků); posun mezi sousedními pruhy < 1 px
+  const sw = o.sway!, w = (2 * Math.PI) / Math.max(1, sw.period), ph = sw.phase ?? 0, k = r.w / Math.max(1, (img as { width: number }).width);
+  const y0 = Math.floor(r.y), y1 = Math.ceil(r.y + r.h), step = 2;
+  for (let y = y0; y < y1; y += step) {
+    const up = 1 - (y + step / 2 - r.y) / r.h; // 0 dole u komína, 1 nahoře
+    const dx = sw.amp * k * Math.pow(Math.max(0, up), 1.4) * (Math.sin(time * w + ph - up * 2.4) + 0.35 * Math.sin(time * w * 2.3 + ph * 3 - up * 5));
+    ctx.save(); ctx.beginPath(); ctx.rect(r.x - sw.amp * 2 * k - 2, y, r.w + sw.amp * 4 * k + 4, step); ctx.clip();
+    ctx.drawImage(img, r.x + dx, r.y, r.w, r.h); ctx.restore();
+  }
 }
 
 function rrect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
@@ -387,6 +404,12 @@ function gradeOverlay(c: Ctx, rect: { x: number; y: number; w: number; h: number
 
 function drawAgent(ctx: Ctx, project: ProjectFile, sim: Simulation, a: AgentState, cupScaleFallback: number, images: AssetImages) {
   if (abl('X:postavy')) return;
+  if (a.fade != null && a.fade < 1) {
+    if (a.fade <= 0.01) return;
+    const f = a.fade; ctx.save(); ctx.globalAlpha *= f; a.fade = null;
+    try { drawAgent(ctx, project, sim, a, cupScaleFallback, images); } finally { a.fade = f; ctx.restore(); }
+    return;
+  }
   if (a.clipRings?.length || a.clipOut?.length) {
     // nastupování / vystupování: vidět jen mimo bok auta a v otvoru dveří (sudo-lichý ořez);
     // otevřené dveře před postavou ji zakryjí (každý mnohoúhelník zvlášť: obrazovka minus dveře)
@@ -1000,7 +1023,7 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
   const removed = new Set(sim?.state.removedObjects ?? []);
   const visible = project.objects.map((o, i) => ({ o, i })).filter(({ o }) => o.visible && !removed.has(o.id));
   const fixed = (layer: 'background' | 'foreground') => visible.filter(({ o }) => o.layer === layer).sort((a, b) => a.o.zBias - b.o.zBias || a.i - b.i);
-  for (const { o } of fixed('background')) drawObject(ctx, o, assets.get(o.assetId), images.get(o.assetId));
+  for (const { o } of fixed('background')) drawObject(ctx, o, assets.get(o.assetId), images.get(o.assetId), 0, opts.time);
   // okna a dveře budovy v pozadí (rozsvícení, otevření při průchodu)
   // odklizený pruh (A11): plochý decal dlažby pod chodci; odkrývá se zleva podle postupu, při sněžení zapadá
   pmark(ctx, 'zem, led, stopy, opar');
@@ -1039,7 +1062,7 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
     const key = o.y + o.zBias; objKey.set(o.id, key);
     items.push({ key, tie: i, cat: 'objekty', draw: () => {
       const as = assets.get(o.assetId), im = images.get(o.assetId);
-      drawObject(ctx, o, as, (o.integration && as ? gradedImage(o, as, im, project) : im) as typeof im, sim ? lidOpenness(sim.state, o.id, sim.time()) : 0);
+      drawObject(ctx, o, as, (o.integration && as ? gradedImage(o, as, im, project) : im) as typeof im, sim ? lidOpenness(sim.state, o.id, sim.time()) : 0, opts.time);
       if (as?.sparkle?.length && project.cozy?.treeLights && project.cozy.enabled !== false) drawTreeLights(ctx, o, as, objectImageRect(o, as), opts.time, project.cozy.intensity ?? 0.6, !!opts.reducedMotion);
       else if (as?.sparkle?.length && !opts.reducedMotion) drawSparkles(ctx, o, as, opts.time);
       if (o.seller && sim) drawSeller(ctx, project, sim, o, images);
@@ -1353,7 +1376,7 @@ export function drawScene(ctx: Ctx, project: ProjectFile, sim: Simulation | null
   if (sim && sc.environment && sim.state.particles?.length) drawParticles(ctx, project, sim.state.particles, opts.time);
 
   pmark(ctx, 'popředí');
-  for (const { o } of fixed('foreground')) drawObject(ctx, o, assets.get(o.assetId), images.get(o.assetId));
+  for (const { o } of fixed('foreground')) drawObject(ctx, o, assets.get(o.assetId), images.get(o.assetId), 0, opts.time);
   pmark(ctx, 'stmívání a okna');
   if (project.cozy) { drawDusk(ctx, project, opts.time); drawDuskWindows(ctx, project, (sc.backgroundAssetId ? images.get(sc.backgroundAssetId) : null) as never, opts.time); }
   pmark(ctx, 'sněžení (přední vrstva, blízké vločky)');

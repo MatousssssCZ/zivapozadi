@@ -232,15 +232,15 @@ export function drawVectorFigure(ctx: Ctx, pose: SkeletonPose, body: BodyProfile
   };
   // sukně dlouhého oděvu: obal kyčlí, kolen a lemu visícího ve směru tíže (omezený zemí) – jeden kus
   // látky: v kroku se jen mírně rozevře, v dřepu přejde přes kolena a spadne k zemi
-  const skirtHull = (drop = 0): P[] | null => {
-    if (of.top.length <= 0.2) return null;
+  const skirtHull = (drop = 0, len = of.top.length, top = 0.02): P[] | null => {
+    if (len <= 0.2) return null;
     const hw = (hipR - hipL) / 2, cx = (hipR + hipL) / 2, lw = body.kneeW * 0.5 + legW * 0.5 + ease * 0.8;
     // vsedě (stehna vodorovně dopředu): látka leží přes stehna a od kolen spadá jen zbytkem délky –
     // lem nekončí u země jako u stojící postavy (jinak se zdá, že postava sedí na zemi)
-    const Lc = of.top.length * legL, kneeLow = Math.max(...pose.legs.map((l) => l.joint.y)), thigh = Math.max(...pose.legs.map((l) => Math.hypot(l.joint.x - H.x, l.joint.y - H.y)));
+    const Lc = len * legL, kneeLow = Math.max(...pose.legs.map((l) => l.joint.y)), thigh = Math.max(...pose.legs.map((l) => Math.hypot(l.joint.x - H.x, l.joint.y - H.y)));
     const seated = kneeLow < H.y + thigh * 0.6; // koleno zvednuté k výšce kyčle (sed, dřep)
     const hemY = Math.min(H.y + Lc + drop, -1.2 + drop * 0.3, seated ? kneeLow + Math.max(0, Lc - thigh) * 0.9 + drop * 0.5 : Infinity);
-    const pts: P[] = [F(0.02, Lx(0)), F(0.02, Rx(0))];
+    const pts: P[] = [F(top, Lx(0)), F(top, Rx(0))];
     for (const l of pose.legs) { if (l.joint.y > H.y + 4) { pts.push(add(l.joint, mul(n, lw)), add(l.joint, mul(n, -lw))); } }
     const xs = [0, 1].map((i) => limbXAtY(pose.legs[i], hemY - 2)).filter((v): v is number => v !== null);
     const hc = H.x + n.x * cx, lim = hw + flare + 2.2;
@@ -427,7 +427,11 @@ export function drawVectorFigure(ctx: Ctx, pose: SkeletonPose, body: BodyProfile
   };
   const drawSkirt = () => {
     if (of.bottom.kind !== 'skirt') return;
-    const lv = -(of.bottom.skirtLen ?? 0.5) * legL / TL, [l, r] = skirtSides(lv), col = C.bottom;
+    const col = C.bottom;
+    // dlouhá sukně visí ve směru tíže (jako sukně kabátu): v předklonu spadá od sedu svisle, ne podél stehen
+    const hull = (of.bottom.skirtLen ?? 0.5) >= 0.75 ? skirtHull(0, of.bottom.skirtLen ?? 0.5, 0.1) : null; // krátké sukně (nad kolena) beze změny
+    if (hull) { ctx.fillStyle = col; roundPoly(hull, 2); ctx.fill(); return; }
+    const lv = -(of.bottom.skirtLen ?? 0.5) * legL / TL, [l, r] = skirtSides(lv);
     ctx.fillStyle = col; ctx.beginPath(); smoothClosed(ctx, [F(0.1, hipL), F(0.1, hipR), F(lv, r - 0.5), F(lv - 0.02, (l + r) / 2), F(lv, l + 0.5)], 0.5); ctx.fill();
   };
 

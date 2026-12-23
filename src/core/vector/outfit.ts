@@ -206,7 +206,9 @@ export const VILLAGE_OUTFITS: Outfit[] = [
 ];
 /** dobový outfit (vesnice) podle seedu, věku a pohlaví; barvy z dobových palet */
 export function villageOutfit(seed: number, age: Outfit['age'], sex?: 'm' | 'f'): Outfit {
-  const pool = VILLAGE_OUTFITS.filter((o) => o.age === age && (!sex || !o.sex || o.sex === sex));
+  // dítě se zadaným pohlavím: přednost má oblečení určené jen pro ně (děvče → sukně a šátek)
+  const own = age === 'child' && sex ? VILLAGE_OUTFITS.filter((o) => o.age === age && o.sex === sex) : [];
+  const pool = own.length ? own : VILLAGE_OUTFITS.filter((o) => o.age === age && (!sex || !o.sex || o.sex === sex));
   const list = pool.length ? pool : VILLAGE_OUTFITS.filter((o) => o.age === age);
   const h = (k: number) => { const x = Math.sin((seed + 1) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
   const base = list[Math.floor(h(1) * list.length) % list.length];

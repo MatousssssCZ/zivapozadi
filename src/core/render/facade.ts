@@ -64,6 +64,36 @@ function darkMask(bg: Img, project: ProjectFile, r: { x: number; y: number; w: n
   return c;
 }
 
+/**
+ * Kreslený interiér za otevřenými dveřmi (když scéna nemá malovaný): šerá síň osvětlená teplým světlem
+ * kamen / lampy, prkenná podlaha a dovnitř otevřené dveřní křídlo u pravé zárubně.
+ */
+function drawInterior(ctx: Ctx, D: { x: number; y: number; w: number; h: number }, t: number) {
+  const { x, y, w, h } = D, fl = y + h * 0.8;
+  let g = ctx.createLinearGradient(0, y, 0, fl);
+  g.addColorStop(0, '#2a1a12'); g.addColorStop(1, '#5a3620'); ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  // teplé světlo zleva (kamna), jemně mihotavé
+  const fl0 = 0.85 + 0.1 * Math.sin(t * 5.3) * Math.sin(t * 2.1 + 1);
+  g = ctx.createRadialGradient(x + w * 0.25, y + h * 0.62, 0, x + w * 0.25, y + h * 0.62, h * 0.55);
+  g.addColorStop(0, `rgba(255,190,110,${(0.75 * fl0).toFixed(3)})`); g.addColorStop(0.5, `rgba(230,140,70,${(0.32 * fl0).toFixed(3)})`); g.addColorStop(1, 'rgba(200,110,50,0)');
+  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  // zadní stěna: okraj trámu a obrázek na zdi
+  ctx.fillStyle = 'rgba(30,18,10,0.55)'; ctx.fillRect(x, y + h * 0.1, w, Math.max(1, h * 0.04));
+  ctx.fillStyle = 'rgba(120,80,40,0.55)'; ctx.fillRect(x + w * 0.42, y + h * 0.3, w * 0.2, h * 0.14);
+  // podlaha (prkna ubíhající do hloubky)
+  g = ctx.createLinearGradient(0, fl, 0, y + h); g.addColorStop(0, '#6b4528'); g.addColorStop(1, '#8c5e34'); ctx.fillStyle = g; ctx.fillRect(x, fl, w, y + h - fl);
+  ctx.strokeStyle = 'rgba(40,24,12,0.45)'; ctx.lineWidth = Math.max(0.5, w * 0.02);
+  for (const k of [0.2, 0.45, 0.7, 0.95]) { ctx.beginPath(); ctx.moveTo(x + w * (0.5 + (k - 0.5) * 0.7), fl); ctx.lineTo(x + w * k * 1.1 - w * 0.05, y + h); ctx.stroke(); }
+  // dveřní křídlo otevřené dovnitř (u pravé zárubně, v zkratce)
+  const dw = w * 0.24;
+  ctx.fillStyle = '#5b3b22'; ctx.beginPath(); ctx.moveTo(x + w, y); ctx.lineTo(x + w - dw, y + h * 0.06); ctx.lineTo(x + w - dw, y + h * 0.97); ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,200,130,0.22)'; ctx.fillRect(x + w - dw, y + h * 0.06, Math.max(0.6, w * 0.035), h * 0.91);
+  ctx.strokeStyle = 'rgba(25,15,8,0.6)'; ctx.lineWidth = Math.max(0.4, w * 0.02); ctx.beginPath(); ctx.moveTo(x + w - dw * 0.5, y + h * 0.1); ctx.lineTo(x + w - dw * 0.5, y + h * 0.93); ctx.stroke();
+  // šero u zárubní (hloubka otvoru)
+  g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, 'rgba(20,12,8,0.45)'); g.addColorStop(0.18, 'rgba(20,12,8,0)'); g.addColorStop(0.82, 'rgba(20,12,8,0)'); g.addColorStop(1, 'rgba(20,12,8,0.3)');
+  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+}
+
 export function drawFacade(ctx: Ctx, project: ProjectFile, bg: Img | null, interior: Img | null, doorPasses: number[] | undefined, t: number): void {
   const env = project.scene.environment;
   if (!env) return;
@@ -83,18 +113,19 @@ export function drawFacade(ctx: Ctx, project: ProjectFile, bg: Img | null, inter
       ctx.save();
       ctx.globalAlpha = o;
       // otvor: malovaný osvětlený interiér (v obloukovém otvoru dveří)
-      ctx.beginPath(); ctx.moveTo(D.x, D.y + D.h); ctx.lineTo(D.x, D.y + D.w / 2);
-      ctx.arc(D.x + D.w / 2, D.y + D.w / 2, D.w / 2, Math.PI, 0); ctx.lineTo(D.x + D.w, D.y + D.h); ctx.closePath(); ctx.clip();
+      const rr = Math.min(D.r ?? D.w / 2, D.w / 2);
+      ctx.beginPath(); ctx.moveTo(D.x, D.y + D.h); ctx.lineTo(D.x, D.y + rr);
+      ctx.arcTo(D.x, D.y, D.x + rr, D.y, rr); ctx.arcTo(D.x + D.w, D.y, D.x + D.w, D.y + rr, rr); ctx.lineTo(D.x + D.w, D.y + D.h); ctx.closePath(); ctx.clip();
       if (interior) ctx.drawImage(interior, D.x, D.y, D.w, D.h);
-      else { ctx.fillStyle = '#ffcf8a'; ctx.fillRect(D.x, D.y, D.w, D.h); }
+      else drawInterior(ctx, D, t);
       ctx.restore();
       // teplé světlo z otevřených dveří na schodech (slabé, pod postavami)
       ctx.save(); ctx.globalCompositeOperation = 'screen';
-      const cx = D.x + D.w / 2, cy = D.y + D.h + D.h * 0.25, rr = D.w * 2.2;
-      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      const cx = D.x + D.w / 2, cy = D.y + D.h + D.h * 0.25, rg = D.w * 2.2;
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rg);
       g.addColorStop(0, `rgba(255,205,140,${(0.28 * o).toFixed(3)})`); g.addColorStop(1, 'rgba(255,205,140,0)');
       ctx.fillStyle = g; ctx.translate(cx, cy); ctx.scale(1, 0.35); ctx.translate(-cx, -cy);
-      ctx.fillRect(cx - rr, cy - rr, 2 * rr, 2 * rr); ctx.restore();
+      ctx.fillRect(cx - rg, cy - rg, 2 * rg, 2 * rg); ctx.restore();
     }
   }
 }

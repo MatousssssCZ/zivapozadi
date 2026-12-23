@@ -43,14 +43,16 @@ export const VILLAGE = {
   door: { x: 1365, y: 548 } as { x: number; y: number },
   doorYard: [[1365, 548], [1335, 556], [1268, 578], [1190, 650]] as P2[],
   /** dveře v malbě (otvor, px scény) */
-  doorRect: { x: 1352, y: 492, w: 27, h: 50 },
+  doorRect: { x: 1352, y: 492, w: 26, h: 46, r: 5 },
   /** rekvizity ze zadání (normalizované kotvy × 1440 / 1080, výška v px malby × 0,9945) */
   props: {
     strom: { x: 173, y: 896, h: 388 }, lampa: { x: 1066, y: 713, h: 224 }, smrk: { x: 1310, y: 972, h: 338 },
     lavicka: { x: 533, y: 778, h: 88 }, plot: { x: 288, y: 1015, h: 104 },
   },
-  /** hranice dříví: u žlutého domu za plotem (vedle dveří), u levé chalupy u kamenné podezdívky */
-  woodD: { x: 1318, y: 551 }, woodA: { x: 300, y: 624 },
+  /** hranice dříví: u žlutého domu za plotem (vedle dveří), u levé chalupy u rohu podezdívky (vpravo od stromu, aby ji nezakryl) */
+  woodD: { x: 1318, y: 551 }, woodA: { x: 364, y: 616 },
+  /** odhrnování před plotem levé chalupy (zóna cottage_shoveling ze zadání: x 390–650, y 594–670) */
+  shovel: { x0: 400, x1: 615, yNear: 650, yFar: 624 },
 };
 
 /** Pohlaví a věk vektorové postavy podle semínka vzhledu (stejně jako vectorPlan / bodyOf). */
@@ -69,16 +71,17 @@ export async function generateVillage(dir: string): Promise<ProjectFile> {
   await createProjectDir(dir);
   const meta = JSON.parse(await fs.readFile(path.join(G, 'podklady.json'), 'utf8'));
   const masks = JSON.parse(await fs.readFile(path.join(G, 'masky.json'), 'utf8'));
+  const kour: Record<string, [number, number, number, number]> = JSON.parse(await fs.readFile(path.join(G, 'kour.json'), 'utf8'));
   const p = createEmptyProject('Živá zimní vesnička', 22122026);
   p.scene.width = SW; p.scene.height = SH;
   p.scene.depth = { enabled: true, ...VILLAGE.depth };
   p.scene.snowfall = { enabled: true, density: 0.18, wind: 0.04 };
   p.scene.environment = { variableSnow: true, gusts: false, cupSteam: false, stallSteam: false, sources: [], door: VILLAGE.doorRect };
-  p.scene.vectorFigures = true; p.scene.paintedHeads = false; p.scene.period = 'village1930';
+  p.scene.vectorFigures = true; p.scene.paintedHeads = false; p.scene.period = 'village1930'; p.scene.clearedSurface = 'packed';
   const imp = async (file: string, name: string, anchor: Vec2): Promise<AssetEntry> => {
     const a = await importAssetFile(dir, path.join(G, file), 'image'); a.name = name; a.anchor = anchor; a.pixelScale = 1; p.assets.push(a); return a;
   };
-  const bg = await imp('pozadi.png', 'Pozadí – zimní vesnička (vyretušované)', { x: 0, y: 0 }); bg.pixelScale = K; p.scene.backgroundAssetId = bg.id;
+  const bg = await imp('pozadi-bez-koure.png', 'Pozadí – zimní vesnička (vyretušované, kouř zvlášť)', { x: 0, y: 0 }); bg.pixelScale = K; p.scene.backgroundAssetId = bg.id;
   const A = {
     strom: await imp('strom-scena.png', 'Listnatý strom', { x: 0.5, y: 1 }), lampa: await imp('lampa-scena.png', 'Lampa', { x: 0.5, y: 1 }),
     smrk: await imp('smrk-scena.png', 'Smrk', { x: 0.5, y: 1 }), lavicka: await imp('lavicka-scena.png', 'Lavička', { x: 0.5, y: 1 }),
@@ -87,6 +90,10 @@ export async function generateVillage(dir: string): Promise<ProjectFile> {
     mStit: await imp('maska-chalupa-stit.png', 'Maska – štít prostřední chalupy', { x: 0, y: 1 }),
   };
   for (const id of ['builtin_postava_cg', 'builtin_postava_dite']) await addBuiltinAsset('resources/builtin', dir, p, id);
+  // sdílené sprity: lopata se sněhem, hromada (odhrnování) a díly sněhuláka (dětská plocha)
+  const spr = async (n: string, sub: string) => { const a = await importAssetFile(dir, path.join('grafika/ziva-pozadi', sub, `${n}.png`), 'image'); a.id = `sprite_${n}`; a.name = `Sprite – ${n}`; a.anchor = { x: 0.5, y: 0.5 }; a.pixelScale = 1; p.assets.push(a); };
+  for (const n of ['shovel', 'shovel_snow', 'snow_pile']) await spr(n, 'sprites');
+  for (const n of ['snowman_base', 'snowman_middle', 'snowman_head', 'snowball', 'carrot', 'scarf', 'coal_0', 'coal_1', 'coal_2', 'coal_3', 'coal_4']) await spr(n, 'sprites_clean');
   const obj = (o: Partial<SceneObject> & Pick<SceneObject, 'id' | 'name' | 'assetId' | 'x' | 'y' | 'scale'>): SceneObject => ({ layer: 'world', zBias: 0, flipX: false, visible: true, locked: false, ...o });
   const integ = () => { const x = defaultIntegration(); x.grade.enabled = false; x.lights.enabled = false; x.snowLip.enabled = false; return x; };
   const pr = VILLAGE.props, sc = (k: keyof typeof pr, m: string) => pr[k].h / meta[m].h;
@@ -101,6 +108,12 @@ export async function generateVillage(dir: string): Promise<ProjectFile> {
     obj({ id: 'obj_maska_plot', name: 'Maska – plot žlutého domu', assetId: A.mPlot.id, x: masks.plot_zluty.x0, y: masks.plot_zluty.y1, scale: K }),
     obj({ id: 'obj_maska_stit', name: 'Maska – štít chalupy', assetId: A.mStit.id, x: masks.chalupa_stit.x0, y: masks.chalupa_stit.y1, scale: K }),
   ];
+  // namalovaný kouř z komínů jako samostatné vrstvy (kour.py): pata u komína stojí, vršek se pomalu vlní
+  const KOUR: Record<string, [string, number, number]> = { 'kour-levy': ['levé chalupy', 7, 0], 'kour-stredni': ['prostřední chalupy', 5, 2.1], 'kour-pravy': ['žlutého domu', 7, 4.3] };
+  for (const [f, [label, amp, phase]] of Object.entries(KOUR)) {
+    const a = await imp(`${f}.png`, `Kouř z komína ${label}`, { x: 0, y: 0 }), [x0, y0] = kour[f];
+    p.objects.push(obj({ id: `obj_${f.replace('-', '_')}`, name: `Kouř z komína ${label}`, assetId: a.id, x: x0 * K, y: y0 * K, scale: K, layer: 'background', sway: { amp, period: 9 + phase, phase } }));
+  }
   // ------------------------------------------------------------------ trasy
   const nodes: NavNode[] = [], edges: NavEdge[] = [];
   const key = (x: number, y: number) => nodes.find((n) => Math.hypot(n.x - x, n.y - y) < 4)?.id;
@@ -139,8 +152,8 @@ export async function generateVillage(dir: string): Promise<ProjectFile> {
   p.characters = [
     // domácnost A (levá chalupa): hospodyně s dětmi (dětská plocha), hospodář (odhrnování), děda (procházka)
     person('a_marie', 'Marie (chalupa A)', pickApp(lib, { sex: 'f', senior: false }, 22100), 'y0', 'visitor'),
-    person('a_jenik', 'Jeník (chalupa A)', generateGroup(kidLib, 1, 22110).appearances[0], 'y0', 'visitor', { companionId: 'a_marie', companionSide: 1 }),
-    person('a_marenka', 'Mařenka (chalupa A)', generateGroup(kidLib, 1, 22117).appearances[0], 'y0', 'visitor', { companionId: 'a_marie', companionSide: -1 }),
+    person('a_jenik', 'Jeník (chalupa A)', pickApp(kidLib, { sex: 'm' }, 22110), 'y0', 'visitor', { companionId: 'a_marie', companionSide: 1 }),
+    person('a_marenka', 'Mařenka (chalupa A)', pickApp(kidLib, { sex: 'f' }, 22117), 'y0', 'visitor', { companionId: 'a_marie', companionSide: -1 }),
     person('a_josef', 'Josef (chalupa A)', pickApp(lib, { sex: 'm', senior: false }, 22130), 'y0', 'shovel', { walkSpeed: 50 }),
     person('a_deda', 'Děda Václav (chalupa A)', pickApp(lib, { sex: 'm', senior: true }, 22140), 'y0', 'visitor', { walkSpeed: 44, gaitProfile: 'elderB', caneSide: 'R' }),
     person('a_dribi', 'Tonda (chalupa A, dříví)', pickApp(lib, { sex: 'm', senior: false }, 22150), 'y0', 'actor'),
@@ -153,12 +166,12 @@ export async function generateVillage(dir: string): Promise<ProjectFile> {
   const V = (q: { x: number; y: number }) => ({ x: q.x, y: q.y });
   p.episodes = [
     { id: 'ep_drivi_d', type: 'wood', actors: ['d_anna'], interval: [140, 280], firstAt: 8, pts: { in: V(VILLAGE.door), door: V(VILLAGE.door), pile: V(VILLAGE.woodD) } },
-    { id: 'ep_drivi_a', type: 'wood', actors: ['a_dribi'], interval: [160, 320], firstAt: 40, pts: { in: { x: -70, y: 655 }, pile: V(VILLAGE.woodA) }, paths: { go: [{ x: 80, y: 655 }], back: [{ x: 80, y: 655 }] } },
+    { id: 'ep_drivi_a', type: 'wood', actors: ['a_dribi'], interval: [160, 320], firstAt: 40, pts: { in: { x: -70, y: 655 }, pile: V(VILLAGE.woodA) }, paths: { go: [{ x: 80, y: 655 }, { x: 265, y: 650 }], back: [{ x: 265, y: 650 }, { x: 80, y: 655 }] } },
   ];
   // odhrnování (A01): pás před levou chalupou, sníh se hrne doprava na hromadu u plotu prostřední chalupy
   const cam = cameraFor(p.scene), W2 = (x: number, y: number) => toWorld(cam, { x, y });
-  { const a = W2(120, 662), b = W2(360, 662), c = W2(120, 632), h = W2(360, 640);
-    p.clearings = [{ workerId: 'a_josef', work: { x0: a.X, x1: b.X, z0: a.Z, z1: c.Z }, pileAt: { X: h.X + 0.3, Z: h.Z }, enter: { x: -80, y: 655 }, approach: [{ x: 60, y: 655 }], firstDelay: 20, repeat: [180, 360] }]; }
+  { const S = VILLAGE.shovel, a = W2(S.x0, S.yNear), b = W2(S.x1, S.yNear), c = W2(S.x0, S.yFar), h = W2(S.x1, (S.yNear + S.yFar) / 2);
+    p.clearings = [{ workerId: 'a_josef', work: { x0: a.X, x1: b.X, z0: a.Z, z1: c.Z }, pileAt: { X: h.X + 0.3, Z: h.Z }, enter: { x: -80, y: 655 }, approach: [{ x: 60, y: 655 }, { x: 265, y: 650 }, { x: 380, y: 652 }], firstDelay: 20, repeat: [180, 360] }]; }
   // kolemjdoucí a hosté (pošťák, sousedé): dobové rekvizity – dříví, nákup, sáňky, balík
   p.crowd = { walkersN: 5, dogs: 0, walkSpeed: 0.9, mix: { none: 40, shopping: 18, coffee: 0, backpack: 0, bakery: 6, gift: 3, parcel: 5, flowers: 2, skates: 0, sled: 10, tree: 2, wood: 14 } };
   // kůň se saněmi (domácnost E) po cestě esem

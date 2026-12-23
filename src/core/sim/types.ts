@@ -76,6 +76,8 @@ export interface AgentState {
   /** sedí ve vozidle (řidič traktoru): polohu řídí vozidlo, kreslí se uvnitř kabiny */ vehicle?: boolean;
   /** ořez postavy (px scény): průchod dveřmi tramvaje / pekárny – postava zmizí za rámem */
   clip?: { x: number; y: number }[] | null;
+  /** průhlednost postavy 0–1 (vchází do šera za dveřmi / vychází z něj); chybí = 1 */
+  fade?: number | null;
   /** ořez více obrysy (sudo-lichý): nastupování do auta – karoserie zakryje tělo, vidět otvorem dveří */
   clipRings?: { x: number; y: number }[][] | null;
   /** mnohoúhelníky, které postavu zakryjí (otevřené dveře před ní) – další ořez po clipRings */

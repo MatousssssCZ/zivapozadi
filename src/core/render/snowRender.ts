@@ -19,6 +19,22 @@ let maskC: { c: unknown; w: number; h: number } | null = null;
 let layerC: { c: unknown; w: number; h: number } | null = null;
 
 /** Odkrytá dlažba pod odhrnutým sněhem (plochý decal pod chodci). */
+/**
+ * Ušlapaný sníh venkovského dvorku: šedomodrý utužený sníh se stopami lopaty a místy prosvítající
+ * zmrzlou hlínou (deterministický vzor, jednou vytvořený).
+ */
+let packedC: unknown = null;
+function packedPattern(lc: Ctx, f: NonNullable<ReturnType<typeof getCanvasFactory>>): CanvasPattern | null {
+  if (!packedC) {
+    const N = 96; packedC = f(N, N); const c = (packedC as { getContext(k: '2d'): Ctx }).getContext('2d');
+    c.fillStyle = '#c5c9d5'; c.fillRect(0, 0, N, N);
+    let sd = 7; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(150,${120 + Math.round(rnd() * 15)},${105 + Math.round(rnd() * 15)},${(0.12 + rnd() * 0.2).toFixed(2)})`; c.beginPath(); c.ellipse(rnd() * N, rnd() * N, 2 + rnd() * 6, 1 + rnd() * 2, 0, 0, Math.PI * 2); c.fill(); }
+    for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(235,240,250,${(0.25 + rnd() * 0.3).toFixed(2)})`; c.fillRect(rnd() * N, rnd() * N, 3 + rnd() * 9, 0.8 + rnd()); }
+  }
+  return lc.createPattern(packedC as CanvasImageSource, 'repeat');
+}
+
 export function drawSnowSurface(ctx: Ctx, project: ProjectFile, s: SnowState, pavement: Img | null): void {
   const f = getCanvasFactory(); if (!f) return;
   const cam = cameraFor(project.scene), b = baseMass(s);
@@ -51,7 +67,8 @@ export function drawSnowSurface(ctx: Ctx, project: ProjectFile, s: SnowState, pa
   const lc = (layerC.c as { getContext(k: '2d'): Ctx }).getContext('2d');
   lc.setTransform(1, 0, 0, 1, 0, 0); lc.globalCompositeOperation = 'source-over'; lc.clearRect(0, 0, layerC.w, layerC.h);
   lc.setTransform(k, 0, 0, k, -bx * k, -by * k);
-  if (pavement) lc.drawImage(pavement, bx, by, bw, bh); else { lc.fillStyle = '#7d7480'; lc.fillRect(bx, by, bw, bh); }
+  if (project.scene.clearedSurface === 'packed') { lc.fillStyle = packedPattern(lc, f) ?? '#c4c8d4'; lc.fillRect(bx, by, bw, bh); }
+  else if (pavement) lc.drawImage(pavement, bx, by, bw, bh); else { lc.fillStyle = '#7d7480'; lc.fillRect(bx, by, bw, bh); }
   lc.globalCompositeOperation = 'destination-in'; lc.imageSmoothingEnabled = true;
   lc.transform((EX.x - O.x) / w, (EX.y - O.y) / w, (EZ.x - O.x) / h, (EZ.y - O.y) / h, O.x, O.y);
   lc.drawImage(maskC.c as CanvasImageSource, 0, 0);

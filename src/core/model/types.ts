@@ -137,6 +137,8 @@ export interface SceneObject {
   interaction?: InteractionSpec;
   /** Zapuštění do scény (stín, sníh, světlo, barvy); chybí = vypnuto. */
   integration?: ObjectIntegration;
+  /** Pomalé vlnění (namalovaný kouř z komína): pata stojí, vršek se kývá o `amp` px obrázku s periodou `period` s. */
+  sway?: { amp: number; period: number; phase?: number };
 }
 
 export interface StopConfig {
@@ -308,7 +310,7 @@ export interface EnvironmentSettings {
   /** okna, která se občas pomalu rozsvítí/zhasnou (obdélníky skla v pozadí, px scény) */
   windows?: { x: number; y: number; w: number; h: number }[];
   /** dveře budovy (otvor, px scény) – otevřou se při průchodu portálem `door` */
-  door?: { x: number; y: number; w: number; h: number };
+  door?: { x: number; y: number; w: number; h: number; /** poloměr rohů nahoře (px); chybí = půlkruhový oblouk */ r?: number };
 }
 
 export interface SceneSettings {
@@ -318,6 +320,8 @@ export interface SceneSettings {
   paintedHeads?: boolean;
   /** Dobové oblečení kolemjdoucích (venkov 1920–1940: vlněné kabáty, sukně, šátky); chybí = současné. */
   period?: 'village1930';
+  /** Povrch odklizeného pruhu: dlažba (výchozí) nebo ušlapaný sníh s hlínou (venkovský dvorek). */
+  clearedSurface?: 'pavement' | 'packed';
   width: number;
   height: number;
   backgroundAssetId: string | null;

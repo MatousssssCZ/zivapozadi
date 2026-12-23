@@ -3,15 +3,15 @@
   "formatVersion": 1,
   "meta": {
     "name": "Živá zimní vesnička",
-    "createdAt": "2026-12-22T21:26:15.429Z",
-    "modifiedAt": "2026-12-22T21:26:15.545Z",
+    "createdAt": "2026-12-23T16:01:28.804Z",
+    "modifiedAt": "2026-12-23T16:01:28.894Z",
     "appVersion": "0.1.0"
   },
   "seed": 22122026,
   "scene": {
     "width": 1440,
     "height": 1080,
-    "backgroundAssetId": "asset_image_pozadi_e6bc5fe8",
+    "backgroundAssetId": "asset_image_pozadi-bez-koure_af02fe4f",
     "backgroundColor": "#dfe8f2",
     "depth": {
       "enabled": true,
@@ -34,20 +34,22 @@
       "door": {
         "x": 1352,
         "y": 492,
-        "w": 27,
-        "h": 50
+        "w": 26,
+        "h": 46,
+        "r": 5
       }
     },
     "vectorFigures": true,
     "paintedHeads": false,
-    "period": "village1930"
+    "period": "village1930",
+    "clearedSurface": "packed"
   },
   "assets": [
     {
-      "id": "asset_image_pozadi_e6bc5fe8",
+      "id": "asset_image_pozadi-bez-koure_af02fe4f",
       "kind": "image",
-      "name": "Pozadí – zimní vesnička (vyretušované)",
-      "file": "assets/images/pozadi-e6bc5fe8.png",
+      "name": "Pozadí – zimní vesnička (vyretušované, kouř zvlášť)",
+      "file": "assets/images/pozadi-bez-koure-af02fe4f.png",
       "width": 1448,
       "height": 1086,
       "anchor": {
@@ -160,6 +162,227 @@
       "name": "Malované dítě – díly z ChatGPT",
       "file": "assets/characters/malovana-postava-dite.json",
       "includeDir": "painted-parts-child"
+    },
+    {
+      "id": "sprite_shovel",
+      "kind": "image",
+      "name": "Sprite – shovel",
+      "file": "assets/images/shovel-21cfbc7a.png",
+      "width": 857,
+      "height": 394,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_shovel_snow",
+      "kind": "image",
+      "name": "Sprite – shovel_snow",
+      "file": "assets/images/shovel-snow-c8b0dc4c.png",
+      "width": 312,
+      "height": 189,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_snow_pile",
+      "kind": "image",
+      "name": "Sprite – snow_pile",
+      "file": "assets/images/snow-pile-b25e59a0.png",
+      "width": 1153,
+      "height": 214,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_snowman_base",
+      "kind": "image",
+      "name": "Sprite – snowman_base",
+      "file": "assets/images/snowman-base-1456dd69.png",
+      "width": 455,
+      "height": 456,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_snowman_middle",
+      "kind": "image",
+      "name": "Sprite – snowman_middle",
+      "file": "assets/images/snowman-middle-4f3fa7e1.png",
+      "width": 358,
+      "height": 351,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_snowman_head",
+      "kind": "image",
+      "name": "Sprite – snowman_head",
+      "file": "assets/images/snowman-head-e00f8459.png",
+      "width": 270,
+      "height": 268,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_snowball",
+      "kind": "image",
+      "name": "Sprite – snowball",
+      "file": "assets/images/snowball-a3bd5900.png",
+      "width": 223,
+      "height": 219,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_carrot",
+      "kind": "image",
+      "name": "Sprite – carrot",
+      "file": "assets/images/carrot-c9713499.png",
+      "width": 217,
+      "height": 86,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_scarf",
+      "kind": "image",
+      "name": "Sprite – scarf",
+      "file": "assets/images/scarf-bf8a014c.png",
+      "width": 356,
+      "height": 325,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_coal_0",
+      "kind": "image",
+      "name": "Sprite – coal_0",
+      "file": "assets/images/coal-0-83531266.png",
+      "width": 80,
+      "height": 76,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_coal_1",
+      "kind": "image",
+      "name": "Sprite – coal_1",
+      "file": "assets/images/coal-1-bbc956e2.png",
+      "width": 82,
+      "height": 73,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_coal_2",
+      "kind": "image",
+      "name": "Sprite – coal_2",
+      "file": "assets/images/coal-2-130c6425.png",
+      "width": 76,
+      "height": 68,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_coal_3",
+      "kind": "image",
+      "name": "Sprite – coal_3",
+      "file": "assets/images/coal-3-246f18fa.png",
+      "width": 77,
+      "height": 69,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "sprite_coal_4",
+      "kind": "image",
+      "name": "Sprite – coal_4",
+      "file": "assets/images/coal-4-c6bd7a3c.png",
+      "width": 76,
+      "height": 68,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "asset_image_kour-levy_88177cb6",
+      "kind": "image",
+      "name": "Kouř z komína levé chalupy",
+      "file": "assets/images/kour-levy-88177cb6.png",
+      "width": 95,
+      "height": 129,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "asset_image_kour-stredni_5bcb8de2",
+      "kind": "image",
+      "name": "Kouř z komína prostřední chalupy",
+      "file": "assets/images/kour-stredni-5bcb8de2.png",
+      "width": 78,
+      "height": 85,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "pixelScale": 1
+    },
+    {
+      "id": "asset_image_kour-pravy_d1a885ff",
+      "kind": "image",
+      "name": "Kouř z komína žlutého domu",
+      "file": "assets/images/kour-pravy-d1a885ff.png",
+      "width": 96,
+      "height": 115,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "pixelScale": 1
     },
     {
       "id": "animal_dog_collie_fl_a",
@@ -758,6 +981,60 @@
       "x": 540,
       "y": 506,
       "scale": 0.994475138121547
+    },
+    {
+      "layer": "background",
+      "zBias": 0,
+      "flipX": false,
+      "visible": true,
+      "locked": false,
+      "id": "obj_kour_levy",
+      "name": "Kouř z komína levé chalupy",
+      "assetId": "asset_image_kour-levy_88177cb6",
+      "x": 91.49171270718232,
+      "y": 116.353591160221,
+      "scale": 0.994475138121547,
+      "sway": {
+        "amp": 7,
+        "period": 9,
+        "phase": 0
+      }
+    },
+    {
+      "layer": "background",
+      "zBias": 0,
+      "flipX": false,
+      "visible": true,
+      "locked": false,
+      "id": "obj_kour_stredni",
+      "name": "Kouř z komína prostřední chalupy",
+      "assetId": "asset_image_kour-stredni_5bcb8de2",
+      "x": 509.17127071823205,
+      "y": 245.6353591160221,
+      "scale": 0.994475138121547,
+      "sway": {
+        "amp": 5,
+        "period": 11.1,
+        "phase": 2.1
+      }
+    },
+    {
+      "layer": "background",
+      "zBias": 0,
+      "flipX": false,
+      "visible": true,
+      "locked": false,
+      "id": "obj_kour_pravy",
+      "name": "Kouř z komína žlutého domu",
+      "assetId": "asset_image_kour-pravy_d1a885ff",
+      "x": 1334.585635359116,
+      "y": 185.9668508287293,
+      "scale": 0.994475138121547,
+      "sway": {
+        "amp": 7,
+        "period": 13.3,
+        "phase": 4.3
+      }
     }
   ],
   "nav": {
@@ -1504,7 +1781,7 @@
       "appearance": {
         "generator": "parts",
         "libraryId": "malovane-dite-v1",
-        "seed": 497434733,
+        "seed": 611508248,
         "bodyTemplate": "child-cg",
         "variants": {
           "jacket": "jacket_coat_child",
@@ -1517,27 +1794,27 @@
         },
         "colors": {
           "jacket": "tmave-seda",
-          "hat": "petrolejova",
-          "scarf": "kremova",
-          "gloves": "petrolejova",
-          "trousers": "tmave-seda",
-          "boots": "hneda"
+          "hat": "okrova",
+          "scarf": "vinova",
+          "gloves": "vinova",
+          "trousers": "olivova",
+          "boots": "tmave-seda"
         },
         "proportions": {
-          "height": 0.955,
-          "build": 1.035
+          "height": 0.979,
+          "build": 0.973
         },
         "motion": {
-          "strideScale": 1.026,
-          "armSwing": 1.261,
-          "bob": 0.889,
-          "sway": 0.881,
-          "idleTempo": 0.983,
-          "lean": 0.5,
-          "speed": 1.078,
-          "phase": 0.255,
-          "armLag": 2.158,
-          "armLR": 1.04
+          "strideScale": 1.021,
+          "armSwing": 0.788,
+          "bob": 1.194,
+          "sway": 1.117,
+          "idleTempo": 0.886,
+          "lean": 2.217,
+          "speed": 0.872,
+          "phase": 0.194,
+          "armLag": 2.712,
+          "armLR": 0.966
         },
         "locks": []
       },
@@ -2133,8 +2410,8 @@
           "y": 655
         },
         "pile": {
-          "x": 300,
-          "y": 624
+          "x": 364,
+          "y": 616
         }
       },
       "paths": {
@@ -2142,9 +2419,17 @@
           {
             "x": 80,
             "y": 655
+          },
+          {
+            "x": 265,
+            "y": 650
           }
         ],
         "back": [
+          {
+            "x": 265,
+            "y": 650
+          },
           {
             "x": 80,
             "y": 655
@@ -2157,14 +2442,14 @@
     {
       "workerId": "a_josef",
       "work": {
-        "x0": -9.679337380218202,
-        "x1": -5.80760242813092,
-        "z0": 24.908887197389753,
-        "z1": 27.474846502575275
+        "x0": -5.36264681442674,
+        "x1": -1.7596184859837738,
+        "z0": 25.875524713020035,
+        "z1": 28.250908816211425
       },
       "pileAt": {
-        "X": -5.934599055903573,
-        "Z": 26.740281643975145
+        "X": -1.536840824622255,
+        "Z": 27.011093899041676
       },
       "enter": {
         "x": -80,
@@ -2174,6 +2459,14 @@
         {
           "x": 60,
           "y": 655
+        },
+        {
+          "x": 265,
+          "y": 650
+        },
+        {
+          "x": 380,
+          "y": 652
         }
       ],
       "firstDelay": 20,

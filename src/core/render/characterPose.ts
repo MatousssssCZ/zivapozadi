@@ -66,7 +66,8 @@ export function vectorPlan(tpl: SkeletonTemplate & { id: string }, app: Characte
   // kočí: dlouhý kabát, cylindr a šála (dobový vzhled ke saním)
   if (routine === 'coachman' && !child) { const b = bodyOf(app.seed, age === 'senior' ? 'senior' : 'adult', 'm'); return { body: b, outfit: carolOutfit(app.seed >> 3, 'adult', 'm'), tpl: templateFor(tpl, b) }; }
   // oblečení podle pohlaví: z malované hlavy (malované hlavy), jinak ze stavby těla (vektorová hlava)
-  const sex = child ? undefined : paintedHeads && hid?.sex ? hid.sex : body.sex;
+  // dobové děti: holky sukni a šátek, kluci kabátek / svetr (pohlaví ze stavby těla, jako u dospělých)
+  const sex = child ? (outfitPeriod === 'village1930' ? body.sex : undefined) : paintedHeads && hid?.sex ? hid.sex : body.sex;
   return { body, outfit: outfitPeriod === 'village1930' ? villageOutfit(app.seed >> 3, age, sex) : outfitFor(app.seed >> 3, age, sex), tpl: templateFor(tpl, body) };
 }
 
